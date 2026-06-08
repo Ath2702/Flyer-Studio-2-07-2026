@@ -3,10 +3,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -18,6 +18,7 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 export function LoginForm() {
+  const [hydrated, setHydrated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const {
     control,
@@ -31,6 +32,10 @@ export function LoginForm() {
     },
   });
 
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
+
   async function onSubmit() {
     setSubmitting(true);
     await new Promise((resolve) => setTimeout(resolve, 600));
@@ -38,7 +43,7 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+    <form data-testid="login-form" data-hydrated={hydrated ? "true" : "false"} onSubmit={handleSubmit(onSubmit)} className="space-y-5">
       <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
         <Controller
@@ -92,10 +97,15 @@ export function LoginForm() {
         {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
       </div>
 
-      <Button type="submit" className="h-12 w-full text-base font-semibold" disabled={submitting}>
+      <button
+        type="button"
+        onClick={() => void handleSubmit(onSubmit)()}
+        className={buttonVariants({ className: "h-12 w-full text-base font-semibold" })}
+        disabled={submitting}
+      >
         {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         Sign in
-      </Button>
+      </button>
     </form>
   );
 }

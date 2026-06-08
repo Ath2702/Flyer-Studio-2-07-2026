@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,7 @@ type Values = z.infer<typeof schema>;
 const PREFILL_STORAGE_KEY = "alphenta.prefillSampleProducts";
 
 export function SignupForm() {
+  const [hydrated, setHydrated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [prefillDemoProducts, setPrefillDemoProducts] = useState(true);
   const {
@@ -42,6 +43,7 @@ export function SignupForm() {
     if (stored !== null) {
       setPrefillDemoProducts(stored === "true");
     }
+    setHydrated(true);
   }, []);
 
   function updatePrefillDemoProducts(checked: boolean) {
@@ -60,7 +62,7 @@ export function SignupForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+    <form data-testid="signup-form" data-hydrated={hydrated ? "true" : "false"} onSubmit={handleSubmit(onSubmit)} className="space-y-5">
       <div className="space-y-2">
         <Label htmlFor="storeName">Store Name</Label>
         <Controller
@@ -145,10 +147,15 @@ export function SignupForm() {
         </Label>
       </div>
 
-      <Button type="submit" className="h-12 w-full text-base font-semibold" disabled={submitting}>
+      <button
+        type="button"
+        onClick={() => void handleSubmit(onSubmit)()}
+        className={buttonVariants({ className: "h-12 w-full text-base font-semibold" })}
+        disabled={submitting}
+      >
         {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         Create my store
-      </Button>
+      </button>
     </form>
   );
 }

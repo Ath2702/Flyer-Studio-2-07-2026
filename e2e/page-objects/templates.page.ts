@@ -7,7 +7,7 @@ export class TemplatesPage {
 
   async goto() {
     await this.page.goto("/templates");
-    await expect(this.page.getByRole("heading", { name: /choose a flyer template/i })).toBeVisible();
+    await expect(this.page.getByRole("heading", { name: /templates/i })).toBeVisible();
   }
 
   async openTemplateByName(name: RegExp | string) {
@@ -21,8 +21,7 @@ export class TemplatesPage {
   }
 
   async generateAiTemplate(prompt: string) {
-    await this.page.getByRole("button", { name: /ai generator/i }).click();
-    await this.page.getByLabel(/prompt/i).fill(prompt);
+    await this.page.getByPlaceholder(/diwali mega sale/i).fill(prompt);
     await this.page.getByRole("button", { name: /^generate/i }).click();
   }
 }

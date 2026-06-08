@@ -10,7 +10,7 @@ export class AuthPage {
 
   async gotoLogin() {
     await this.page.goto("/login");
-    await expect(this.page.getByRole("heading", { name: /welcome back/i })).toBeVisible();
+    await expect(this.page.getByRole("heading", { name: /sign in to your store/i })).toBeVisible();
   }
 
   async signup(storeName: string, email: string, password: string) {

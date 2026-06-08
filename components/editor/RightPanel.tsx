@@ -37,5 +37,9 @@ export function RightPanel({ className }: { className?: string }) {
     }
   }
 
-  return <aside className={cn("h-full w-full overflow-y-auto border-l bg-background lg:w-[320px]", className)}>{panel()}</aside>
+  return (
+    <aside data-testid="right-panel" className={cn("h-full w-full overflow-y-auto border-l bg-background lg:w-[320px]", className)}>
+      {panel()}
+    </aside>
+  )
 }

@@ -64,7 +64,7 @@ export function ProductRow({ product, onChange, onDelete, onSwapImage }: Product
   }
 
   return (
-    <TableRow>
+    <TableRow data-testid="inventory-row" data-product-id={product.id}>
       <TableCell>
         <div className="flex items-center gap-3">
           <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border bg-muted">

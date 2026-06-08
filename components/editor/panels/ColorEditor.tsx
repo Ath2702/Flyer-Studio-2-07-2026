@@ -14,7 +14,7 @@ export function ColorEditor() {
 
   if (selectedElement.type === "product") {
     return (
-      <div data-editor-panel="colors" className="grid gap-4 p-4">
+      <div data-editor-panel="colors" data-testid="panel-colors" className="grid gap-4 p-4">
         <header>
           <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Colors</div>
           <h2 className="mt-1 text-lg font-bold">Selected product colors</h2>
@@ -29,7 +29,7 @@ export function ColorEditor() {
   }
 
   return (
-    <div data-editor-panel="colors" className="grid gap-4 p-4">
+    <div data-editor-panel="colors" data-testid="panel-colors" className="grid gap-4 p-4">
       <header>
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Colors</div>
         <h2 className="mt-1 text-lg font-bold">Flyer color system</h2>

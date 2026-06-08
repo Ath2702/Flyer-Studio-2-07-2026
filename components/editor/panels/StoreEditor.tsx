@@ -39,7 +39,7 @@ export function StoreEditor() {
   }
 
   return (
-    <div data-editor-panel="store" className="grid gap-4 p-4">
+    <div data-editor-panel="store" data-testid="panel-store" className="grid gap-4 p-4">
       <header>
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Store</div>
         <h2 className="mt-1 text-lg font-bold">Footer store details</h2>

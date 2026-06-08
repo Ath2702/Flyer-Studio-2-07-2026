@@ -51,24 +51,24 @@ export function ExportPanel() {
   }
 
   return (
-    <div data-editor-panel="export" className="grid gap-4 p-4">
+    <div data-editor-panel="export" data-testid="panel-export" className="grid gap-4 p-4">
       <header>
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Export</div>
         <h2 className="mt-1 text-lg font-bold">Download flyer</h2>
       </header>
       <Card className="gap-3 rounded-lg p-4">
-        <Button type="button" className="bg-green-600 hover:bg-green-700" onClick={() => exportImage("png")}>
+        <Button type="button" data-testid="export-whatsapp-png" className="bg-green-600 hover:bg-green-700" onClick={() => exportImage("png")}>
           <Download /> Download WhatsApp PNG
         </Button>
-        <Button type="button" variant="outline" onClick={() => exportImage("jpg")}>
+        <Button type="button" data-testid="export-whatsapp-jpg" variant="outline" onClick={() => exportImage("jpg")}>
           <Download /> Download WhatsApp JPG
         </Button>
-        <Button type="button" className="bg-black hover:bg-black/85" onClick={exportPdf}>
+        <Button type="button" data-testid="export-print-pdf" className="bg-black hover:bg-black/85" onClick={exportPdf}>
           <Download /> Download Print PDF
         </Button>
       </Card>
       <Card className="gap-4 rounded-lg p-4">
-        <LabeledSlider label="Export quality" min={1} max={3} step={1} value={pixelRatio} onChange={setPixelRatio} />
+        <LabeledSlider label="Export quality" min={1} max={3} step={1} value={pixelRatio} testId="slider-export-quality" onChange={setPixelRatio} />
         <Toggle label="Hide editor icons during export" checked={hideChrome} onChange={setHideChrome} />
         <Toggle label="Hide watermark" checked={hideWatermark} onChange={setHideWatermark} />
         <Button type="button" variant="outline" onClick={preview}>

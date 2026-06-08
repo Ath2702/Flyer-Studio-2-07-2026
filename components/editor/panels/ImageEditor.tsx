@@ -75,7 +75,7 @@ export function ImageEditor() {
   }
 
   return (
-    <div data-editor-panel="images" className="grid gap-4 p-4">
+    <div data-editor-panel="images" data-testid="panel-images" className="grid gap-4 p-4">
       <header>
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Images</div>
         <h2 className="mt-1 text-lg font-bold">{selectedElement.type === "hero" ? "Hero background" : "Image assets"}</h2>
@@ -98,7 +98,7 @@ export function ImageEditor() {
           <Trash2 /> Remove hero image
         </Button>
         <SegmentedToggle label="Fit" value={fitMode} options={[{ label: "Fit", value: "Fit" }, { label: "Fill", value: "Fill" }, { label: "Crop", value: "Crop" }]} onChange={setFitMode} />
-        <LabeledSlider label="Overlay darkness" min={0} max={1} step={0.05} value={zones?.hero.overlayDarkness ?? 0} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, overlayDarkness: value } }))} />
+        <LabeledSlider label="Overlay darkness" min={0} max={1} step={0.05} value={zones?.hero.overlayDarkness ?? 0} testId="slider-overlay-darkness" onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, overlayDarkness: value } }))} />
       </Card>
       {selectedElement.type === "image" || selectedElement.type === "product" ? (
         <Card className="gap-4 rounded-lg p-4">
@@ -121,7 +121,7 @@ export function ImageEditor() {
         {library.length ? (
           <div className="grid grid-cols-3 gap-2">
             {library.slice(0, 9).map((image) => (
-              <button key={image.id} type="button" className="overflow-hidden rounded-lg border bg-white" title={`Apply ${image.display_name}`} onClick={() => applyAsset(image.image_url)}>
+              <button key={image.id} type="button" data-testid="library-image" className="overflow-hidden rounded-lg border bg-white" title={`Apply ${image.display_name}`} onClick={() => applyAsset(image.image_url)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={image.image_url} alt={image.display_name} className="aspect-square w-full object-contain p-1" />
               </button>

@@ -14,11 +14,12 @@ export function LanguageSwitcher({ className }: { className?: string }) {
   const setLang = useEditorStore((state) => state.setLanguage)
 
   return (
-    <div className={cn("inline-flex rounded-lg bg-secondary p-1", className)} aria-label="Flyer language">
+    <div data-testid="language-switcher" className={cn("inline-flex rounded-lg bg-secondary p-1", className)} aria-label="Flyer language">
       {languages.map((language) => (
         <button
           key={language.value}
           type="button"
+          data-testid={`lang-${language.value}`}
           onClick={() => setLang(language.value)}
           className={cn(
             "rounded-md px-3 py-1 text-sm font-medium transition",

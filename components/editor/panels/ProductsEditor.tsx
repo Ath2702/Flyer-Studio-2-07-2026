@@ -149,7 +149,7 @@ export function ProductsEditor() {
   }
 
   return (
-    <div data-editor-panel="products" className="grid gap-4 p-4">
+    <div data-editor-panel="products" data-testid="panel-products" className="grid gap-4 p-4">
       <header className="flex items-start justify-between gap-3">
         <div>
           <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Products</div>
@@ -164,7 +164,7 @@ export function ProductsEditor() {
           const hidden = Boolean(state?.hidden)
 
           return (
-            <Card key={product.id} ref={selected ? selectedRef : undefined} className={cn("gap-3 rounded-lg p-3", selected && "ring-2 ring-blue-500", hidden && "opacity-60")}>
+            <Card key={product.id} ref={selected ? selectedRef : undefined} data-testid="panel-product-card" data-product-id={product.id} className={cn("gap-3 rounded-lg p-3", selected && "ring-2 ring-blue-500", hidden && "opacity-60")}>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                   <span>#{index + 1}</span>

@@ -48,6 +48,7 @@ export default function LibraryPage() {
         </Button>
         <input
           ref={inputRef}
+          data-testid="library-upload-button"
           type="file"
           accept="image/*"
           multiple
@@ -82,7 +83,7 @@ export default function LibraryPage() {
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {items.map((img) => (
-            <Card key={img.id} className="group relative overflow-hidden">
+            <Card key={img.id} data-testid="library-image" className="group relative overflow-hidden">
               <div className="aspect-square bg-muted">
                 <SafeProductImage src={img.image_url} alt={img.display_name} fallbackName={img.display_name} />
               </div>

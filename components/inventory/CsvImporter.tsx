@@ -82,6 +82,7 @@ export function CsvImporter() {
           <div className="font-semibold">Drop CSV or Excel file here</div>
           <div className="text-sm text-muted-foreground">CSV parsing is active; Excel import uses the same mapping screen.</div>
           <input
+            data-testid="csv-dropzone"
             type="file"
             accept=".csv,.xls,.xlsx"
             className="sr-only"
@@ -134,7 +135,7 @@ export function CsvImporter() {
               </thead>
               <tbody>
                 {previewRows.map((row, index) => (
-                  <tr key={index} className="border-b">
+                  <tr key={index} data-testid="csv-preview-row" className="border-b">
                     {headers.slice(0, 6).map((header) => (
                       <td key={header} className="p-2">
                         {row[header]}
@@ -146,7 +147,7 @@ export function CsvImporter() {
             </table>
           </div>
         ) : null}
-        <Button disabled={!rows.length}>Confirm Import</Button>
+        <Button data-testid="confirm-import" disabled={!rows.length}>Confirm Import</Button>
       </CardContent>
     </Card>
   )

@@ -9,7 +9,7 @@ export function TemplateCard({ template }: { template: TemplateDefinition }) {
   const languageLabel = supportedLanguages.map((language) => language.toUpperCase()).join(" · ")
 
   return (
-    <Link href={`/studio/${template.slug}`}>
+    <Link href={`/studio/${template.slug}`} data-testid="template-card" data-template-slug={template.slug}>
       <Card className="overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
         <div className="relative aspect-[16/10] overflow-hidden bg-muted">
           {/* eslint-disable-next-line @next/next/no-img-element */}

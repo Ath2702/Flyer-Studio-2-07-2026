@@ -37,6 +37,7 @@ export function LeftSidebar({ className, variant = "rail" }: { className?: strin
           const button = (
             <button
               type="button"
+              data-testid={`tool-${tool}`}
               className={cn(
                 "flex w-full cursor-pointer flex-col items-center gap-1 py-3 transition",
                 active ? "border-l-2 border-primary bg-primary/10 text-primary" : "border-l-2 border-transparent text-muted-foreground hover:bg-secondary",

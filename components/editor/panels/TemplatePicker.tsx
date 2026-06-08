@@ -30,7 +30,7 @@ export function TemplatePicker() {
   }, [category, query, templates])
 
   return (
-    <div data-editor-panel="templates" className="grid gap-4 p-4">
+    <div data-editor-panel="templates" data-testid="panel-templates" className="grid gap-4 p-4">
       <header>
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Templates</div>
         <h2 className="mt-1 text-lg font-bold">Choose a supermarket layout</h2>
@@ -52,7 +52,7 @@ export function TemplatePicker() {
         {filtered.map((template) => {
           const current = zones?.templateSlug === template.slug
           return (
-            <Card key={template.slug} className={cn("gap-3 rounded-lg p-3", current && "ring-2 ring-primary")}>
+            <Card key={template.slug} data-testid="template-card" data-template-slug={template.slug} className={cn("gap-3 rounded-lg p-3", current && "ring-2 ring-primary")}>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="font-semibold">{template.name}</div>

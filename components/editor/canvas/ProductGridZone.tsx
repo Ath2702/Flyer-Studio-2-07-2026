@@ -128,7 +128,7 @@ export function ProductGridZone() {
     }))
   }
 
-  function renderProductCard(product: Product, state?: ProductState) {
+  function renderProductCard(product: Product, state: ProductState | undefined, index: number) {
     const selected = selectedElement.type === "product" && selectedElement.productId === product.id
     const productName = pickLang(product.name, product.name_mr, lang) ?? product.name
     const productUnit = localizeUnit(pickLang(product.unit ?? undefined, product.unit_mr, lang), lang)
@@ -151,6 +151,7 @@ export function ProductGridZone() {
           showMRP={productGrid.showMRP}
           showDiscount={productGrid.showDiscount}
           showName={productGrid.showProductName}
+          testId={`product-card-${index}`}
           priceBadgeSize={productGrid.priceBadgeSize}
           isSelected={selected}
           isHovered={hoveredProduct === product.id || selected}
@@ -170,6 +171,7 @@ export function ProductGridZone() {
 
   return (
     <section
+      data-testid="zone-grid"
       className="relative h-full min-h-0 p-5"
       style={{ background: grid.productAreaBackground }}
       onClick={(event) => {
@@ -215,16 +217,16 @@ export function ProductGridZone() {
                   }))
                 }
               >
-                <div className="relative h-full">{renderProductCard(product, state)}</div>
+                <div className="relative h-full">{renderProductCard(product, state, index)}</div>
               </Rnd>
             )
           })}
         </div>
       ) : (
         <div className="grid h-full min-h-0" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: "1fr", gap: grid.cardSpacing }}>
-          {orderedProducts.map(({ product, state }) => (
+          {orderedProducts.map(({ index, product, state }) => (
             <div key={product.id} className="relative" onMouseEnter={() => setHoveredProduct(product.id)} onMouseLeave={() => setHoveredProduct(null)}>
-              {renderProductCard(product, state)}
+              {renderProductCard(product, state, index)}
             </div>
           ))}
         </div>

@@ -40,7 +40,7 @@ export function TextEditor() {
   }
 
   return (
-    <div data-editor-panel="text" className="grid gap-4 p-4">
+    <div data-editor-panel="text" data-testid="panel-text" className="grid gap-4 p-4">
       <header className="flex items-start justify-between gap-3">
         <div>
           <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Text</div>
@@ -72,7 +72,7 @@ export function TextEditor() {
         <SegmentedToggle label="Weight" value={fontWeight} options={[{ label: "500", value: "500" }, { label: "700", value: "700" }, { label: "900", value: "900" }]} onChange={setFontWeight} />
         <ColorField label="Text color" value={zones?.hero.textColor ?? "#ffffff"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, textColor: value } }))} />
         <SegmentedToggle label="Alignment" value={zones?.hero.textAlign ?? "left"} options={[{ label: "Left", value: "left" }, { label: "Center", value: "center" }, { label: "Right", value: "right" }]} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, textAlign: value } }))} />
-        <LabeledSlider label="Letter spacing" min={0} max={8} value={letterSpacing} suffix="px" onChange={setLetterSpacing} />
+        <LabeledSlider label="Letter spacing" min={0} max={8} value={letterSpacing} suffix="px" testId="slider-letter-spacing" onChange={setLetterSpacing} />
         <Toggle label="Text shadow" checked={shadow} onChange={setShadow} />
         <Button
           type="button"

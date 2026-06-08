@@ -33,6 +33,7 @@ export function FooterZone() {
 
   return (
     <footer
+      data-testid="zone-footer"
       className="relative grid h-full min-h-0 grid-cols-[1fr_auto] items-center gap-4 px-6 py-3"
       style={{ background: footer.backgroundColor, color: footer.textColor }}
       onClick={(event) => {

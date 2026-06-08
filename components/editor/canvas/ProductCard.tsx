@@ -26,6 +26,7 @@ interface ProductCardProps {
   showMRP: boolean
   showDiscount: boolean
   showName: boolean
+  testId?: string
   isSelected: boolean
   isHovered: boolean
   onSelect: () => void
@@ -39,6 +40,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({
+  id,
   image_url,
   name,
   sale_price,
@@ -54,6 +56,7 @@ export function ProductCard({
   showMRP,
   showDiscount,
   showName,
+  testId,
   isSelected,
   isHovered,
   onSelect,
@@ -71,6 +74,8 @@ export function ProductCard({
 
   return (
     <article
+      data-testid={testId}
+      data-product-id={id}
       className={cn("group relative grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] overflow-hidden border border-emerald-700/20 transition", isSelected && "ring-2 ring-blue-500 ring-offset-2")}
       style={{ background: cardBackground, borderRadius: cardRadius }}
       onClick={(event) => {
@@ -89,29 +94,29 @@ export function ProductCard({
           )}
           style={{ background: badgeColor, transform: `scale(${badgeScale})` }}
         >
-          <div className="text-base font-black leading-none">{formatMoney(sale_price, "INR")}</div>
+          <div data-testid="price" className="text-base font-black leading-none">{formatMoney(sale_price, "INR")}</div>
           {unit ? <div className={cn("text-[10px] font-bold leading-tight opacity-90", language === "en" && "uppercase")}>/{unit}</div> : null}
         </div>
         <SafeProductImage src={image_url} alt={name} fallbackName={name} className="h-[68%] max-h-[118px] w-auto p-1.5 transition-transform" style={{ transform: `scale(${imageScale})` }} />
         {isHovered ? (
           <div className="selection-chrome absolute right-2 top-2 z-20 flex gap-1 rounded-full bg-white/95 p-1 shadow">
-            <Button type="button" size="icon-xs" variant="ghost" onClick={(event) => { event.stopPropagation(); onEdit() }} title="Edit">
+            <Button type="button" data-testid="product-action-edit" data-product-id={id} size="icon-xs" variant="ghost" onClick={(event) => { event.stopPropagation(); onEdit() }} title="Edit">
               <Pencil />
             </Button>
-            <Button type="button" size="icon-xs" variant="ghost" onClick={(event) => { event.stopPropagation(); onReplaceImage() }} title="Replace image">
+            <Button type="button" data-testid="product-action-replace-image" data-product-id={id} size="icon-xs" variant="ghost" onClick={(event) => { event.stopPropagation(); onReplaceImage() }} title="Replace image">
               <ImageIcon />
             </Button>
-            <Button type="button" size="icon-xs" variant="ghost" onClick={(event) => { event.stopPropagation(); onDuplicate() }} title="Duplicate">
+            <Button type="button" data-testid="product-action-duplicate" data-product-id={id} size="icon-xs" variant="ghost" onClick={(event) => { event.stopPropagation(); onDuplicate() }} title="Duplicate">
               <Copy />
             </Button>
-            <Button type="button" size="icon-xs" variant="ghost" onClick={(event) => { event.stopPropagation(); onDelete() }} title="Delete">
+            <Button type="button" data-testid="product-action-delete" data-product-id={id} size="icon-xs" variant="ghost" onClick={(event) => { event.stopPropagation(); onDelete() }} title="Delete">
               <X />
             </Button>
           </div>
         ) : null}
       </div>
       <div className="grid gap-1 border-t border-emerald-700/10 p-2 text-center">
-        {showName ? <div className="line-clamp-2 text-xs font-black leading-tight">{name}</div> : null}
+        {showName ? <div data-testid="product-name" className="line-clamp-2 text-xs font-black leading-tight">{name}</div> : null}
         <div className="flex items-center justify-center gap-2">
           {showMRP && regular_price ? <span className="text-xs font-medium text-muted-foreground line-through">{formatMoney(regular_price, "INR")}</span> : null}
           {showDiscount && discount.percentage > 0 ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">{discount.percentage}% OFF</span> : null}
@@ -119,13 +124,13 @@ export function ProductCard({
       </div>
       {isHovered ? (
         <div className="selection-chrome absolute bottom-2 right-2 flex gap-1">
-          <Button type="button" size="icon-xs" variant="secondary" onClick={(event) => { event.stopPropagation(); onMoveLeft() }} title="Move left">
+          <Button type="button" data-testid="product-action-move-left" data-product-id={id} size="icon-xs" variant="secondary" onClick={(event) => { event.stopPropagation(); onMoveLeft() }} title="Move left">
             <MoveLeft />
           </Button>
-          <Button type="button" size="icon-xs" variant="secondary" onClick={(event) => { event.stopPropagation(); onMoveRight() }} title="Move right">
+          <Button type="button" data-testid="product-action-move-right" data-product-id={id} size="icon-xs" variant="secondary" onClick={(event) => { event.stopPropagation(); onMoveRight() }} title="Move right">
             <MoveRight />
           </Button>
-          <Button type="button" size="icon-xs" variant="secondary" onClick={(event) => { event.stopPropagation(); onHide() }} title="Hide">
+          <Button type="button" data-testid="product-action-hide" data-product-id={id} size="icon-xs" variant="secondary" onClick={(event) => { event.stopPropagation(); onHide() }} title="Hide">
             <EyeOff />
           </Button>
         </div>

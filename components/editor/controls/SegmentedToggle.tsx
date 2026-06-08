@@ -7,9 +7,10 @@ interface SegmentedToggleProps<T extends string | number> {
   value: T
   options: Array<{ label: string; value: T }>
   onChange: (value: T) => void
+  testIdPrefix?: string
 }
 
-export function SegmentedToggle<T extends string | number>({ label, value, options, onChange }: SegmentedToggleProps<T>) {
+export function SegmentedToggle<T extends string | number>({ label, value, options, onChange, testIdPrefix }: SegmentedToggleProps<T>) {
   return (
     <div className="grid gap-2">
       <div className="text-sm font-medium">{label}</div>
@@ -18,6 +19,7 @@ export function SegmentedToggle<T extends string | number>({ label, value, optio
           <button
             key={String(option.value)}
             type="button"
+            data-testid={testIdPrefix ? `${testIdPrefix}-${String(option.value)}` : undefined}
             className={cn(
               "h-8 border-r px-2 text-xs font-semibold transition last:border-r-0",
               value === option.value ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-secondary"

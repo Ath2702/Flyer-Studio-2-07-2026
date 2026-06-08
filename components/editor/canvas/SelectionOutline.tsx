@@ -14,6 +14,7 @@ export function SelectionOutline({ label, active, hovered, className }: Selectio
 
   return (
     <div
+      data-testid="selection-outline"
       className={cn(
         "selection-chrome pointer-events-none absolute inset-0 z-20 rounded-[inherit] border-2",
         active ? "border-blue-500" : "border-blue-500/30",

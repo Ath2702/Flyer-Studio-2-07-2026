@@ -33,6 +33,7 @@ export function HeroZone() {
 
   return (
     <section
+      data-testid="zone-hero"
       className="relative h-full min-h-0 overflow-hidden bg-slate-950"
       onClick={(event) => {
         event.stopPropagation()
@@ -59,6 +60,7 @@ export function HeroZone() {
       >
         <button
           type="button"
+          data-testid="hero-headline"
           className={cn("max-w-[620px] text-left font-black leading-none tracking-normal", hero.textSize === "small" && "text-3xl", hero.textSize === "medium" && "text-4xl", hero.textSize === "large" && "text-5xl")}
           onClick={(event) => {
             event.stopPropagation()
@@ -69,6 +71,7 @@ export function HeroZone() {
         </button>
         <button
           type="button"
+          data-testid="hero-subheadline"
           className="max-w-[540px] text-left text-lg font-semibold leading-snug text-white/90"
           onClick={(event) => {
             event.stopPropagation()
@@ -80,6 +83,7 @@ export function HeroZone() {
         {hero.dateBadgeVisible ? (
           <button
             type="button"
+            data-testid="hero-offer-date"
             className="w-fit rounded-full px-4 py-2 text-sm font-black text-slate-950 shadow-sm"
             style={{ background: hero.dateBadgeColor }}
             onClick={(event) => {

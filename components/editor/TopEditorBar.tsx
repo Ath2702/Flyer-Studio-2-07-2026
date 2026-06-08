@@ -103,8 +103,9 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
                 <Settings /> Settings
               </Button>
             }
+            data-testid="open-settings-sheet"
           />
-          <SheetContent side="right" className="w-[88vw] max-w-sm gap-0 p-0">
+          <SheetContent side="right" className="w-[88vw] max-w-sm gap-0 p-0" data-testid="settings-sheet">
             <SheetHeader className="border-b">
               <SheetTitle>Settings</SheetTitle>
             </SheetHeader>
@@ -130,8 +131,8 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
             </Button>
           </summary>
           <div className="absolute right-0 z-40 mt-2 grid min-w-32 gap-1 rounded-lg border bg-popover p-1 text-sm shadow-md">
-            <button type="button" className="rounded-md px-3 py-2 text-left hover:bg-accent" onClick={() => exportImage("png")}>PNG</button>
-            <button type="button" className="rounded-md px-3 py-2 text-left hover:bg-accent" onClick={() => exportImage("jpg")}>JPG</button>
+            <button type="button" data-testid="top-export-whatsapp-png" className="rounded-md px-3 py-2 text-left hover:bg-accent" onClick={() => exportImage("png")}>PNG</button>
+            <button type="button" data-testid="top-export-whatsapp-jpg" className="rounded-md px-3 py-2 text-left hover:bg-accent" onClick={() => exportImage("jpg")}>JPG</button>
           </div>
         </details>
         <details className="relative">
@@ -141,8 +142,8 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
             </Button>
           </summary>
           <div className="absolute right-0 z-40 mt-2 grid min-w-32 gap-1 rounded-lg border bg-popover p-1 text-sm shadow-md">
-            <button type="button" className="rounded-md px-3 py-2 text-left hover:bg-accent" onClick={exportPdf}>PDF</button>
-            <button type="button" className="rounded-md px-3 py-2 text-left hover:bg-accent" onClick={() => exportImage("png")}>PNG</button>
+            <button type="button" data-testid="top-export-print-pdf" className="rounded-md px-3 py-2 text-left hover:bg-accent" onClick={exportPdf}>PDF</button>
+            <button type="button" data-testid="top-export-print-png" className="rounded-md px-3 py-2 text-left hover:bg-accent" onClick={() => exportImage("png")}>PNG</button>
           </div>
         </details>
         <Link href="/billing" className={cn(buttonVariants(), "bg-gradient-to-r from-pink-600 to-purple-600 text-white hover:opacity-90")}>

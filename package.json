@@ -8,6 +8,11 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:debug": "playwright test --debug",
+    "test:e2e:report": "playwright show-report e2e/report",
     "translate:products": "tsx scripts/translate-products.ts",
     "seed:templates": "tsx scripts/seed-templates.ts",
     "seed:image-bank": "tsx scripts/seed-image-bank.ts"
@@ -46,6 +51,7 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
+    "@playwright/test": "^1.60.0",
     "@types/node": "^20",
     "@types/papaparse": "^5.5.2",
     "@types/react": "^18",

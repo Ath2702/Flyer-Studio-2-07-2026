@@ -159,7 +159,7 @@ export function EditProductDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="grid max-h-[90vh] w-[95vw] max-w-4xl grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-4xl">
+      <DialogContent data-testid="edit-product-dialog" className="grid max-h-[90vh] w-[95vw] max-w-4xl grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-4xl">
         <DialogHeader className="border-b p-4">
           <DialogTitle className="text-xl font-bold">Edit Product</DialogTitle>
         </DialogHeader>

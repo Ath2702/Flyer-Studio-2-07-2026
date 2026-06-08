@@ -5,6 +5,7 @@ import { Rnd } from "react-rnd"
 
 import { ProductCard } from "@/components/editor/canvas/ProductCard"
 import { SelectionOutline } from "@/components/editor/canvas/SelectionOutline"
+import { EditProductDialog } from "@/components/product-editor/EditProductDialog"
 import { makeDefaultProductState } from "@/lib/flyer"
 import { mergeProductWithState } from "@/lib/resolve-product-image"
 import { sampleProducts } from "@/lib/sample-data"
@@ -45,6 +46,7 @@ function defaultLayout(index: number, columns: number, gap: number) {
 export function ProductGridZone() {
   const [hovered, setHovered] = useState(false)
   const [hoveredProduct, setHoveredProduct] = useState<string | null>(null)
+  const [editingProductState, setEditingProductState] = useState<ProductState | undefined>()
   const zones = useEditorStore((state) => state.zones)
   const products = useEditorStore((state) => (state.products.length ? state.products : sampleProducts))
   const productStates = useEditorStore((state) => state.productStates)
@@ -128,6 +130,22 @@ export function ProductGridZone() {
     }))
   }
 
+  function editableState(product: Product, state: ProductState | undefined, index: number): ProductState {
+    const baseState = state ?? makeDefaultProductState(product.id, index)
+
+    return {
+      ...baseState,
+      override: {
+        ...baseState.override,
+        name: baseState.override.name ?? product.name,
+        sale_price: baseState.override.sale_price ?? product.sale_price,
+        regular_price: baseState.override.regular_price ?? product.regular_price ?? undefined,
+        unit: baseState.override.unit ?? product.unit ?? undefined,
+        image_url: baseState.override.image_url ?? product.image_url ?? undefined,
+      },
+    }
+  }
+
   function renderProductCard(product: Product, state: ProductState | undefined, index: number) {
     const selected = selectedElement.type === "product" && selectedElement.productId === product.id
     const productName = pickLang(product.name, product.name_mr, lang) ?? product.name
@@ -156,7 +174,10 @@ export function ProductGridZone() {
           isSelected={selected}
           isHovered={hoveredProduct === product.id || selected}
           onSelect={() => selectElement({ type: "product", productId: product.id })}
-          onEdit={() => selectElement({ type: "product", productId: product.id })}
+          onEdit={() => {
+            selectElement({ type: "product", productId: product.id })
+            setEditingProductState(editableState(product, state, index))
+          }}
           onReplaceImage={() => selectElement({ type: "image", elementId: product.id })}
           onDuplicate={() => duplicate(product, state)}
           onDelete={() => remove(product.id)}
@@ -170,68 +191,79 @@ export function ProductGridZone() {
   }
 
   return (
-    <section
-      data-testid="zone-grid"
-      className="relative h-full min-h-0 p-5"
-      style={{ background: grid.productAreaBackground }}
-      onClick={(event) => {
-        event.stopPropagation()
-        selectElement({ type: "grid" })
-      }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-    >
-      {isGridEditing ? (
-        <div className="relative h-full min-h-0 overflow-hidden">
-          {orderedProducts.map(({ index, product, state }) => {
-            const layout = state?.layout ?? defaultLayout(index, columns, grid.cardSpacing)
-            const selected = selectedElement.type === "product" && selectedElement.productId === product.id
+    <>
+      <section
+        data-testid="zone-grid"
+        className="relative h-full min-h-0 p-5"
+        style={{ background: grid.productAreaBackground }}
+        onClick={(event) => {
+          event.stopPropagation()
+          selectElement({ type: "grid" })
+        }}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+      >
+        {isGridEditing ? (
+          <div className="relative h-full min-h-0 overflow-hidden">
+            {orderedProducts.map(({ index, product, state }) => {
+              const layout = state?.layout ?? defaultLayout(index, columns, grid.cardSpacing)
+              const selected = selectedElement.type === "product" && selectedElement.productId === product.id
 
-            return (
-              <Rnd
-                key={product.id}
-                bounds="parent"
-                dragGrid={[SNAP, SNAP]}
-                resizeGrid={[SNAP, SNAP]}
-                size={{ width: layout.w, height: layout.h }}
-                position={{ x: layout.x, y: layout.y }}
-                enableResizing={selected}
-                className="absolute"
-                onMouseEnter={() => setHoveredProduct(product.id)}
-                onMouseLeave={() => setHoveredProduct(null)}
-                onDragStop={(_, data) =>
-                  updateProductState(product.id, (current) => ({
-                    ...current,
-                    layout: { x: snap(data.x), y: snap(data.y), w: layout.w, h: layout.h },
-                  }))
-                }
-                onResizeStop={(_, __, ref, ___, position) =>
-                  updateProductState(product.id, (current) => ({
-                    ...current,
-                    layout: {
-                      x: snap(position.x),
-                      y: snap(position.y),
-                      w: snap(ref.offsetWidth),
-                      h: snap(ref.offsetHeight),
-                    },
-                  }))
-                }
-              >
-                <div className="relative h-full">{renderProductCard(product, state, index)}</div>
-              </Rnd>
-            )
-          })}
-        </div>
-      ) : (
-        <div className="grid h-full min-h-0" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: "1fr", gap: grid.cardSpacing }}>
-          {orderedProducts.map(({ index, product, state }) => (
-            <div key={product.id} className="relative" onMouseEnter={() => setHoveredProduct(product.id)} onMouseLeave={() => setHoveredProduct(null)}>
-              {renderProductCard(product, state, index)}
-            </div>
-          ))}
-        </div>
-      )}
-      <SelectionOutline label="Product Grid" active={selectedElement.type === "grid"} hovered={hovered && selectedElement.type !== "product"} />
-    </section>
+              return (
+                <Rnd
+                  key={product.id}
+                  bounds="parent"
+                  dragGrid={[SNAP, SNAP]}
+                  resizeGrid={[SNAP, SNAP]}
+                  size={{ width: layout.w, height: layout.h }}
+                  position={{ x: layout.x, y: layout.y }}
+                  enableResizing={selected}
+                  className="absolute"
+                  onMouseEnter={() => setHoveredProduct(product.id)}
+                  onMouseLeave={() => setHoveredProduct(null)}
+                  onDragStop={(_, data) =>
+                    updateProductState(product.id, (current) => ({
+                      ...current,
+                      layout: { x: snap(data.x), y: snap(data.y), w: layout.w, h: layout.h },
+                    }))
+                  }
+                  onResizeStop={(_, __, ref, ___, position) =>
+                    updateProductState(product.id, (current) => ({
+                      ...current,
+                      layout: {
+                        x: snap(position.x),
+                        y: snap(position.y),
+                        w: snap(ref.offsetWidth),
+                        h: snap(ref.offsetHeight),
+                      },
+                    }))
+                  }
+                >
+                  <div className="relative h-full">{renderProductCard(product, state, index)}</div>
+                </Rnd>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="grid h-full min-h-0" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: "1fr", gap: grid.cardSpacing }}>
+            {orderedProducts.map(({ index, product, state }) => (
+              <div key={product.id} className="relative" onMouseEnter={() => setHoveredProduct(product.id)} onMouseLeave={() => setHoveredProduct(null)}>
+                {renderProductCard(product, state, index)}
+              </div>
+            ))}
+          </div>
+        )}
+        <SelectionOutline label="Product Grid" active={selectedElement.type === "grid"} hovered={hovered && selectedElement.type !== "product"} />
+      </section>
+      <EditProductDialog
+        state={editingProductState}
+        open={Boolean(editingProductState)}
+        onOpenChange={(open) => !open && setEditingProductState(undefined)}
+        onSave={(nextState) => {
+          updateProductState(nextState.productId, () => nextState)
+          setEditingProductState(undefined)
+        }}
+      />
+    </>
   )
 }

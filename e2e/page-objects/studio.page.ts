@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-export type EditorTool = "text" | "colors" | "products" | "images" | "grid" | "store" | "export";
+export type EditorTool = "templates" | "text" | "colors" | "products" | "images" | "grid" | "store" | "export";
 
 export class StudioPage {
   constructor(private readonly page: Page) {}
@@ -13,11 +13,11 @@ export class StudioPage {
   }
 
   tool(toolName: EditorTool) {
-    return this.page.getByTestId(`tool-${toolName}`);
+    return this.page.getByTestId(`tool-${toolName}`).filter({ visible: true }).first();
   }
 
   panel(toolName: EditorTool) {
-    return this.page.getByTestId(`panel-${toolName}`);
+    return this.page.getByTestId(`panel-${toolName}`).filter({ visible: true }).first();
   }
 
   productCard(index = 0) {
@@ -34,7 +34,7 @@ export class StudioPage {
   async selectFirstProduct() {
     const card = this.productCard(0);
     await card.click();
-    await expect(this.page.getByTestId("selection-outline")).toBeVisible();
+    await expect(this.page.getByTestId("selection-outline").first()).toBeVisible();
   }
 
   async setLanguage(language: "en" | "mr") {
@@ -42,13 +42,13 @@ export class StudioPage {
   }
 
   async openSettingsSheet() {
-    await this.page.getByTestId("open-settings-sheet").click();
-    await expect(this.page.getByTestId("settings-sheet")).toBeVisible();
+    await this.page.getByTestId("open-settings-sheet").filter({ visible: true }).first().click();
+    await expect(this.page.getByTestId("settings-sheet").filter({ visible: true }).first()).toBeVisible();
   }
 
   async expectExportChromeHidden() {
     await this.page.evaluate(() => document.body.classList.add("export-rendering"));
-    await expect(this.page.getByTestId("selection-outline")).toBeHidden();
+    await expect(this.page.getByTestId("selection-outline").first()).toBeHidden();
     await expect(this.page.getByTestId("product-action-edit").first()).toBeHidden();
     await this.page.evaluate(() => document.body.classList.remove("export-rendering"));
   }

@@ -24,7 +24,7 @@ describe("strategic flyer editor rebuild", () => {
   })
 
   it("adds zone defaults to every sample template", () => {
-    expect(sampleTemplates).toHaveLength(12)
+    expect(sampleTemplates).toHaveLength(19)
 
     for (const template of sampleTemplates) {
       expect(template.defaultZones.hero.headline).toBe(template.title)

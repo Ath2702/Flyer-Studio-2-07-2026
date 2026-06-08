@@ -7,16 +7,46 @@ describe("sample templates", () => {
     localStorage.clear()
   })
 
-  it("ships themed templates with stable Pollinations hero banners", () => {
-    expect(sampleTemplates).toHaveLength(12)
-    expect(sampleTemplates.map((template) => template.slug)).toContain("monsoon-mega-savings")
+  it("ships client-ready local hero templates first with Pollinations fallbacks", () => {
+    const clientSlugs = [
+      "weekend-big-deals",
+      "monsoon-mega-savings",
+      "fresh-fruits-veggies-fest",
+      "dairy-breakfast-saver",
+      "kitchen-essentials-stock-up",
+      "festive-grocery-bonanza",
+      "household-value-days",
+      "daily-staples-super-sale",
+      "healthy-living-deals",
+    ]
 
-    for (const template of sampleTemplates) {
+    expect(sampleTemplates).toHaveLength(19)
+    expect(sampleTemplates.slice(0, 9).map((template) => template.slug)).toEqual(clientSlugs)
+    expect(new Set(sampleTemplates.map((template) => template.slug)).size).toBe(sampleTemplates.length)
+
+    for (const [index, template] of sampleTemplates.slice(0, 9).entries()) {
+      expect(template.sort_order).toBe(index)
+      expect(template.hero_image_url).toBe(`/templates/hero/${template.slug}.png`)
+      expect(template.preview_image_url).toBe(`/templates/hero/${template.slug}.png`)
+      expect(template.defaultZones.hero.backgroundImage).toBe(`/templates/hero/${template.slug}.png`)
+      expect(template.supportedLanguages).toEqual(["en", "mr"])
+      expect(template.defaultCopy.mr).toBeDefined()
+      expect(template.hero_source).toMatchObject({
+        kind: "local",
+        slug: template.slug,
+      })
+      expect(template.hero_source?.fallback?.kind).toBe("pollinations")
+      expect(template.hero_source?.fallback ? template.hero_source.fallback.seed : undefined).toEqual(expect.any(Number))
+      expect(template.color_palette.primary).toMatch(/^#[0-9A-F]{6}$/i)
+      expect(template.color_palette.accent).toMatch(/^#[0-9A-F]{6}$/i)
+    }
+
+    for (const template of sampleTemplates.slice(9)) {
+      expect(template.sort_order).toBeGreaterThanOrEqual(9)
+      expect(template.hero_source?.kind).toBe("pollinations")
       expect(template.hero_image_url).toContain("https://image.pollinations.ai/prompt/")
       expect(template.hero_image_url).toContain("width=1200")
       expect(template.hero_image_url).toContain("height=600")
-      expect(template.color_palette.primary).toMatch(/^#[0-9A-F]{6}$/i)
-      expect(template.color_palette.accent).toMatch(/^#[0-9A-F]{6}$/i)
     }
   })
 
@@ -24,7 +54,7 @@ describe("sample templates", () => {
     const weekend = getTemplateBySlug("weekend-big-deals")
     const monsoon = getTemplateBySlug("monsoon-mega-savings")
 
-    expect(weekend?.defaultZones.hero.backgroundImage).toContain("https://image.pollinations.ai/prompt/")
+    expect(weekend?.defaultZones.hero.backgroundImage).toBe("/templates/hero/weekend-big-deals.png")
     expect(weekend?.defaultZones.productGrid.columns).toBe(5)
     expect(weekend?.defaultZones.productGrid.cardSpacing).toBeLessThanOrEqual(8)
     expect(weekend?.defaultZones.productGrid.cardRadius).toBeLessThanOrEqual(4)

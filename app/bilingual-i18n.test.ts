@@ -75,10 +75,21 @@ describe("bilingual flyer support", () => {
     expect(sampleProducts.find((product) => product.name === "Eggs Tray (30)")?.unit_mr).toBe("30 नग")
   })
 
-  it("keeps the existing templates English-only but adds default copy metadata", () => {
-    expect(sampleTemplates).toHaveLength(12)
+  it("ships bilingual client templates first and keeps existing seed copy metadata", () => {
+    expect(sampleTemplates).toHaveLength(19)
 
-    for (const template of sampleTemplates) {
+    for (const template of sampleTemplates.slice(0, 9)) {
+      expect(template.supportedLanguages).toEqual(["en", "mr"])
+      expect(template.defaultCopy.mr).toBeDefined()
+      expect(template.defaultCopy.en["hero.headline"]).toBe(template.title)
+      expect(template.defaultCopy.en["hero.subheadline"]).toBe(template.subtitle)
+      expect(template.defaultCopy.en["footer.contactLabel"]).toBe("Contact Us")
+      expect(template.defaultCopy.en["footer.termsText"]).toBeTruthy()
+      expect(template.defaultZones.language).toBe("en")
+      expect(template.defaultZones.copyOverrides).toEqual({})
+    }
+
+    for (const template of sampleTemplates.slice(9)) {
       expect(template.supportedLanguages).toEqual(["en"])
       expect(template.defaultCopy.en["hero.headline"]).toBe(template.title)
       expect(template.defaultCopy.en["hero.subheadline"]).toBe(template.subtitle)

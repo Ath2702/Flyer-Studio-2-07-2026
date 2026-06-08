@@ -1,11 +1,26 @@
-import type { FlyerZones, Lang, TemplateCategory, TemplateCopyBlock, TemplateDefinition } from "@/lib/types"
+import { pollinationsSource, resolveHeroPreviewUrl, resolveHeroUrl } from "@/lib/template-assets"
+import type { FlyerZones, HeroSource, Lang, TemplateCategory, TemplateCopyBlock, TemplateDefinition } from "@/lib/types"
 
 export const AI_TEMPLATES_KEY = "ai_templates"
 
 export function heroImage(prompt: string): string {
-  const seed = Array.from(prompt).reduce((hash, character) => ((hash << 5) - hash + character.charCodeAt(0)) | 0, 0)
-  const encoded = encodeURIComponent(`${prompt}, cinematic supermarket flyer banner, vibrant, photo-realistic, professional advertising`)
-  return `https://image.pollinations.ai/prompt/${encoded}?width=1200&height=600&nologo=true&seed=${Math.abs(seed) % 1_000_000}`
+  return resolveHeroUrl(pollinationsSource(prompt))
+}
+
+function pollinationsHero(prompt: string) {
+  const source = pollinationsSource(prompt)
+  return {
+    hero_source: source,
+    hero_image_url: resolveHeroUrl(source),
+  }
+}
+
+function localHero(slug: string, fallback: Extract<HeroSource, { kind: "pollinations" }>) {
+  const source: HeroSource = { kind: "local", slug, fallback }
+  return {
+    hero_source: source,
+    hero_image_url: resolveHeroUrl(source),
+  }
 }
 
 type TemplateInput = Omit<
@@ -105,7 +120,7 @@ function template(input: TemplateInput, sort_order: number): TemplateDefinition 
     ...input,
     defaultCopy,
     supportedLanguages: input.supportedLanguages ?? ["en"],
-    preview_image_url: input.hero_image_url,
+    preview_image_url: input.hero_source ? resolveHeroPreviewUrl(input.hero_source) : input.hero_image_url,
     supports_grid_edit: true,
     is_pro: false,
     sort_order,
@@ -113,7 +128,7 @@ function template(input: TemplateInput, sort_order: number): TemplateDefinition 
   }
 }
 
-export const sampleTemplates: TemplateDefinition[] = [
+const POLLINATIONS_SEEDS: TemplateDefinition[] = [
   template(
     {
       slug: "weekend-big-deals",
@@ -125,7 +140,7 @@ export const sampleTemplates: TemplateDefinition[] = [
       category: "weekend-offer",
       tags: ["trending", "weekend"],
       badges: ["hot"],
-      hero_image_url: heroImage("WEEKEND BIG DEALS bold typography, red gold burst, fireworks, sale banner"),
+      ...pollinationsHero("WEEKEND BIG DEALS bold typography, red gold burst, fireworks, sale banner"),
       color_palette: { primary: "#E11D2A", accent: "#FFD700" },
       vibe: "Bold red and gold",
     },
@@ -142,7 +157,7 @@ export const sampleTemplates: TemplateDefinition[] = [
       category: "festival",
       tags: ["festival", "trending"],
       badges: ["hot", "trending"],
-      hero_image_url: heroImage("FESTIVAL MEGA SALE diwali diya lights, gold maroon, indian celebration, fireworks burst"),
+      ...pollinationsHero("FESTIVAL MEGA SALE diwali diya lights, gold maroon, indian celebration, fireworks burst"),
       color_palette: { primary: "#9C1C1C", accent: "#F2A40D" },
       vibe: "Diwali lights",
     },
@@ -159,7 +174,7 @@ export const sampleTemplates: TemplateDefinition[] = [
       category: "trending",
       tags: ["seasonal", "monsoon"],
       badges: ["trending"],
-      hero_image_url: heroImage("MONSOON MEGA SAVINGS green typography, umbrella, shopping cart with groceries, rainy day, vibrant green"),
+      ...pollinationsHero("MONSOON MEGA SAVINGS green typography, umbrella, shopping cart with groceries, rainy day, vibrant green"),
       color_palette: { primary: "#3E7C2E", accent: "#FFD700" },
       vibe: "Rainy season",
     },
@@ -176,7 +191,7 @@ export const sampleTemplates: TemplateDefinition[] = [
       category: "limited-time",
       tags: ["sports", "cricket"],
       badges: ["hot"],
-      hero_image_url: heroImage("STOCK UP FOR THE BIG MATCH cricket stadium lights, trophy, snacks bottles ball, gold red"),
+      ...pollinationsHero("STOCK UP FOR THE BIG MATCH cricket stadium lights, trophy, snacks bottles ball, gold red"),
       color_palette: { primary: "#C8102E", accent: "#FFB81C" },
       vibe: "Cricket stadium",
     },
@@ -193,7 +208,7 @@ export const sampleTemplates: TemplateDefinition[] = [
       category: "weekend-offer",
       tags: ["sports"],
       badges: ["hot"],
-      hero_image_url: heroImage("SNACK UP CHILL OUT CHEER LOUD football stadium TV snacks beverages party"),
+      ...pollinationsHero("SNACK UP CHILL OUT CHEER LOUD football stadium TV snacks beverages party"),
       color_palette: { primary: "#003F87", accent: "#FFCC00" },
       vibe: "Game night",
     },
@@ -210,7 +225,7 @@ export const sampleTemplates: TemplateDefinition[] = [
       category: "new",
       tags: ["school", "kids"],
       badges: ["new"],
-      hero_image_url: heroImage("MEGA SCHOOL ESSENTIALS DROP backpacks notebooks pencils tiffin box, colorful purple blue gradient"),
+      ...pollinationsHero("MEGA SCHOOL ESSENTIALS DROP backpacks notebooks pencils tiffin box, colorful purple blue gradient"),
       color_palette: { primary: "#6D28D9", accent: "#F472B6" },
       vibe: "Back to school",
     },
@@ -227,7 +242,7 @@ export const sampleTemplates: TemplateDefinition[] = [
       category: "best-picks",
       tags: ["fresh", "daily"],
       badges: ["new"],
-      hero_image_url: heroImage("FRESH TODAY vibrant green fruits vegetables farmers market, sun rays, today only badge"),
+      ...pollinationsHero("FRESH TODAY vibrant green fruits vegetables farmers market, sun rays, today only badge"),
       color_palette: { primary: "#16A34A", accent: "#FFFFFF" },
       vibe: "Fresh green",
     },
@@ -244,7 +259,7 @@ export const sampleTemplates: TemplateDefinition[] = [
       category: "weekend-offer",
       tags: ["weekly"],
       badges: [],
-      hero_image_url: heroImage("WEEKLY ESSENTIALS clean white background, grocery basket overhead view, minimalist"),
+      ...pollinationsHero("WEEKLY ESSENTIALS clean white background, grocery basket overhead view, minimalist"),
       color_palette: { primary: "#1F2937", accent: "#FBBF24" },
       vibe: "Minimal essentials",
     },
@@ -261,7 +276,7 @@ export const sampleTemplates: TemplateDefinition[] = [
       category: "best-picks",
       tags: ["seafood"],
       badges: ["hot"],
-      hero_image_url: heroImage("FISH SO FRESH fish market display fresh seafood salmon prawns, ice bed, navy blue"),
+      ...pollinationsHero("FISH SO FRESH fish market display fresh seafood salmon prawns, ice bed, navy blue"),
       color_palette: { primary: "#1E3A8A", accent: "#06B6D4" },
       vibe: "Seafood fresh",
     },
@@ -278,7 +293,7 @@ export const sampleTemplates: TemplateDefinition[] = [
       category: "combo-offer",
       tags: ["combo", "bundle"],
       badges: ["trending"],
-      hero_image_url: heroImage("COMBO PACK three products bundled with plus signs, orange gradient burst, save badge"),
+      ...pollinationsHero("COMBO PACK three products bundled with plus signs, orange gradient burst, save badge"),
       color_palette: { primary: "#EA580C", accent: "#FBBF24" },
       vibe: "Bundle offer",
     },
@@ -295,7 +310,7 @@ export const sampleTemplates: TemplateDefinition[] = [
       category: "limited-time",
       tags: ["hero", "deal"],
       badges: ["hot"],
-      hero_image_url: heroImage("DEAL OF THE WEEK single hero product spotlight, dramatic lighting, premium feel"),
+      ...pollinationsHero("DEAL OF THE WEEK single hero product spotlight, dramatic lighting, premium feel"),
       color_palette: { primary: "#7C2D12", accent: "#FBBF24" },
       vibe: "Hero product",
     },
@@ -312,7 +327,7 @@ export const sampleTemplates: TemplateDefinition[] = [
       category: "combo-offer",
       tags: ["combo"],
       badges: ["hot", "trending"],
-      hero_image_url: heroImage("DOUBLE THE DELIGHT HALF THE PRICE rice oil grocery bundle, red yellow burst"),
+      ...pollinationsHero("DOUBLE THE DELIGHT HALF THE PRICE rice oil grocery bundle, red yellow burst"),
       color_palette: { primary: "#DC2626", accent: "#FEF08A" },
       vibe: "Half the price",
     },
@@ -320,8 +335,239 @@ export const sampleTemplates: TemplateDefinition[] = [
   ),
 ]
 
+type ClientTemplateInput = {
+  slug: string
+  name: string
+  name_mr: string
+  description: string
+  title: string
+  subtitle: string
+  mrTitle: string
+  mrSubtitle: string
+  category: TemplateCategory
+  tags: string[]
+  badges: string[]
+  product_slots?: number
+  fallbackPrompt: string
+  color_palette: { primary: string; accent: string }
+  vibe: string
+  sort_order: number
+}
+
+function clientCopy(input: Pick<ClientTemplateInput, "title" | "subtitle" | "mrTitle" | "mrSubtitle">): TemplateDefinition["defaultCopy"] {
+  return {
+    en: {
+      "hero.headline": input.title,
+      "hero.subheadline": input.subtitle,
+      "hero.offerDate": "This Week Only",
+      "hero.ctaLabel": "Visit today",
+      "footer.contactLabel": "Contact Us",
+      "footer.termsText": "Offers valid while stocks last.",
+      "cta.visitToday": "Visit today",
+    },
+    mr: {
+      "hero.headline": input.mrTitle,
+      "hero.subheadline": input.mrSubtitle,
+      "hero.offerDate": "फक्त या आठवड्यासाठी",
+      "hero.ctaLabel": "आजच भेट द्या",
+      "footer.contactLabel": "संपर्क करा",
+      "footer.termsText": "ऑफर्स स्टॉक उपलब्ध असेपर्यंत वैध आहेत.",
+      "cta.visitToday": "आजच भेट द्या",
+    },
+  }
+}
+
+function clientTemplate(input: ClientTemplateInput): TemplateDefinition {
+  return template(
+    {
+      slug: input.slug,
+      name: input.name,
+      name_mr: input.name_mr,
+      description: input.description,
+      title: input.title,
+      subtitle: input.subtitle,
+      product_slots: input.product_slots ?? 15,
+      category: input.category,
+      tags: input.tags,
+      badges: input.badges,
+      ...localHero(input.slug, pollinationsSource(input.fallbackPrompt)),
+      color_palette: input.color_palette,
+      vibe: input.vibe,
+      defaultCopy: clientCopy(input),
+      supportedLanguages: ["en", "mr"],
+    },
+    input.sort_order
+  )
+}
+
+const CLIENT_TEMPLATES: TemplateDefinition[] = [
+  clientTemplate({
+    slug: "weekend-big-deals",
+    name: "Weekend Big Deals",
+    name_mr: "वीकेंड स्पेशल ऑफर्स",
+    description: "Bold 3x2 weekend savings flyer.",
+    title: "WEEKEND BIG DEALS",
+    subtitle: "Save big this weekend.",
+    mrTitle: "वीकेंड स्पेशल ऑफर्स",
+    mrSubtitle: "या वीकेंडला मोठी बचत.",
+    category: "weekend-offer",
+    tags: ["weekend", "trending"],
+    badges: ["hot", "trending"],
+    fallbackPrompt: "WEEKEND BIG DEALS bold typography, red gold burst, fireworks, sale banner",
+    color_palette: { primary: "#C62828", accent: "#FFB300" },
+    vibe: "Bold weekend savings",
+    sort_order: 0,
+  }),
+  clientTemplate({
+    slug: "monsoon-mega-savings",
+    name: "Monsoon Mega Savings",
+    name_mr: "पावसाळी महासवलत",
+    description: "Rainy season grocery deals.",
+    title: "MONSOON MEGA SAVINGS",
+    subtitle: "Fresh deals for the rainy season.",
+    mrTitle: "पावसाळी महासवलत",
+    mrSubtitle: "पावसाळ्यातील खास किराणा ऑफर्स.",
+    category: "seasonal",
+    tags: ["monsoon", "seasonal"],
+    badges: ["trending", "new"],
+    fallbackPrompt: "MONSOON MEGA SAVINGS green typography, umbrella, shopping cart with groceries, rainy day, vibrant green",
+    color_palette: { primary: "#1E88E5", accent: "#FFEB3B" },
+    vibe: "Rainy season savings",
+    sort_order: 1,
+  }),
+  clientTemplate({
+    slug: "fresh-fruits-veggies-fest",
+    name: "Fresh Fruits & Veggies Fest",
+    name_mr: "ताजी फळे आणि भाजीपाला",
+    description: "Vibrant fruit and vegetable festival flyer.",
+    title: "FRESH FRUITS & VEGGIES FEST",
+    subtitle: "Farm-fresh, every day.",
+    mrTitle: "ताजी फळे आणि भाजीपाला",
+    mrSubtitle: "शेतातून थेट तुमच्या टेबलवर.",
+    category: "best-picks",
+    tags: ["fresh", "produce", "fruits", "vegetables"],
+    badges: ["hot", "new"],
+    fallbackPrompt: "FRESH FRUITS AND VEGGIES FEST vibrant produce market, colorful fruits vegetables, farm fresh grocery flyer",
+    color_palette: { primary: "#43A047", accent: "#FBC02D" },
+    vibe: "Fresh produce festival",
+    sort_order: 2,
+  }),
+  clientTemplate({
+    slug: "dairy-breakfast-saver",
+    name: "Dairy & Breakfast Saver",
+    name_mr: "डेअरी आणि नाश्ता ऑफर्स",
+    description: "Morning essentials - milk, butter, cereal, breakfast items.",
+    title: "DAIRY & BREAKFAST SAVER",
+    subtitle: "Start your day with savings.",
+    mrTitle: "डेअरी आणि नाश्ता ऑफर्स",
+    mrSubtitle: "दिवसाची सुरुवात बचतीने.",
+    category: "best-picks",
+    tags: ["dairy", "breakfast"],
+    badges: ["new"],
+    fallbackPrompt: "DAIRY AND BREAKFAST SAVER milk butter cereal eggs breakfast grocery flyer, sunny morning kitchen",
+    color_palette: { primary: "#FB8C00", accent: "#FFD54F" },
+    vibe: "Morning essentials",
+    sort_order: 3,
+  }),
+  clientTemplate({
+    slug: "kitchen-essentials-stock-up",
+    name: "Kitchen Essentials Stock-Up Sale",
+    name_mr: "स्वयंपाकघरासाठी खास ऑफर्स",
+    description: "Pantry stock-up - oils, spices, masala, staples.",
+    title: "KITCHEN ESSENTIALS STOCK-UP SALE",
+    subtitle: "Pantry savings, all in one place.",
+    mrTitle: "स्वयंपाकघरासाठी खास ऑफर्स",
+    mrSubtitle: "किराणा खरेदी एका ठिकाणी.",
+    category: "trending",
+    tags: ["kitchen", "essentials", "pantry"],
+    badges: ["hot", "trending"],
+    fallbackPrompt: "KITCHEN ESSENTIALS STOCK UP SALE oils spices masala rice dal pantry grocery flyer, rich colors",
+    color_palette: { primary: "#6A1B9A", accent: "#FFB300" },
+    vibe: "Pantry stock-up",
+    sort_order: 4,
+  }),
+  clientTemplate({
+    slug: "festive-grocery-bonanza",
+    name: "Festive Grocery Bonanza",
+    name_mr: "सणासुदीची मेगा बचत",
+    description: "Festival-season grocery flyer.",
+    title: "FESTIVE GROCERY BONANZA",
+    subtitle: "Celebrate with savings.",
+    mrTitle: "सणासुदीची मेगा बचत",
+    mrSubtitle: "सणासुदीच्या खास ऑफर्स.",
+    category: "festival",
+    tags: ["festival", "festive"],
+    badges: ["hot", "trending"],
+    fallbackPrompt: "FESTIVE GROCERY BONANZA indian festival grocery flyer, diyas lights gold maroon, celebration savings",
+    color_palette: { primary: "#C62828", accent: "#FFD54F" },
+    vibe: "Festive grocery",
+    sort_order: 5,
+  }),
+  clientTemplate({
+    slug: "household-value-days",
+    name: "Household Value Days",
+    name_mr: "घरगुती गरजेच्या वस्तूंवर ऑफर्स",
+    description: "Cleaning, detergents, personal-care value packs.",
+    title: "HOUSEHOLD VALUE DAYS",
+    subtitle: "Essentials priced to please.",
+    mrTitle: "घरगुती गरजेच्या वस्तूंवर ऑफर्स",
+    mrSubtitle: "खास किमतीत आवश्यक वस्तू.",
+    category: "best-picks",
+    tags: ["household", "cleaning", "personal-care"],
+    badges: ["new"],
+    fallbackPrompt: "HOUSEHOLD VALUE DAYS cleaning detergent personal care supermarket flyer, clean blue yellow value packs",
+    color_palette: { primary: "#0288D1", accent: "#FFEB3B" },
+    vibe: "Household value",
+    sort_order: 6,
+  }),
+  clientTemplate({
+    slug: "daily-staples-super-sale",
+    name: "Daily Staples Super Sale",
+    name_mr: "दैनंदिन वस्तूंवर खास ऑफर्स",
+    description: "Rice, atta, dal, oil - everyday savings.",
+    title: "DAILY STAPLES SUPER SALE",
+    subtitle: "Stock up your kitchen for less.",
+    mrTitle: "दैनंदिन वस्तूंवर खास ऑफर्स",
+    mrSubtitle: "किराणासाठी मोठी बचत.",
+    category: "weekend-offer",
+    tags: ["staples", "daily"],
+    badges: ["trending"],
+    fallbackPrompt: "DAILY STAPLES SUPER SALE rice atta dal oil everyday grocery savings flyer, orange gold",
+    color_palette: { primary: "#FB8C00", accent: "#FBC02D" },
+    vibe: "Daily staples",
+    sort_order: 7,
+  }),
+  clientTemplate({
+    slug: "healthy-living-deals",
+    name: "Healthy Living Deals",
+    name_mr: "हेल्दी लिव्हिंग ऑफर्स",
+    description: "Health foods, organic, supplements, wellness items.",
+    title: "HEALTHY LIVING DEALS",
+    subtitle: "Eat better, save more.",
+    mrTitle: "हेल्दी लिव्हिंग ऑफर्स",
+    mrSubtitle: "आरोग्यदायी निवड, खास बचत.",
+    category: "best-picks",
+    tags: ["health", "wellness", "organic"],
+    badges: ["new"],
+    fallbackPrompt: "HEALTHY LIVING DEALS organic health foods wellness supermarket flyer, green fresh natural",
+    color_palette: { primary: "#2E7D32", accent: "#FBC02D" },
+    vibe: "Healthy living",
+    sort_order: 8,
+  }),
+]
+
+export const FLYER_TEMPLATES: TemplateDefinition[] = [
+  ...CLIENT_TEMPLATES,
+  ...POLLINATIONS_SEEDS.filter((template) => !CLIENT_TEMPLATES.some((clientTemplate) => clientTemplate.slug === template.slug)).map((template, index) => ({
+    ...template,
+    sort_order: 9 + index,
+  })),
+]
+
+export const sampleTemplates: TemplateDefinition[] = FLYER_TEMPLATES
+
 function normalizeCategory(value: unknown): TemplateCategory {
-  const categories: TemplateCategory[] = ["festival", "weekend-offer", "combo-offer", "limited-time", "trending", "best-picks", "new", "general"]
+  const categories: TemplateCategory[] = ["festival", "seasonal", "weekend-offer", "combo-offer", "limited-time", "trending", "best-picks", "new", "general"]
   return categories.includes(value as TemplateCategory) ? (value as TemplateCategory) : "general"
 }
 

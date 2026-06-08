@@ -1,0 +1,7 @@
+name,name_mr,sku,category,category_mr,regular_price,sale_price,unit,unit_mr,image_url
+E2E Basmati Rice,बासमती तांदूळ,E2E-RICE-5KG,Staples,धान्य,699,549,5 kg,5 किलो,
+E2E Sunflower Oil,सूर्यफूल तेल,E2E-OIL-1L,Staples,धान्य,185,149,1 l,1 लि,
+E2E Alphonso Mango,हापूस आंबा,E2E-MANGO-1KG,Fruits,फळे,320,249,1 kg,1 किलो,
+E2E Wheat Flour,गव्हाचे पीठ,E2E-FLOUR-5KG,Staples,धान्य,285,235,5 kg,5 किलो,
+E2E Detergent Powder,डिटर्जंट पावडर,E2E-DETERGENT,Cleaning,स्वच्छता,240,199,1 kg,1 किलो,
+E2E Tea Powder,चहा पावडर,E2E-TEA,Beverages,पेय,175,139,500 g,500 ग्रॅम,

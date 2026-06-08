@@ -1,0 +1,55 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+
+export type EditorTool = "text" | "colors" | "products" | "images" | "grid" | "store" | "export";
+
+export class StudioPage {
+  constructor(private readonly page: Page) {}
+
+  canvas = this.page.locator("#flyer-canvas");
+
+  async goto(flyerId = "demo-flyer") {
+    await this.page.goto(`/studio/${flyerId}`);
+    await expect(this.canvas).toBeVisible();
+  }
+
+  tool(toolName: EditorTool) {
+    return this.page.getByTestId(`tool-${toolName}`);
+  }
+
+  panel(toolName: EditorTool) {
+    return this.page.getByTestId(`panel-${toolName}`);
+  }
+
+  productCard(index = 0) {
+    return this.page.getByTestId(`product-card-${index}`);
+  }
+
+  async openTool(toolName: EditorTool): Promise<Locator> {
+    await this.tool(toolName).click();
+    const panel = this.panel(toolName);
+    await expect(panel).toBeVisible();
+    return panel;
+  }
+
+  async selectFirstProduct() {
+    const card = this.productCard(0);
+    await card.click();
+    await expect(this.page.getByTestId("selection-outline")).toBeVisible();
+  }
+
+  async setLanguage(language: "en" | "mr") {
+    await this.page.getByTestId(`lang-${language}`).click();
+  }
+
+  async openSettingsSheet() {
+    await this.page.getByTestId("open-settings-sheet").click();
+    await expect(this.page.getByTestId("settings-sheet")).toBeVisible();
+  }
+
+  async expectExportChromeHidden() {
+    await this.page.evaluate(() => document.body.classList.add("export-rendering"));
+    await expect(this.page.getByTestId("selection-outline")).toBeHidden();
+    await expect(this.page.getByTestId("product-action-edit").first()).toBeHidden();
+    await this.page.evaluate(() => document.body.classList.remove("export-rendering"));
+  }
+}

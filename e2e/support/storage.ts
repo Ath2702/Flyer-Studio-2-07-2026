@@ -33,15 +33,21 @@ export async function seedAppStorage(page: Page, options: SeedOptions = {}) {
   if (aiTemplates) entries[AI_TEMPLATES_KEY] = [bilingualAiTemplate()];
 
   await page.addInitScript((storedEntries) => {
+    if (window.sessionStorage.getItem("e2e:storage-seeded")) return;
     window.localStorage.clear();
     for (const [key, value] of Object.entries(storedEntries as Record<string, unknown>)) {
       window.localStorage.setItem(key, JSON.stringify(value));
     }
+    window.sessionStorage.setItem("e2e:storage-seeded", "1");
   }, entries);
 }
 
 export async function clearAppStorage(page: Page) {
-  await page.addInitScript(() => window.localStorage.clear());
+  await page.addInitScript(() => {
+    if (window.sessionStorage.getItem("e2e:storage-cleared")) return;
+    window.localStorage.clear();
+    window.sessionStorage.setItem("e2e:storage-cleared", "1");
+  });
 }
 
 export async function readJsonStorage<T>(page: Page, key: string): Promise<T | null> {

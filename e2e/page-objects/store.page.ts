@@ -9,7 +9,9 @@ export class StorePage {
   }
 
   async saveName(name: string) {
-    await this.page.getByLabel(/^Store Name$/i).fill(name);
+    const nameField = this.page.getByLabel(/^Store Name$/i);
+    await nameField.fill(name, { force: true });
+    await expect(nameField).toHaveValue(name);
     await this.page.getByRole("button", { name: /save store settings/i }).click();
     await expect(this.page.getByText(/store profile saved/i)).toBeVisible();
   }

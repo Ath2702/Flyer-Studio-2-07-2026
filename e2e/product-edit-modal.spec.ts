@@ -14,11 +14,12 @@ test.describe("product edit modal", () => {
     await studio.productCard(0).hover();
     await page.getByTestId("product-action-edit").first().click();
 
-    await expect(page.getByTestId("edit-product-dialog")).toBeVisible();
-    await page.getByLabel(/^Product Name$/i).fill("E2E Edited Rice");
+    const dialog = page.getByTestId("edit-product-dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("textbox", { name: /^Product Name$/i }).fill("E2E Edited Rice");
     await page.getByRole("button", { name: /save changes/i }).click();
 
-    await expect(page.getByTestId("edit-product-dialog")).toBeHidden();
+    await expect(dialog).toBeHidden();
     await expect(studio.productCard(0).getByTestId("product-name")).toContainText("E2E Edited Rice");
   });
 });

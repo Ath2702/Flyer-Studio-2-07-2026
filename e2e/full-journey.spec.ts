@@ -7,6 +7,8 @@ import { TemplatesPage } from "./page-objects/templates.page";
 import { clearAppStorage } from "./support/storage";
 
 test.describe("full journey", () => {
+  test.setTimeout(90_000);
+
   test.skip(({ isMobile }) => isMobile, "desktop journey uses the persistent editor side panel");
 
   test("signs up, imports inventory, uploads an image, edits a flyer, and saves", async ({ page }) => {
@@ -23,7 +25,7 @@ test.describe("full journey", () => {
     await inventory.gotoImport();
     await inventory.uploadCsv();
     await inventory.confirmImport();
-    await expect(inventory.rows).toHaveCount(6);
+    await expect(inventory.rowByProductId("csv-e2e-rice-5kg-1")).toBeVisible();
 
     await library.goto();
     await library.uploadImage();

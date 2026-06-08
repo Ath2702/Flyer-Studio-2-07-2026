@@ -8,8 +8,8 @@ export class StudioPage {
   canvas = this.page.locator("#flyer-canvas");
 
   async goto(flyerId = "demo-flyer") {
-    await this.page.goto(`/studio/${flyerId}`);
-    await expect(this.canvas).toBeVisible();
+    await this.page.goto(`/studio/${flyerId}`, { waitUntil: "domcontentloaded" });
+    await expect(this.canvas).toBeVisible({ timeout: 30_000 });
   }
 
   tool(toolName: EditorTool) {

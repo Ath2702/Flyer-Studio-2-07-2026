@@ -21,7 +21,7 @@ test.describe("templates", () => {
     const templates = new TemplatesPage(page);
 
     await templates.goto();
-    await templates.openTemplateByName(/weekend big deals/i);
+    await templates.openTemplateBySlugFromList("weekend-big-deals");
     await expect(page).toHaveURL(/\/studio\/weekend-big-deals$/);
     await expect(page.locator("#flyer-canvas")).toBeVisible();
   });

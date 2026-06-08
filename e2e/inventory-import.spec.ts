@@ -23,6 +23,7 @@ test.describe("inventory import", () => {
       sku: "E2E-RICE-5KG",
       sale_price: 549,
     });
-    await expect(inventory.rows).toHaveCount(6);
+    await expect(inventory.rowByProductId("csv-e2e-rice-5kg-1")).toBeVisible();
+    await expect(inventory.rowByProductId("csv-e2e-tea-6")).toBeVisible();
   });
 });

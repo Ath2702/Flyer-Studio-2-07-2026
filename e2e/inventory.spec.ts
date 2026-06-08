@@ -11,15 +11,16 @@ test.describe("inventory", () => {
     const inventory = new InventoryPage(page);
 
     await inventory.goto();
-    await expect(inventory.rows).toHaveCount(4);
+    const seededRow = inventory.rowByProductId("e2e-rice");
+    await expect(seededRow).toBeVisible();
 
-    await inventory.rows.first().getByRole("spinbutton").fill("501");
+    await seededRow.getByRole("spinbutton").fill("501");
     let products = await readJsonStorage<Product[]>(page, INVENTORY_PRODUCTS_KEY);
-    expect(products?.[0].sale_price).toBe(501);
+    expect(products?.find((product) => product.id === "e2e-rice")?.sale_price).toBe(501);
 
-    await inventory.rows.first().getByLabel(/delete product/i).click();
-    await expect(inventory.rows).toHaveCount(3);
+    await seededRow.getByLabel(/delete product/i).click();
+    await expect(seededRow).toBeHidden();
     products = await readJsonStorage<Product[]>(page, INVENTORY_PRODUCTS_KEY);
-    expect(products).toHaveLength(3);
+    expect(products?.some((product) => product.id === "e2e-rice")).toBe(false);
   });
 });

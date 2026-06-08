@@ -12,7 +12,7 @@ test.describe("auth", () => {
     await auth.gotoSignup();
     await auth.signup("Signup E2E Mart", "owner@example.com", "password123");
 
-    await page.waitForURL(/\/templates\?welcome=1$/);
+    await expect(page).toHaveURL(/\/templates\?welcome=1$/);
     const stored = await readJsonStorage<{ name: string; email: string }>(page, STORE_PROFILE_KEY);
 
     expect(stored?.name).toBe("Signup E2E Mart");
@@ -28,6 +28,6 @@ test.describe("auth", () => {
     await expect(page.getByText(/enter a valid email/i)).toBeVisible();
 
     await auth.login("owner@example.com", "password123");
-    await page.waitForURL(/\/templates$/);
+    await expect(page).toHaveURL(/\/templates$/);
   });
 });

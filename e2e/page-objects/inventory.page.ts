@@ -7,6 +7,10 @@ export class InventoryPage {
 
   rows = this.page.getByTestId("inventory-row");
 
+  rowByProductId(productId: string) {
+    return this.page.locator(`[data-testid="inventory-row"][data-product-id="${productId}"]`);
+  }
+
   async goto() {
     await this.page.goto("/inventory");
     await expect(this.page.getByRole("heading", { name: /inventory/i })).toBeVisible();

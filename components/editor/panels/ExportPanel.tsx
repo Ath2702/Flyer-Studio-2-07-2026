@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Download, Eye } from "lucide-react"
+import { Download, Eye, Share2 } from "lucide-react"
 import { jsPDF } from "jspdf"
 
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
@@ -13,6 +13,7 @@ import { useEditorStore } from "@/lib/editor-store"
 import { getPaperDimensions } from "@/lib/flyer"
 import { exportFilename, resolveCopy, useLang } from "@/lib/i18n"
 import { getTemplateBySlug } from "@/lib/sample-templates"
+import { buildWhatsAppShareLink } from "@/lib/whatsapp"
 
 function downloadDataUrl(dataUrl: string, filename: string) {
   const anchor = document.createElement("a")
@@ -50,6 +51,11 @@ export function ExportPanel() {
     document.body.classList.toggle("export-rendering")
   }
 
+  function shareToWhatsApp() {
+    const shareUrl = buildWhatsAppShareLink(title, window.location.href)
+    window.open(shareUrl, "_blank", "noopener,noreferrer")
+  }
+
   return (
     <div data-editor-panel="export" data-testid="panel-export" className="grid gap-4 p-4">
       <header>
@@ -62,6 +68,9 @@ export function ExportPanel() {
         </Button>
         <Button type="button" data-testid="export-whatsapp-jpg" variant="outline" onClick={() => exportImage("jpg")}>
           <Download /> Download WhatsApp JPG
+        </Button>
+        <Button type="button" data-testid="export-whatsapp-share" variant="outline" onClick={shareToWhatsApp}>
+          <Share2 /> Share on WhatsApp
         </Button>
         <Button type="button" data-testid="export-print-pdf" className="bg-black hover:bg-black/85" onClick={exportPdf}>
           <Download /> Download Print PDF

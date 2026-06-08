@@ -17,7 +17,7 @@ export class AuthPage {
     await this.page.getByLabel(/store name/i).fill(storeName);
     await this.page.getByLabel(/email/i).fill(email);
     await this.page.getByLabel(/^password$/i).fill(password);
-    await this.page.getByRole("button", { name: /create account/i }).click();
+    await this.page.getByRole("button", { name: /create my store/i }).click();
   }
 
   async login(email: string, password: string) {

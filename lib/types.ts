@@ -59,6 +59,7 @@ export interface FlyerZones {
 
 export type TemplateCategory =
   | "festival"
+  | "seasonal"
   | "weekend-offer"
   | "combo-offer"
   | "limited-time"
@@ -66,6 +67,12 @@ export type TemplateCategory =
   | "best-picks"
   | "new"
   | "general"
+
+export type HeroSource =
+  | { kind: "pollinations"; prompt: string; seed: number }
+  | { kind: "upload"; data_url: string }
+  | { kind: "url"; url: string }
+  | { kind: "local"; slug: string; fallback?: { kind: "pollinations"; prompt: string; seed: number } }
 
 export interface StoreProfile {
   id?: string
@@ -231,6 +238,7 @@ export interface TemplateDefinition {
     mr?: TemplateCopyBlock
   }
   supportedLanguages: Lang[]
+  hero_source?: HeroSource
   defaultZones: FlyerZones
   is_ai?: boolean
 }

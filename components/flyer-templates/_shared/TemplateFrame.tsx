@@ -1,10 +1,12 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import Image from "next/image"
 
 import { DateContainer } from "@/components/studio/DateContainer"
 import { getPaperDimensions } from "@/lib/flyer"
 import { getTemplateBySlug } from "@/lib/sample-templates"
+import { resolveHeroFallbackUrl } from "@/lib/template-assets"
 import { cn } from "@/lib/utils"
 import type { ProductState } from "@/lib/types"
 import { EditableRegion } from "./EditableRegion"
@@ -65,10 +67,26 @@ export function TemplateFrame({
 }: TemplateFrameProps) {
   const dimensions = getPaperDimensions(flyer.paper_size)
   const template = getTemplateBySlug(flyer.template_slug)
-  const headerImage = flyer.header_image_url ?? template?.hero_image_url
+  const initialHeaderImage = flyer.header_image_url ?? template?.hero_image_url ?? null
+  const [headerImage, setHeaderImage] = useState(initialHeaderImage)
   const title = flyer.editable_text_overrides.title ?? template?.title ?? flyer.title ?? headline
   const offerHook = flyer.editable_text_overrides.hook ?? hook
   const subtitle = flyer.editable_text_overrides.subhead ?? template?.subtitle ?? subhead
+  const heroFallbackUrl = resolveHeroFallbackUrl(template?.hero_source)
+
+  useEffect(() => {
+    setHeaderImage(initialHeaderImage)
+  }, [initialHeaderImage])
+
+  function handleHeaderImageError() {
+    if (heroFallbackUrl && headerImage !== heroFallbackUrl) {
+      console.error(`Missing local hero image for ${template?.slug ?? flyer.template_slug}; falling back to Pollinations.`)
+      setHeaderImage(heroFallbackUrl)
+      return
+    }
+
+    setHeaderImage(null)
+  }
 
   return (
     <div
@@ -86,7 +104,7 @@ export function TemplateFrame({
           {headerImage ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={headerImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              <img src={headerImage} alt="" className="absolute inset-0 h-full w-full object-cover" onError={handleHeaderImageError} />
               <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-black/20" />
             </>
           ) : null}

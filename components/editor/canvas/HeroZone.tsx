@@ -9,6 +9,7 @@ import { DEFAULT_LOGO_URL } from "@/lib/store-profile"
 import { useEditorStore } from "@/lib/editor-store"
 import { resolveCopy, useLang } from "@/lib/i18n"
 import { getTemplateBySlug } from "@/lib/sample-templates"
+import { resolveHeroFallbackUrl } from "@/lib/template-assets"
 import { cn } from "@/lib/utils"
 
 export function HeroZone() {
@@ -19,10 +20,10 @@ export function HeroZone() {
   const hero = zones?.hero
   const lang = useLang()
   const template = zones?.templateSlug ? getTemplateBySlug(zones.templateSlug) : null
-  const [imageFailed, setImageFailed] = useState(false)
+  const [heroSrc, setHeroSrc] = useState(hero?.backgroundImage ?? null)
 
   useEffect(() => {
-    setImageFailed(false)
+    setHeroSrc(hero?.backgroundImage ?? null)
   }, [hero?.backgroundImage])
 
   if (!hero) return null
@@ -30,6 +31,17 @@ export function HeroZone() {
   const headline = resolveCopy(template, zones?.copyOverrides, lang, "hero.headline") || hero.headline
   const subheadline = resolveCopy(template, zones?.copyOverrides, lang, "hero.subheadline") || hero.subheadline
   const offerDate = resolveCopy(template, zones?.copyOverrides, lang, "hero.offerDate") || hero.offerDate
+  const heroFallbackUrl = resolveHeroFallbackUrl(template?.hero_source)
+
+  function handleHeroError() {
+    if (heroFallbackUrl && heroSrc !== heroFallbackUrl) {
+      console.error(`Missing local hero image for ${template?.slug ?? zones?.templateSlug ?? "unknown-template"}; falling back to Pollinations.`)
+      setHeroSrc(heroFallbackUrl)
+      return
+    }
+
+    setHeroSrc(null)
+  }
 
   return (
     <section
@@ -43,9 +55,9 @@ export function HeroZone() {
       onMouseLeave={() => setHovered(false)}
     >
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_24%,rgba(255,215,0,.9),transparent_18%),radial-gradient(circle_at_82%_20%,rgba(237,22,72,.72),transparent_24%),radial-gradient(circle_at_66%_74%,rgba(22,163,74,.55),transparent_24%),linear-gradient(135deg,#ED1648_0%,#6b102a_48%,#063f32_100%)]" />
-      {hero.backgroundImage && !imageFailed ? (
+      {heroSrc ? (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={hero.backgroundImage} alt="" className="absolute inset-0 h-full w-full object-cover" crossOrigin="anonymous" onError={() => setImageFailed(true)} />
+        <img src={heroSrc} alt="" className="absolute inset-0 h-full w-full object-cover" crossOrigin="anonymous" onError={handleHeroError} />
       ) : null}
       <div className="absolute inset-0" style={{ background: `rgba(0, 0, 0, ${hero.overlayDarkness})` }} />
       {hero.logoVisible ? (

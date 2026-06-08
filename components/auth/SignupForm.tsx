@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { saveStoreProfile } from "@/lib/store-profile";
 
 const schema = z.object({
   storeName: z.string().min(2, "At least 2 characters").max(80, "Keep it under 80 characters"),
@@ -48,8 +49,12 @@ export function SignupForm() {
     window.localStorage.setItem(PREFILL_STORAGE_KEY, String(checked));
   }
 
-  async function onSubmit() {
+  async function onSubmit(values: Values) {
     setSubmitting(true);
+    saveStoreProfile({
+      name: values.storeName,
+      email: values.email,
+    });
     await new Promise((resolve) => setTimeout(resolve, 600));
     window.location.href = "/templates?welcome=1";
   }

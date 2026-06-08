@@ -1,0 +1,1 @@
+ALTER TABLE flyers ADD COLUMN IF NOT EXISTS zones jsonb;

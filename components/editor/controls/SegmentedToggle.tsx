@@ -1,0 +1,33 @@
+"use client"
+
+import { cn } from "@/lib/utils"
+
+interface SegmentedToggleProps<T extends string | number> {
+  label: string
+  value: T
+  options: Array<{ label: string; value: T }>
+  onChange: (value: T) => void
+}
+
+export function SegmentedToggle<T extends string | number>({ label, value, options, onChange }: SegmentedToggleProps<T>) {
+  return (
+    <div className="grid gap-2">
+      <div className="text-sm font-medium">{label}</div>
+      <div className="grid overflow-hidden rounded-lg border bg-muted/40" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+        {options.map((option) => (
+          <button
+            key={String(option.value)}
+            type="button"
+            className={cn(
+              "h-8 border-r px-2 text-xs font-semibold transition last:border-r-0",
+              value === option.value ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-secondary"
+            )}
+            onClick={() => onChange(option.value)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}

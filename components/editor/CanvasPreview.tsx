@@ -1,0 +1,56 @@
+"use client"
+
+import { useEffect } from "react"
+
+import { CanvasViewport } from "@/components/editor/CanvasViewport"
+import { FooterZone } from "@/components/editor/canvas/FooterZone"
+import { HeroZone } from "@/components/editor/canvas/HeroZone"
+import { ProductGridZone } from "@/components/editor/canvas/ProductGridZone"
+import { useEditorStore } from "@/lib/editor-store"
+import { getPaperDimensions } from "@/lib/flyer"
+import { fontClassFor, useLang } from "@/lib/i18n"
+import { cn } from "@/lib/utils"
+
+export function CanvasPreview() {
+  const selectElement = useEditorStore((state) => state.selectElement)
+  const paperSize = useEditorStore((state) => state.paperSize)
+  const lang = useLang()
+  const dimensions = getPaperDimensions(paperSize)
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        selectElement({ type: "none" })
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [selectElement])
+
+  return (
+    <div className="relative h-full min-h-0 w-full">
+      <CanvasViewport canvasWidth={dimensions.width} canvasHeight={dimensions.height} padding={24}>
+        <div
+          className="h-full"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              selectElement({ type: "none" })
+            }
+          }}
+        >
+          <div
+            id="flyer-canvas"
+            lang={lang}
+            className={cn("grid overflow-hidden bg-white shadow-xl ring-1 ring-black/10", fontClassFor(lang))}
+            style={{ width: dimensions.width, height: dimensions.height, gridTemplateRows: "40% 50% 10%" }}
+          >
+            <HeroZone />
+            <ProductGridZone />
+            <FooterZone />
+          </div>
+        </div>
+      </CanvasViewport>
+    </div>
+  )
+}

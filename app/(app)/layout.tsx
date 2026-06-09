@@ -20,7 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen bg-[#f7f7f8] text-foreground">
       <DesktopAppSidebar />
-      <div className="flex min-h-screen flex-col lg:pl-60">
+      <div className="flex min-h-screen flex-col md:pl-60">
         <MobileAppHeader />
         <main className="flex-1 bg-[#f7f7f8] p-6 lg:p-8">{children}</main>
       </div>

@@ -36,7 +36,7 @@ function NavLinks({ compact = false }: { compact?: boolean }) {
   const pathname = usePathname()
 
   return (
-    <nav className={cn("grid gap-1", compact && "mt-4")}>
+    <nav className={cn("flex flex-col gap-2", compact && "mt-4")}>
       {navItems.map(({ label, href, icon: Icon }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`)
 
@@ -45,11 +45,11 @@ function NavLinks({ compact = false }: { compact?: boolean }) {
             key={href}
             href={href}
             className={cn(
-              "flex items-center gap-3 rounded-[8px] px-3 py-2 text-sm font-semibold text-sidebar-foreground/68 transition hover:bg-sidebar-accent/18 hover:text-sidebar-foreground",
-              active && "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm shadow-red-950/30"
+              "flex h-11 items-center gap-3 rounded-[8px] px-3 text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white",
+              active && "bg-sidebar-accent text-white shadow-sm shadow-red-950/30"
             )}
           >
-            <Icon className="size-4" aria-hidden />
+            <Icon className="size-4 shrink-0" aria-hidden />
             <span>{label}</span>
           </Link>
         )
@@ -60,9 +60,9 @@ function NavLinks({ compact = false }: { compact?: boolean }) {
 
 export function DesktopAppSidebar() {
   return (
-    <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-sidebar-border bg-sidebar p-4 lg:flex">
-      <FlyerStudioLogo tone="dark" />
-      <div className="mt-8">
+    <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar p-4 md:flex">
+      <FlyerStudioLogo tone="dark" className="shrink-0" />
+      <div className="mt-8 min-h-0">
         <NavLinks />
       </div>
     </aside>
@@ -71,7 +71,7 @@ export function DesktopAppSidebar() {
 
 export function MobileAppHeader() {
   return (
-    <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-sidebar-border bg-sidebar px-4 lg:hidden">
+    <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-sidebar-border bg-sidebar px-4 md:hidden">
       <FlyerStudioLogo markOnly tone="dark" />
       <Sheet>
         <SheetTrigger
@@ -81,7 +81,7 @@ export function MobileAppHeader() {
             </Button>
           }
         />
-        <SheetContent side="left" className="w-72 bg-sidebar p-0 text-sidebar-foreground">
+        <SheetContent side="left" className="w-72 bg-sidebar p-0 text-white">
           <SheetHeader className="border-b border-sidebar-border">
             <SheetTitle>
               <FlyerStudioLogo tone="dark" />

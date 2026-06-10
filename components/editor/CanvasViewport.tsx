@@ -1,8 +1,11 @@
 "use client"
 
-import { createElement, type ReactNode, useEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
+import { Maximize2, Minus, Plus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+
+export type CanvasViewMode = "fit-page" | "fit-width" | "actual-size" | "manual"
 
 interface CanvasFitInput {
   viewportWidth: number
@@ -10,6 +13,11 @@ interface CanvasFitInput {
   canvasWidth: number
   canvasHeight: number
   padding?: number
+  bottomReservedSpace?: number
+  viewMode?: CanvasViewMode
+  manualScale?: number
+  minScale?: number
+  maxScale?: number
 }
 
 interface CanvasFit {
@@ -26,19 +34,42 @@ interface CanvasViewportProps {
   children: ReactNode
 }
 
+const ZOOM_CONTROLS_CLEARANCE = 80
+
 export function calculateCanvasFit({
   viewportWidth,
   viewportHeight,
   canvasWidth,
   canvasHeight,
-  padding = 24,
+  padding = 16,
+  bottomReservedSpace = 0,
+  viewMode = "fit-page",
+  manualScale = 1,
+  minScale = 0.42,
+  maxScale = 1,
 }: CanvasFitInput): CanvasFit {
   const availableWidth = Math.max(viewportWidth - padding * 2, 0)
-  const availableHeight = Math.max(viewportHeight - padding * 2, 0)
+  const availableHeight = Math.max(viewportHeight - padding * 2 - bottomReservedSpace, 0)
   const widthScale = canvasWidth > 0 ? availableWidth / canvasWidth : 1
   const heightScale = canvasHeight > 0 ? availableHeight / canvasHeight : 1
-  const rawScale = Math.min(widthScale, heightScale, 1)
-  const scale = Number.isFinite(rawScale) && rawScale > 0 ? rawScale : 1
+  const fitPageScale = Math.min(widthScale, heightScale)
+
+  function cleanScale(value: number, fallback = 1) {
+    return Number.isFinite(value) && value > 0 ? value : fallback
+  }
+
+  function clamp(value: number, min: number, max: number) {
+    return Math.min(Math.max(value, min), max)
+  }
+
+  const scale =
+    viewMode === "fit-width"
+      ? Math.min(cleanScale(widthScale), maxScale)
+      : viewMode === "actual-size"
+        ? Math.min(1, maxScale)
+        : viewMode === "manual"
+          ? clamp(cleanScale(manualScale), minScale, maxScale)
+          : Math.min(cleanScale(fitPageScale), maxScale)
 
   return {
     scale,
@@ -50,12 +81,14 @@ export function calculateCanvasFit({
 export function CanvasViewport({
   canvasWidth,
   canvasHeight,
-  padding = 24,
+  padding = 16,
   className,
   children,
 }: CanvasViewportProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const [viewport, setViewport] = useState<{ width: number; height: number } | null>(null)
+  const [viewMode, setViewMode] = useState<CanvasViewMode>("fit-page")
+  const [manualScale, setManualScale] = useState(1)
 
   useEffect(() => {
     const node = viewportRef.current
@@ -80,41 +113,125 @@ export function CanvasViewport({
         ? calculateCanvasFit({
             viewportWidth: viewport.width,
             viewportHeight: viewport.height,
-            canvasWidth,
-            canvasHeight,
-            padding,
-          })
+          canvasWidth,
+          canvasHeight,
+          padding,
+          bottomReservedSpace: ZOOM_CONTROLS_CLEARANCE,
+          viewMode,
+          manualScale,
+        })
         : { scale: 1, displayWidth: canvasWidth, displayHeight: canvasHeight },
-    [canvasHeight, canvasWidth, padding, viewport]
+    [canvasHeight, canvasWidth, manualScale, padding, viewMode, viewport]
   )
 
-  return createElement(
-    "div",
-    {
-      ref: viewportRef,
-      className: cn("relative h-full min-h-0 w-full overflow-auto bg-slate-100", className),
-      style: { padding },
-    },
-    createElement(
-      "div",
-      { className: "flex min-h-full min-w-full items-center justify-center" },
-      createElement(
-        "div",
-        { className: "relative shrink-0", style: { width: fit.displayWidth, height: fit.displayHeight } },
-        createElement(
-          "div",
-          {
-            className: "absolute left-0 top-0",
-            style: {
-              width: canvasWidth,
-              height: canvasHeight,
-              transform: `scale(${fit.scale})`,
-              transformOrigin: "top left",
-            },
-          },
-          children
-        )
-      )
-    )
+  function setManualZoom(nextScale: number) {
+    setManualScale(Math.min(Math.max(Number(nextScale.toFixed(2)), 0.42), 1))
+    setViewMode("manual")
+  }
+
+  function setModeAndResetScroll(nextMode: CanvasViewMode) {
+    setViewMode(nextMode)
+    window.requestAnimationFrame(() => viewportRef.current?.scrollTo(0, 0))
+  }
+
+  return (
+    <div className={cn("relative h-full min-h-0 w-full bg-[#eef0f3]", className)}>
+      <div
+        ref={viewportRef}
+        data-testid="canvas-scroll-container"
+        className="h-full min-h-0 w-full overflow-auto"
+        style={{
+          paddingTop: padding,
+          paddingRight: padding,
+          paddingBottom: padding + ZOOM_CONTROLS_CLEARANCE,
+          paddingLeft: padding,
+        }}
+      >
+        <div className="flex min-h-full min-w-full items-center justify-center">
+          <div className="relative shrink-0" style={{ width: fit.displayWidth, height: fit.displayHeight }}>
+            <div
+              data-canvas-scale={fit.scale}
+              className="absolute left-0 top-0"
+              style={{
+                width: canvasWidth,
+                height: canvasHeight,
+                transform: `scale(${fit.scale})`,
+                transformOrigin: "top left",
+              }}
+            >
+              {children}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-3 z-30 flex justify-center px-3">
+        <div
+          data-testid="canvas-zoom-controls"
+          className="editor-chrome pointer-events-auto flex w-max max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-lg border border-zinc-200 bg-white/95 p-1 text-xs font-semibold text-zinc-800 shadow-sm backdrop-blur"
+          aria-label="Canvas zoom controls"
+        >
+          <button
+            type="button"
+            data-testid="canvas-zoom-out"
+            className="inline-flex size-7 items-center justify-center rounded-md hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35"
+            onClick={() => setManualZoom(fit.scale - 0.08)}
+            title="Zoom out"
+            aria-label="Zoom out"
+          >
+            <Minus className="size-3.5" aria-hidden />
+          </button>
+          <span data-testid="canvas-zoom-percent" className="min-w-10 text-center tabular-nums">
+            {Math.round(fit.scale * 100)}%
+          </span>
+          <button
+            type="button"
+            data-testid="canvas-zoom-in"
+            className="inline-flex size-7 items-center justify-center rounded-md hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35"
+            onClick={() => setManualZoom(fit.scale + 0.08)}
+            title="Zoom in"
+            aria-label="Zoom in"
+          >
+            <Plus className="size-3.5" aria-hidden />
+          </button>
+          <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden />
+          <button
+            type="button"
+            data-testid="canvas-fit-page"
+            className={cn(
+              "inline-flex h-7 items-center gap-1 rounded-md px-2 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35",
+              viewMode === "fit-page" && "bg-[#ED1648]/10 text-[#C70F39]"
+            )}
+            onClick={() => setModeAndResetScroll("fit-page")}
+            title="Fit page"
+          >
+            <Maximize2 className="size-3.5" aria-hidden /> Fit
+          </button>
+          <button
+            type="button"
+            data-testid="canvas-fit-width"
+            className={cn(
+              "hidden h-7 rounded-md px-2 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35 sm:inline-flex sm:items-center",
+              viewMode === "fit-width" && "bg-[#ED1648]/10 text-[#C70F39]"
+            )}
+            onClick={() => setModeAndResetScroll("fit-width")}
+            title="Fit width"
+          >
+            Width
+          </button>
+          <button
+            type="button"
+            data-testid="canvas-actual-size"
+            className={cn(
+              "hidden h-7 rounded-md px-2 tabular-nums hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35 sm:inline-flex sm:items-center",
+              viewMode === "actual-size" && "bg-[#ED1648]/10 text-[#C70F39]"
+            )}
+            onClick={() => setModeAndResetScroll("actual-size")}
+            title="100%"
+          >
+            100%
+          </button>
+        </div>
+      </div>
+    </div>
   )
 }

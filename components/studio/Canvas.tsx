@@ -4,7 +4,7 @@ import { forwardRef, useMemo } from "react"
 
 import { getTemplateDefinition, templateRegistry } from "@/components/flyer-templates"
 import { TemplateDriven } from "@/components/flyer-templates/TemplateDriven"
-import { DEFAULT_LOGO_URL, useStoreProfile } from "@/lib/store-profile"
+import { useStoreProfile } from "@/lib/store-profile"
 import type { Flyer } from "@/lib/types"
 
 interface CanvasProps {
@@ -24,10 +24,10 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
     () => ({
       name: profile.name,
       tagline: profile.tagline,
-      logo_url: profile.logo_url || DEFAULT_LOGO_URL,
+      logo_url: profile.logo_url ?? null,
       logo_alignment: "left" as const,
       logo_size: "medium" as const,
-      show_logo: true,
+      show_logo: Boolean(profile.logo_url),
       address: profile.address,
       city: profile.city,
       pincode: profile.pincode,

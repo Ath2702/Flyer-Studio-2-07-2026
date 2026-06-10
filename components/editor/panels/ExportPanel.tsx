@@ -2,7 +2,6 @@
 
 import { useState } from "react"
 import { Download, Eye, Share2 } from "lucide-react"
-import { jsPDF } from "jspdf"
 
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
 import { Toggle } from "@/components/editor/controls/Toggle"
@@ -42,6 +41,7 @@ export function ExportPanel() {
     if (!dataUrl) return
 
     const dimensions = getPaperDimensions(paperSize)
+    const { jsPDF } = await import("jspdf")
     const pdf = new jsPDF({ format: [dimensions.width, dimensions.height], unit: "px", hotfixes: ["px_scaling"] })
     pdf.addImage(dataUrl, "PNG", 0, 0, dimensions.width, dimensions.height)
     pdf.save(exportFilename(title, lang, "pdf"))

@@ -34,7 +34,8 @@ export function ExportMenu({ flyer, canvasRef }: ExportMenuProps) {
     const node = findCanvas(canvasRef)
     if (!node) return
     const png = await captureFlyerPng(node)
-    createFlyerPdf(png, flyer.paper_size).save(`${flyer.title}.pdf`)
+    const pdf = await createFlyerPdf(png, flyer.paper_size)
+    pdf.save(`${flyer.title}.pdf`)
     if (target === "whatsapp") {
       window.open(buildWhatsAppShareLink(flyer.title, `${flyer.title}.pdf`), "_blank")
     }

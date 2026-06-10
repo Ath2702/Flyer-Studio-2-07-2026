@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { CanvasPreview } from "@/components/editor/CanvasPreview"
 import { LeftSidebar } from "@/components/editor/LeftSidebar"
 import { RightPanel } from "@/components/editor/RightPanel"
+import { StudioLoadingVisual } from "@/components/editor/StudioLoadingVisual"
 import { TopEditorBar } from "@/components/editor/TopEditorBar"
 import { getInventoryProducts } from "@/lib/inventory-store"
 import { createDemoFlyer, sampleProducts } from "@/lib/sample-data"
@@ -82,19 +83,34 @@ function normalizeZones(flyerId: string): { title: string; zones: FlyerZones; pr
 }
 
 export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
-  const initial = useMemo(() => normalizeZones(flyerId), [flyerId])
-  const [title, setTitle] = useState(initial.title)
+  const [title, setTitle] = useState("Loading flyer")
   const [ready, setReady] = useState(false)
+  const loadTimerStarted = useRef(false)
+  const loadTimerEnded = useRef(false)
   const init = useEditorStore((state) => state.init)
   const setProducts = useEditorStore((state) => state.setProducts)
 
   useEffect(() => {
+    const shouldLogLoad = process.env.NODE_ENV === "development"
+    if (shouldLogLoad && !loadTimerStarted.current) {
+      console.time("studio-load")
+      loadTimerStarted.current = true
+    }
+
+    function finishLoadTiming() {
+      if (shouldLogLoad && loadTimerStarted.current && !loadTimerEnded.current) {
+        console.timeEnd("studio-load")
+        loadTimerEnded.current = true
+      }
+    }
+
     function hydrate() {
       const next = normalizeZones(flyerId)
       setTitle(next.title)
       init(flyerId, next.zones, next.productStates)
       setProducts(next.products)
       setReady(true)
+      finishLoadTiming()
     }
 
     hydrate()
@@ -107,13 +123,13 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
   }, [flyerId, init, setProducts])
 
   if (!ready) {
-    return <div className="grid h-[calc(100vh-64px)] place-items-center bg-slate-100 text-sm font-semibold text-muted-foreground">Loading flyer editor...</div>
+    return <StudioLoadingVisual />
   }
 
   return (
-    <div className="flex h-[calc(100vh-64px)] min-h-0 flex-col bg-slate-100">
+    <div className="flex h-[calc(100dvh-64px)] min-h-0 flex-col bg-[#eef0f3] md:h-dvh">
       <TopEditorBar title={title} onTitleChange={setTitle} />
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[72px_minmax(0,1fr)_320px]">
+      <div className="grid min-h-0 flex-1 lg:grid-cols-[72px_minmax(0,1fr)_clamp(340px,24vw,400px)]">
         <LeftSidebar className="hidden lg:flex" />
         <main className="min-w-0 overflow-hidden">
           <CanvasPreview />

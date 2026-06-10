@@ -3,57 +3,199 @@
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
+import { ColorField } from "@/components/editor/controls/ColorField"
+import { EditorControlSection, EditorSegmentedControl, EditorSliderControl, EditorToggleControl } from "@/components/editor/controls/EditorControls"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { makeDefaultProductState } from "@/lib/flyer"
+import { DEFAULT_PRICING_SETTINGS, legacyPriceBadgeStyle, normalizePricingSettings } from "@/lib/discount"
 import { useEditorStore } from "@/lib/editor-store"
-import type { FlyerZones, PaperSize } from "@/lib/types"
+import { makeDefaultProductState } from "@/lib/flyer"
+import { canPlaceLayout, cellToLayout, createGridMetrics, createUniformLayouts, normalizeLayout, type ProductGridLayoutMap } from "@/lib/grid-layout"
+import type { FlyerZones, OfferBadgeType, PaperSize, PriceTagStyle, PricingSettings } from "@/lib/types"
 
 type Columns = FlyerZones["productGrid"]["columns"]
 type BadgeStyle = FlyerZones["productGrid"]["priceBadgeStyle"]
+type VisibleBadgeStyle = Extract<BadgeStyle, "standard_retail" | "classic_price_badge">
+type PositionChoice = "locked" | "top-left" | "top-right"
+
+const GRID_WIDTH = 746
+const GRID_HEIGHT = 520
+const GRID_COLUMNS = 5
+const GRID_ROWS = 3
 
 export function GridEditor() {
   const zones = useEditorStore((state) => state.zones)
   const paperSize = useEditorStore((state) => state.paperSize)
   const isGridEditing = useEditorStore((state) => state.isGridEditing)
   const productStates = useEditorStore((state) => state.productStates)
+  const selectedElement = useEditorStore((state) => state.selectedElement)
   const setPaperSize = useEditorStore((state) => state.setPaperSize)
   const setGridEditing = useEditorStore((state) => state.setGridEditing)
   const setProductStates = useEditorStore((state) => state.setProductStates)
   const updateZones = useEditorStore((state) => state.updateZones)
 
-  function applyQuickLayout(layoutName: "uniform" | "hero-grid" | "center-stage" | "twin-peaks" | "compact") {
-    if (!zones) return
+  const pricingSettings = normalizePricingSettings(zones?.pricing_settings, zones?.productGrid)
+  const badgeStyle: VisibleBadgeStyle = pricingSettings.price_tag_style === "classic_red" ? "classic_price_badge" : "standard_retail"
+  const positionChoice: PositionChoice = pricingSettings.lock_price_positions ? "locked" : pricingSettings.price_position === "top-right" ? "top-right" : "top-left"
 
-    const ids = zones.productGrid.productIds
-    const columns = layoutName === "compact" ? 5 : layoutName === "twin-peaks" ? 2 : zones.productGrid.columns === "auto" ? 3 : zones.productGrid.columns
-    const gap = zones.productGrid.cardSpacing
-    const width = Math.round((746 - gap * (Number(columns) - 1)) / Number(columns) / 8) * 8
-    const baseHeight = layoutName === "compact" ? 136 : 176
-    const nextStates = ids.map((id, index) => {
-      const existing = productStates.find((state) => state.productId === id) ?? makeDefaultProductState(id, index)
-      const row = Math.floor(index / Number(columns))
-      const column = index % Number(columns)
-      const featured = layoutName === "center-stage" && index === 0
-      const twinPeak = layoutName === "twin-peaks" && index < 2
-
+  function updatePricingSettings(patch: Partial<PricingSettings>) {
+    updateZones((oldZones) => {
+      const nextPricing = normalizePricingSettings({ ...(oldZones.pricing_settings ?? DEFAULT_PRICING_SETTINGS), ...patch }, oldZones.productGrid)
       return {
-        ...existing,
-        layout: {
-          x: featured ? 176 : column * (width + gap),
-          y: featured ? 0 : twinPeak ? 0 : row * (baseHeight + gap) + (layoutName === "center-stage" ? 216 : 0),
-          w: featured ? 392 : width,
-          h: featured ? 208 : twinPeak ? 208 : baseHeight,
+        ...oldZones,
+        pricing_settings: nextPricing,
+        productGrid: {
+          ...oldZones.productGrid,
+          showMRP: nextPricing.show_mrp,
+          showDiscount: nextPricing.show_offer_badge,
+          priceBadgeStyle: legacyPriceBadgeStyle(nextPricing.price_tag_style),
+          priceBadgeColor: nextPricing.price_badge_color,
+          discountBadgeBg: nextPricing.offer_badge_color,
+          priceBadgeSize: nextPricing.price_badge_size,
         },
       }
     })
+  }
 
+  function updatePosition(value: PositionChoice) {
+    if (value === "locked") {
+      updatePricingSettings({
+        lock_price_positions: true,
+        price_position: DEFAULT_PRICING_SETTINGS.price_position,
+        mrp_position: DEFAULT_PRICING_SETTINGS.mrp_position,
+        offer_badge_position: DEFAULT_PRICING_SETTINGS.offer_badge_position,
+      })
+      return
+    }
+
+    updatePricingSettings({
+      lock_price_positions: false,
+      price_position: value,
+      offer_badge_position: value === "top-right" ? "top-right" : "beside_price",
+    })
+  }
+
+  function getGridContext() {
+    if (!zones) return null
+
+    const ids = zones.productGrid.productIds
+    const rows = Math.max(GRID_ROWS, Math.ceil(Math.max(ids.length, 1) / GRID_COLUMNS))
+    const metrics = createGridMetrics({
+      width: GRID_WIDTH,
+      height: GRID_HEIGHT,
+      columns: GRID_COLUMNS,
+      rows,
+      gap: zones.productGrid.cardSpacing,
+    })
+    const statesById = new Map(productStates.map((state) => [state.productId, state]))
+    const layouts: ProductGridLayoutMap = Object.fromEntries(ids.map((id, index) => [
+      id,
+      normalizeLayout(statesById.get(id)?.layout, index, metrics),
+    ]))
+
+    return { ids, metrics, layouts, statesById }
+  }
+
+  function saveLayouts(ids: string[], layouts: ProductGridLayoutMap) {
     setProductStates([
       ...productStates.filter((state) => !ids.includes(state.productId)),
-      ...nextStates,
+      ...ids.map((id, index) => {
+        const existing = productStates.find((state) => state.productId === id) ?? makeDefaultProductState(id, index)
+        return {
+          ...existing,
+          positionIndex: index,
+          layout: layouts[id],
+        }
+      }),
     ])
-    updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, columns, productCount: ids.length } }))
+  }
+
+  function resetUniformGrid() {
+    const context = getGridContext()
+    if (!context) return
+
+    saveLayouts(context.ids, createUniformLayouts(context.ids, context.metrics))
+    updateZones((oldZones) => ({
+      ...oldZones,
+      productGrid: {
+        ...oldZones.productGrid,
+        columns: GRID_COLUMNS,
+        productCount: context.ids.length,
+      },
+    }))
+    setGridEditing(true)
+  }
+
+  function compactGrid() {
+    const context = getGridContext()
+    if (!context) return
+
+    saveLayouts(context.ids, createUniformLayouts(context.ids, context.metrics))
+    updateZones((oldZones) => ({
+      ...oldZones,
+      productGrid: {
+        ...oldZones.productGrid,
+        columns: GRID_COLUMNS,
+        productCount: context.ids.length,
+        cardSpacing: 4,
+      },
+    }))
+    setGridEditing(true)
+  }
+
+  function findAvailableLayout(context: NonNullable<ReturnType<typeof getGridContext>>, productId: string, colSpan: number, rowSpan: number) {
+    const current = context.layouts[productId]
+    const sameCell = cellToLayout(context.metrics, {
+      col: Math.min(current.col, context.metrics.columns - colSpan),
+      row: Math.min(current.row, context.metrics.rows - rowSpan),
+      col_span: colSpan,
+      row_span: rowSpan,
+    })
+
+    if (canPlaceLayout(context.layouts, productId, sameCell)) return sameCell
+
+    for (let row = 0; row <= context.metrics.rows - rowSpan; row += 1) {
+      for (let col = 0; col <= context.metrics.columns - colSpan; col += 1) {
+        const candidate = cellToLayout(context.metrics, { col, row, col_span: colSpan, row_span: rowSpan })
+        if (canPlaceLayout(context.layouts, productId, candidate)) return candidate
+      }
+    }
+
+    return null
+  }
+
+  function makeSelectedLarger() {
+    if (selectedElement.type !== "product") return
+    const context = getGridContext()
+    if (!context || !context.ids.includes(selectedElement.productId)) return
+
+    const nextLayout = findAvailableLayout(context, selectedElement.productId, 2, 1) ?? findAvailableLayout(context, selectedElement.productId, 2, 2)
+    if (!nextLayout) return
+
+    saveLayouts(context.ids, {
+      ...context.layouts,
+      [selectedElement.productId]: nextLayout,
+    })
+    setGridEditing(true)
+  }
+
+  function makeSelectedNormal() {
+    if (selectedElement.type !== "product") return
+    const context = getGridContext()
+    if (!context || !context.ids.includes(selectedElement.productId)) return
+
+    const current = context.layouts[selectedElement.productId]
+    const nextLayout = cellToLayout(context.metrics, {
+      col: current.col,
+      row: current.row,
+      col_span: 1,
+      row_span: 1,
+    })
+
+    saveLayouts(context.ids, {
+      ...context.layouts,
+      [selectedElement.productId]: nextLayout,
+    })
     setGridEditing(true)
   }
 
@@ -65,7 +207,7 @@ export function GridEditor() {
       </header>
       <Card className="gap-4 rounded-lg p-4">
         <SegmentedToggle<PaperSize> label="Paper size" value={paperSize} options={[{ label: "A5", value: "A5" }, { label: "A4", value: "A4" }, { label: "A3", value: "A3" }, { label: "Social", value: "Social" }]} testIdPrefix="paper" onChange={setPaperSize} />
-        <Toggle label="Grid edit mode" checked={isGridEditing} onChange={setGridEditing} />
+        <Toggle label="Enable Grid Edit Mode" checked={isGridEditing} onChange={setGridEditing} />
         <SegmentedToggle<Columns> label="Product grid columns" value={zones?.productGrid.columns ?? "auto"} options={[{ label: "2", value: 2 }, { label: "3", value: 3 }, { label: "4", value: 4 }, { label: "5", value: 5 }, { label: "Auto", value: "auto" }]} testIdPrefix="columns" onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, columns: value } }))} />
         <label className="grid gap-2 text-sm font-medium">
           Product count
@@ -79,38 +221,92 @@ export function GridEditor() {
           />
         </label>
       </Card>
+      <EditorControlSection title="PRICE TAG SETTINGS" description="Apply to all products. Individual products can still be customized later.">
+        <div className="grid gap-2 rounded-lg border p-3">
+          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Visible Tags</div>
+          <EditorToggleControl label="Show Sale Price" checked={pricingSettings.show_price} onChange={(checked) => updatePricingSettings({ show_price: checked })} />
+          <EditorToggleControl label="Show MRP" checked={pricingSettings.show_mrp} onChange={(checked) => updatePricingSettings({ show_mrp: checked })} />
+          <EditorToggleControl label="Show Offer Badge" checked={pricingSettings.show_offer_badge} onChange={(checked) => updatePricingSettings({ show_offer_badge: checked })} />
+        </div>
+        <EditorSegmentedControl<OfferBadgeType>
+          label="Offer Badge Type"
+          value={pricingSettings.offer_badge_type}
+          options={[
+            { label: "SAVE \u20b9", value: "save" },
+            { label: "% OFF", value: "percentage" },
+            { label: "Custom", value: "custom" },
+            { label: "None", value: "none" },
+          ]}
+          testIdPrefix="offer-badge-type"
+          onChange={(offer_badge_type) => updatePricingSettings({ offer_badge_type, show_offer_badge: offer_badge_type !== "none" })}
+        />
+        <EditorSegmentedControl<PriceTagStyle>
+          label="Price Style"
+          value={pricingSettings.price_tag_style}
+          options={[
+            { label: "Clean", value: "clean" },
+            { label: "Retail", value: "mrp_sale_save" },
+            { label: "Classic", value: "classic_red" },
+            { label: "Minimal", value: "minimal" },
+          ]}
+          testIdPrefix="price-tag-style"
+          onChange={(price_tag_style) => updatePricingSettings({ price_tag_style })}
+        />
+        <EditorSegmentedControl<PositionChoice>
+          label="Position"
+          value={positionChoice}
+          options={[
+            { label: "Locked Default", value: "locked" },
+            { label: "Top Left", value: "top-left" },
+            { label: "Top Right", value: "top-right" },
+          ]}
+          testIdPrefix="price-position"
+          onChange={updatePosition}
+        />
+        <div className="grid gap-3">
+          <ColorField label="Sale price color" value={pricingSettings.price_badge_color} onChange={(price_badge_color) => updatePricingSettings({ price_badge_color })} />
+          <ColorField label="MRP color" value={pricingSettings.mrp_badge_color} onChange={(mrp_badge_color) => updatePricingSettings({ mrp_badge_color })} />
+          <ColorField label="Offer badge color" value={pricingSettings.offer_badge_color} onChange={(offer_badge_color) => updatePricingSettings({ offer_badge_color })} />
+        </div>
+        <EditorSliderControl label="Price badge size" min={-20} max={40} value={pricingSettings.price_badge_size} suffix="%" testId="slider-price-badge-size" onChange={(price_badge_size) => updatePricingSettings({ price_badge_size })} />
+        <EditorSliderControl label="MRP badge size" min={-20} max={40} value={pricingSettings.mrp_badge_size} suffix="%" testId="slider-mrp-badge-size" onChange={(mrp_badge_size) => updatePricingSettings({ mrp_badge_size })} />
+        <EditorSliderControl label="Offer badge size" min={-20} max={40} value={pricingSettings.offer_badge_size} suffix="%" testId="slider-offer-badge-size" onChange={(offer_badge_size) => updatePricingSettings({ offer_badge_size })} />
+      </EditorControlSection>
       <Card className="gap-4 rounded-lg p-4">
+        <div className="grid gap-2 rounded-[8px] border p-3">
+          <div className="text-sm font-bold">Card Background (All)</div>
+          <p className="text-xs text-muted-foreground">Changes background color of every product card</p>
+          <ColorField
+            label="Card background color"
+            value={zones?.productGrid.globalCardBackground ?? "#FFFFFF"}
+            onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, globalCardBackground: value } }))}
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, globalCardBackground: "#FFFFFF" } }))}
+          >
+            Reset to white
+          </Button>
+        </div>
         <LabeledSlider label="Card spacing" min={4} max={32} value={zones?.productGrid.cardSpacing ?? 14} suffix="px" testId="slider-card-spacing" onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardSpacing: value } }))} />
-        <LabeledSlider label="Card radius" min={0} max={32} value={zones?.productGrid.cardRadius ?? 18} suffix="px" testId="slider-card-radius" onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardRadius: value } }))} />
-        <LabeledSlider label="Product image scale" min={0.5} max={1.5} step={0.05} value={zones?.productGrid.imageScale ?? 1} testId="slider-product-image-scale" onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, imageScale: value } }))} />
-        <SegmentedToggle<BadgeStyle> label="Price badge style" value={zones?.productGrid.priceBadgeStyle ?? "red-left"} options={[{ label: "Left", value: "red-left" }, { label: "Float", value: "red-floating" }, { label: "Box", value: "boxed" }, { label: "Pill", value: "pill" }]} testIdPrefix="price-badge" onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, priceBadgeStyle: value } }))} />
-        <LabeledSlider label="Price badge size" min={-40} max={40} value={zones?.productGrid.priceBadgeSize ?? 0} suffix="%" testId="slider-price-badge-size" onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, priceBadgeSize: value } }))} />
-        <Select value={zones?.productGrid.priceBadgeStyle ?? "red-left"} onValueChange={(value) => value && updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, priceBadgeStyle: value as BadgeStyle } }))}>
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="red-left">Red-left price container</SelectItem>
-            <SelectItem value="red-floating">Floating price container</SelectItem>
-            <SelectItem value="boxed">Boxed price container</SelectItem>
-            <SelectItem value="pill">Pill price container</SelectItem>
-          </SelectContent>
-        </Select>
+        <LabeledSlider label="Card radius" min={0} max={16} value={zones?.productGrid.cardRadius ?? 8} suffix="px" testId="slider-card-radius" onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardRadius: value } }))} />
+        <LabeledSlider label="Product card size" min={0.85} max={1.15} step={0.05} value={zones?.productGrid.cardHeightScale ?? 1} suffix="x" testId="slider-card-height-scale" onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardHeightScale: value } }))} />
+        <LabeledSlider label="Product image scale" min={0.75} max={1.45} step={0.05} value={zones?.productGrid.imageScale ?? 1} testId="slider-product-image-scale" onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, imageScale: value } }))} />
+        <SegmentedToggle<VisibleBadgeStyle> label="Legacy price style" value={badgeStyle} options={[{ label: "Retail", value: "standard_retail" }, { label: "Classic", value: "classic_price_badge" }]} testIdPrefix="price-badge" onChange={(value) => updatePricingSettings({ price_tag_style: value === "classic_price_badge" ? "classic_red" : "mrp_sale_save" })} />
         <Toggle label="Show product name" checked={Boolean(zones?.productGrid.showProductName)} onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, showProductName: checked } }))} />
-        <Toggle label="Show MRP" checked={Boolean(zones?.productGrid.showMRP)} onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, showMRP: checked } }))} />
-        <Toggle label="Show discount" checked={Boolean(zones?.productGrid.showDiscount)} onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, showDiscount: checked } }))} />
-        <Button type="button" variant="outline" onClick={() => setGridEditing(!isGridEditing)}>
-          {isGridEditing ? "Finish grid layout" : "Edit grid layout"}
-        </Button>
       </Card>
       <Card className="gap-3 rounded-lg p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Quick layouts</div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Quick controls</div>
         <div className="grid grid-cols-2 gap-2">
-          <Button type="button" variant="outline" onClick={() => applyQuickLayout("uniform")}>Uniform Grid</Button>
-          <Button type="button" variant="outline" onClick={() => applyQuickLayout("hero-grid")}>Hero Top + Grid</Button>
-          <Button type="button" variant="outline" onClick={() => applyQuickLayout("center-stage")}>Center Stage</Button>
-          <Button type="button" variant="outline" onClick={() => applyQuickLayout("twin-peaks")}>Twin Peaks</Button>
-          <Button type="button" variant="outline" className="col-span-2" onClick={() => applyQuickLayout("compact")}>Compact Deals</Button>
+          <Button type="button" variant="outline" onClick={() => setGridEditing(!isGridEditing)}>
+            {isGridEditing ? "Finish Grid Edit Mode" : "Enable Grid Edit Mode"}
+          </Button>
+          <Button type="button" variant="outline" onClick={resetUniformGrid}>Reset to Uniform 5x3 Grid</Button>
+          <Button type="button" variant="outline" onClick={compactGrid}>Compact Grid</Button>
+          <Button type="button" variant="outline" onClick={makeSelectedLarger} disabled={selectedElement.type !== "product"}>Make Selected Larger</Button>
+          <Button type="button" variant="outline" className="col-span-2" onClick={makeSelectedNormal} disabled={selectedElement.type !== "product"}>Make Selected Normal</Button>
         </div>
       </Card>
     </div>

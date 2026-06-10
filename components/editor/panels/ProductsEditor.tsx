@@ -1,10 +1,12 @@
 "use client"
 
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react"
+import { ChangeEvent, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Copy, EyeOff, MoveLeft, MoveRight, Plus, RotateCcw, Trash2, Upload } from "lucide-react"
 import { toast } from "sonner"
 
 import { SafeProductImage } from "@/components/common/SafeProductImage"
+import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
+import { Toggle } from "@/components/editor/controls/Toggle"
 import { ProductLibraryModal } from "@/components/editor/modals/ProductLibraryModal"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -15,29 +17,53 @@ import { makeDefaultProductState } from "@/lib/flyer"
 import { mergeProductWithState } from "@/lib/resolve-product-image"
 import { sampleProducts } from "@/lib/sample-data"
 import { useEditorStore } from "@/lib/editor-store"
-import type { Product, ProductState } from "@/lib/types"
+import { normalizePricingSettings } from "@/lib/discount"
+import type { OfferBadgeType, Product, ProductState } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-function byId(products: Product[], id: string) {
-  return products.find((product) => product.id === id) ?? sampleProducts.find((product) => product.id === id)
-}
-
-function stateById(productStates: ProductState[], id: string) {
-  return productStates.find((state) => state.productId === id)
-}
-
-function ProductThumb({ product }: { product: Product }) {
+const ProductThumb = memo(function ProductThumb({ product }: { product: Product }) {
   return (
     <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-white">
       <SafeProductImage src={product.image_url} alt={product.name} fallbackName={product.name} className="p-1.5" />
     </div>
   )
+})
+
+function ProductField({
+  label,
+  help,
+  prefix,
+  children,
+}: {
+  label: string
+  help?: string
+  prefix?: string
+  children: ReactNode
+}) {
+  return (
+    <label className="grid gap-1 text-xs font-semibold text-zinc-700">
+      <span className="flex items-center gap-1">
+        {label}
+        {help ? <span title={help} className="inline-flex size-4 items-center justify-center rounded-full bg-[#2D3340] text-[10px] font-black text-white">?</span> : null}
+      </span>
+      <span className={cn("grid items-center rounded-lg border bg-background focus-within:border-[#ED1648] focus-within:ring-2 focus-within:ring-[#ED1648]/20", prefix ? "grid-cols-[24px_minmax(0,1fr)]" : "grid-cols-1")}>
+        {prefix ? <span className="pl-2 text-sm font-black text-muted-foreground">{prefix}</span> : null}
+        {children}
+      </span>
+      {/* help text hidden — shown via tooltip on the ? icon only */}
+    </label>
+  )
+}
+
+function fieldInputClass(extra = "") {
+  return cn("h-8 border-0 bg-transparent px-2 shadow-none focus-visible:ring-0", extra)
 }
 
 export function ProductsEditor() {
   const [query, setQuery] = useState("")
   const [libraryOpen, setLibraryOpen] = useState(false)
   const zones = useEditorStore((state) => state.zones)
+  const productGrid = useEditorStore((state) => state.zones?.productGrid)
   const selectedElement = useEditorStore((state) => state.selectedElement)
   const products = useEditorStore((state) => (state.products.length ? state.products : sampleProducts))
   const productStates = useEditorStore((state) => state.productStates)
@@ -47,22 +73,36 @@ export function ProductsEditor() {
   const updateProductState = useEditorStore((state) => state.updateProductState)
   const updateZones = useEditorStore((state) => state.updateZones)
   const selectedRef = useRef<HTMLDivElement | null>(null)
+  const productById = useMemo(() => {
+    const map = new Map<string, Product>()
+    sampleProducts.forEach((product) => map.set(product.id, product))
+    products.forEach((product) => map.set(product.id, product))
+    return map
+  }, [products])
+  const globalPricing = useMemo(
+    () => normalizePricingSettings(zones?.pricing_settings, zones?.productGrid),
+    [zones?.pricing_settings, zones?.productGrid]
+  )
+  const stateByProductId = useMemo(() => new Map(productStates.map((state) => [state.productId, state])), [productStates])
 
   const orderedProducts = useMemo(() => {
-    const ids = zones?.productGrid.productIds.length ? zones.productGrid.productIds : sampleProducts.slice(0, zones?.productGrid.productCount ?? 6).map((product) => product.id)
+    const ids = productGrid?.productIds.length ? productGrid.productIds : sampleProducts.slice(0, productGrid?.productCount ?? 6).map((product) => product.id)
     return ids
       .flatMap((id) => {
-        const baseProduct = byId(products, id)
+        const baseProduct = productById.get(id)
         if (!baseProduct) return []
-        const state = stateById(productStates, id)
+        const state = stateByProductId.get(id)
         return [{
           state,
           product: mergeProductWithState(baseProduct, state),
         }]
       })
-  }, [products, productStates, zones])
+  }, [productById, productGrid?.productCount, productGrid?.productIds, stateByProductId])
 
-  const filteredProducts = orderedProducts.filter(({ product }) => product.name.toLowerCase().includes(query.trim().toLowerCase()))
+  const filteredProducts = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase()
+    return orderedProducts.filter(({ product }) => product.name.toLowerCase().includes(normalizedQuery))
+  }, [orderedProducts, query])
 
   useEffect(() => {
     if (selectedElement.type === "product") {
@@ -188,11 +228,45 @@ export function ProductsEditor() {
               <div className="grid grid-cols-[56px_minmax(0,1fr)] gap-3">
                 <ProductThumb product={product} />
                 <div className="grid gap-2">
-                  <Input value={product.name} onChange={(event) => updateProduct(product.id, { name: event.target.value })} aria-label="Product name" />
+                  <ProductField label="Product name">
+                    <Input
+                      value={product.name}
+                      placeholder="e.g. Fresh Tomato"
+                      onChange={(event) => updateProduct(product.id, { name: event.target.value })}
+                      aria-label="Product name"
+                      className={fieldInputClass()}
+                    />
+                  </ProductField>
                   <div className="grid grid-cols-3 gap-2">
-                    <Input type="number" value={product.sale_price} onChange={(event) => updateProduct(product.id, { sale_price: Number(event.target.value) })} aria-label="Sale price" />
-                    <Input type="number" value={product.regular_price ?? ""} onChange={(event) => updateProduct(product.id, { regular_price: Number(event.target.value) || null })} aria-label="MRP" />
-                    <Input value={product.unit ?? ""} onChange={(event) => updateProduct(product.id, { unit: event.target.value })} aria-label="Unit" />
+                    <ProductField label="Sale price" prefix={"\u20b9"} help="Price customers will pay">
+                      <Input
+                        type="number"
+                        value={product.sale_price}
+                        placeholder="45"
+                        onChange={(event) => updateProduct(product.id, { sale_price: Number(event.target.value) })}
+                        aria-label="Sale price"
+                        className={fieldInputClass("pl-0")}
+                      />
+                    </ProductField>
+                    <ProductField label="MRP" prefix={"\u20b9"} help="Original printed price / regular price">
+                      <Input
+                        type="number"
+                        value={product.regular_price ?? ""}
+                        placeholder="60"
+                        onChange={(event) => updateProduct(product.id, { regular_price: Number(event.target.value) || null })}
+                        aria-label="MRP"
+                        className={fieldInputClass("pl-0")}
+                      />
+                    </ProductField>
+                    <ProductField label="Unit" help="Quantity shown under price">
+                      <Input
+                        value={product.unit ?? ""}
+                        placeholder="1 kg, 500 g, 1 L, pack"
+                        onChange={(event) => updateProduct(product.id, { unit: event.target.value })}
+                        aria-label="Unit"
+                        className={fieldInputClass()}
+                      />
+                    </ProductField>
                   </div>
                 </div>
               </div>
@@ -210,11 +284,66 @@ export function ProductsEditor() {
                 <Button type="button" size="sm" variant="outline" onClick={() => duplicate(product, state)}>
                   <Copy /> Copy
                 </Button>
+                <Button type="button" size="sm" variant="destructive" onClick={() => remove(product.id)}>
+                  <Trash2 /> Remove
+                </Button>
               </div>
             </Card>
           )
         })}
       </div>
+      <section className="grid gap-3 rounded-xl border bg-card p-4">
+        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Price Tag Settings
+        </div>
+        <p className="text-xs text-muted-foreground -mt-1">
+          Applies to all products on the flyer
+        </p>
+
+        <Toggle
+          label="Show price"
+          checked={Boolean(globalPricing.show_price)}
+          onChange={(show_price) =>
+            updateZones((z) => ({ ...z, pricing_settings: { ...z.pricing_settings!, show_price } }))
+          }
+        />
+        <Toggle
+          label="Show MRP"
+          checked={Boolean(globalPricing.show_mrp)}
+          onChange={(show_mrp) =>
+            updateZones((z) => ({ ...z, pricing_settings: { ...z.pricing_settings!, show_mrp } }))
+          }
+        />
+        <Toggle
+          label="Show offer badge"
+          checked={Boolean(globalPricing.show_offer_badge)}
+          onChange={(show_offer_badge) =>
+            updateZones((z) => ({ ...z, pricing_settings: { ...z.pricing_settings!, show_offer_badge } }))
+          }
+        />
+
+        <SegmentedToggle<OfferBadgeType>
+          label="Badge type"
+          value={globalPricing.offer_badge_type ?? "save"}
+          options={[
+            { label: "SAVE", value: "save" },
+            { label: "% OFF", value: "percentage" },
+            { label: "Custom", value: "custom" },
+            { label: "None", value: "none" },
+          ]}
+          testIdPrefix="global-badge-type"
+          onChange={(offer_badge_type) =>
+            updateZones((z) => ({
+              ...z,
+              pricing_settings: {
+                ...z.pricing_settings!,
+                offer_badge_type,
+                show_offer_badge: offer_badge_type !== "none",
+              },
+            }))
+          }
+        />
+      </section>
       <Button type="button" onClick={() => setLibraryOpen(true)}>
         <Plus /> Add Product
       </Button>

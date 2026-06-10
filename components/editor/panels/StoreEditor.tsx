@@ -1,8 +1,11 @@
 "use client"
 
 import { ChangeEvent, useEffect, useState } from "react"
+import { Trash2, Upload } from "lucide-react"
 import { toast } from "sonner"
 
+import { LogoBadge } from "@/components/editor/canvas/LogoBadge"
+import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -32,10 +35,17 @@ export function StoreEditor() {
     try {
       const imageUrl = await saveLocalImage(file, "library-upload")
       update("logo_url", imageUrl)
+      saveStoreProfile({ logo_url: imageUrl })
       toast.success("Store logo attached")
     } finally {
       event.target.value = ""
     }
+  }
+
+  function removeLogo() {
+    update("logo_url", undefined)
+    saveStoreProfile({ logo_url: undefined })
+    toast.success("Store logo removed")
   }
 
   return (
@@ -45,10 +55,21 @@ export function StoreEditor() {
         <h2 className="mt-1 text-lg font-bold">Footer store details</h2>
       </header>
       <Card className="gap-4 rounded-lg p-4">
-        <label className="grid gap-2 text-sm font-medium">
-          Store logo
-          <input type="file" accept="image/*" className="text-xs" onChange={(event) => void uploadLogo(event)} />
-        </label>
+        <div className="grid gap-3">
+          <div className="text-sm font-medium">Store logo</div>
+          <div className="flex items-center gap-3">
+            <LogoBadge logo_url={draft.logo_url} variant="footer" size="small" show_placeholder />
+            <div className="grid min-w-0 flex-1 gap-2">
+              <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90">
+                <Upload className="size-4" /> Upload/Replace Logo
+                <input type="file" accept="image/*" className="hidden" onChange={(event) => void uploadLogo(event)} />
+              </label>
+              <Button type="button" variant="outline" size="sm" onClick={removeLogo} disabled={!draft.logo_url}>
+                <Trash2 /> Remove Logo
+              </Button>
+            </div>
+          </div>
+        </div>
         <label className="grid gap-2 text-sm font-medium">
           Store name
           <Input value={draft.name} onChange={(event) => update("name", event.target.value)} />
@@ -65,6 +86,44 @@ export function StoreEditor() {
           WhatsApp number
           <Input value={draft.whatsapp_number} onChange={(event) => update("whatsapp_number", event.target.value)} />
         </label>
+      </Card>
+      <Card className="gap-3 rounded-lg p-4">
+        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Logo placement</div>
+        <Toggle
+          label="Show logo on hero"
+          checked={Boolean(zones?.hero.show_logo_placeholder ?? zones?.hero.logoVisible)}
+          onChange={(checked) =>
+            updateZones((oldZones) => ({
+              ...oldZones,
+              hero: { ...oldZones.hero, show_logo_placeholder: checked, logoVisible: checked },
+            }))
+          }
+        />
+        <Toggle
+          label="Show logo in footer"
+          checked={Boolean(zones?.footer.logoVisible)}
+          onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, logoVisible: checked } }))}
+        />
+        <SegmentedToggle
+          label="Logo position"
+          value={zones?.hero.logo_position ?? zones?.hero.logoPosition ?? "top-left"}
+          options={[
+            { label: "Left", value: "top-left" },
+            { label: "Center", value: "top-center" },
+            { label: "Right", value: "top-right" },
+          ]}
+          onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, logo_position: value, logoPosition: value } }))}
+        />
+        <SegmentedToggle
+          label="Logo size"
+          value={zones?.hero.logo_size ?? zones?.hero.logoSize ?? "medium"}
+          options={[
+            { label: "Small", value: "small" },
+            { label: "Medium", value: "medium" },
+            { label: "Large", value: "large" },
+          ]}
+          onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, logo_size: value, logoSize: value } }))}
+        />
       </Card>
       <Card className="gap-3 rounded-lg p-4">
         <Toggle label="Footer visible" checked={true} onChange={() => undefined} />

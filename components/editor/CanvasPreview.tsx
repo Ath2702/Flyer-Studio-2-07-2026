@@ -30,7 +30,7 @@ export function CanvasPreview() {
 
   return (
     <div className="relative h-full min-h-0 w-full">
-      <CanvasViewport canvasWidth={dimensions.width} canvasHeight={dimensions.height} padding={24}>
+      <CanvasViewport canvasWidth={dimensions.width} canvasHeight={dimensions.height} padding={16}>
         <div
           className="h-full"
           onClick={(event) => {
@@ -42,7 +42,7 @@ export function CanvasPreview() {
           <div
             id="flyer-canvas"
             lang={lang}
-            className={cn("grid overflow-hidden bg-white shadow-xl ring-1 ring-black/10", fontClassFor(lang))}
+            className={cn("grid overflow-hidden bg-white shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-black/10", fontClassFor(lang))}
             style={{ width: dimensions.width, height: dimensions.height, gridTemplateRows: "40% 50% 10%" }}
           >
             <HeroZone />

@@ -1,14 +1,14 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type MouseEvent } from "react"
 import { ArrowLeft, ChevronDown, Download, Eye, Redo2, Save, Settings, Undo2 } from "lucide-react"
-import { jsPDF } from "jspdf"
 import Image from "next/image"
 import Link from "next/link"
 
 import { LanguageSwitcher } from "@/components/editor/LanguageSwitcher"
 import { RightPanel } from "@/components/editor/RightPanel"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { APP_BRAND } from "@/lib/brand"
 import { captureFlyerCanvas } from "@/lib/canvas-export"
@@ -31,6 +31,7 @@ function downloadDataUrl(dataUrl: string, filename: string) {
 
 export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
   const [previewing, setPreviewing] = useState(false)
+  const [leaveGuardOpen, setLeaveGuardOpen] = useState(false)
   const undo = useEditorStore((state) => state.undo)
   const redo = useEditorStore((state) => state.redo)
   const save = useEditorStore((state) => state.save)
@@ -39,6 +40,31 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
   const isDirty = useEditorStore((state) => state.isDirty)
   const paperSize = useEditorStore((state) => state.paperSize)
   const lang = useLang()
+
+  function navigateToTemplates() {
+    window.location.href = "/templates"
+  }
+
+  function requestLeave(event?: MouseEvent) {
+    event?.preventDefault()
+    if (isDirty) {
+      setLeaveGuardOpen(true)
+      return
+    }
+    navigateToTemplates()
+  }
+
+  function saveAndLeave() {
+    save()
+    setLeaveGuardOpen(false)
+    navigateToTemplates()
+  }
+
+  function leaveWithoutSaving() {
+    useEditorStore.setState({ isDirty: false })
+    setLeaveGuardOpen(false)
+    navigateToTemplates()
+  }
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -63,6 +89,30 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
   }, [redo, save, undo])
 
   useEffect(() => {
+    function onBeforeUnload(event: BeforeUnloadEvent) {
+      if (!isDirty) return
+      event.preventDefault()
+      event.returnValue = ""
+    }
+
+    window.addEventListener("beforeunload", onBeforeUnload)
+    return () => window.removeEventListener("beforeunload", onBeforeUnload)
+  }, [isDirty])
+
+  useEffect(() => {
+    if (!isDirty) return
+
+    window.history.pushState({ studioLeaveGuard: true }, "", window.location.href)
+    function onPopState() {
+      setLeaveGuardOpen(true)
+      window.history.pushState({ studioLeaveGuard: true }, "", window.location.href)
+    }
+
+    window.addEventListener("popstate", onPopState)
+    return () => window.removeEventListener("popstate", onPopState)
+  }, [isDirty])
+
+  useEffect(() => {
     document.body.classList.toggle("export-rendering", previewing)
     return () => document.body.classList.remove("export-rendering")
   }, [previewing])
@@ -77,29 +127,35 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
     if (!dataUrl) return
 
     const dimensions = getPaperDimensions(paperSize)
+    const { jsPDF } = await import("jspdf")
     const pdf = new jsPDF({ format: [dimensions.width, dimensions.height], unit: "px", hotfixes: ["px_scaling"] })
     pdf.addImage(dataUrl, "PNG", 0, 0, dimensions.width, dimensions.height)
     pdf.save(exportFilename(title || "alphenta-flyer", lang, "pdf"))
   }
 
   return (
-    <header className="editor-chrome flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-white px-4 py-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <Link href="/templates" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-muted" aria-label="Back to templates">
+    <header className="editor-chrome flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white px-3 py-2 lg:flex-nowrap">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <button type="button" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-muted" aria-label="Back to templates" onClick={requestLeave}>
           <ArrowLeft className="size-4" aria-hidden />
-        </Link>
-        <Image src={APP_BRAND.logoSrc} alt={APP_BRAND.logoAlt} width={160} height={54} className="hidden h-9 w-36 object-contain sm:block" />
-        <input className="min-w-0 bg-transparent text-sm font-semibold outline-none sm:w-72" value={title} onChange={(event) => onTitleChange(event.target.value)} aria-label="Flyer title" />
+        </button>
+        <div className="hidden items-center gap-2 sm:flex">
+          <div className="flex h-8 w-24 items-center justify-center overflow-hidden rounded-md bg-zinc-950 px-2 shadow-sm" aria-label={APP_BRAND.name}>
+            <Image src={APP_BRAND.logoSrc} alt={APP_BRAND.logoAlt} width={128} height={44} className="h-5 w-20 object-contain" priority />
+          </div>
+          <span className="hidden text-xs font-bold text-zinc-900 2xl:inline">{APP_BRAND.shortName}</span>
+        </div>
+        <input className="min-w-0 bg-transparent text-sm font-semibold text-zinc-900 outline-none sm:w-44 lg:w-48 xl:w-52" value={title} onChange={(event) => onTitleChange(event.target.value)} aria-label="Flyer title" />
         <span className={isDirty ? "rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" : "rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700"}>
           {isDirty ? "Editing" : "Saved"}
         </span>
-        <LanguageSwitcher className="shrink-0" />
+        <LanguageSwitcher className="shrink-0 [&_button]:px-2 [&_button]:text-xs" />
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-1.5 lg:flex-nowrap">
         <Sheet>
           <SheetTrigger
             render={
-              <Button variant="outline" className="lg:hidden">
+              <Button variant="outline" size="sm" className="lg:hidden">
                 <Settings /> Settings
               </Button>
             }
@@ -118,15 +174,15 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
         <Button type="button" size="icon-sm" variant="outline" disabled={redoCount === 0} onClick={redo} title="Redo">
           <Redo2 />
         </Button>
-        <Button type="button" variant="outline" onClick={save}>
+        <Button type="button" size="sm" variant="outline" onClick={save}>
           <Save /> Save
         </Button>
-        <Button type="button" variant={previewing ? "secondary" : "outline"} onClick={() => setPreviewing((current) => !current)}>
+        <Button type="button" size="sm" variant={previewing ? "secondary" : "outline"} onClick={() => setPreviewing((current) => !current)}>
           <Eye /> Preview
         </Button>
         <details className="relative">
           <summary className="list-none">
-            <Button type="button" className="bg-green-600 hover:bg-green-700">
+            <Button type="button" size="sm" className="bg-green-600 hover:bg-green-700">
               <Download /> WhatsApp <ChevronDown className="size-4" />
             </Button>
           </summary>
@@ -137,7 +193,7 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
         </details>
         <details className="relative">
           <summary className="list-none">
-            <Button type="button" className="bg-black hover:bg-black/85">
+            <Button type="button" size="sm" className="bg-black hover:bg-black/85">
               <Download /> Print <ChevronDown className="size-4" />
             </Button>
           </summary>
@@ -146,10 +202,27 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
             <button type="button" data-testid="top-export-print-png" className="rounded-md px-3 py-2 text-left hover:bg-accent" onClick={() => exportImage("png")}>PNG</button>
           </div>
         </details>
-        <Link href="/billing" className={cn(buttonVariants(), "bg-gradient-to-r from-pink-600 to-purple-600 text-white hover:opacity-90")}>
+        <Link href="/billing" className={cn(buttonVariants({ size: "sm" }), "bg-[#ED1648] text-white hover:bg-[#c70f39]")}>
           Upgrade
         </Link>
       </div>
+      <Dialog open={leaveGuardOpen} onOpenChange={setLeaveGuardOpen}>
+        <DialogContent data-testid="unsaved-leave-guard" className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Do you want to save your flyer before leaving?</DialogTitle>
+            <DialogDescription>
+              Your flyer has unsaved changes. You can save your work before returning to the template selection screen.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setLeaveGuardOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={leaveWithoutSaving}>Don&apos;t save</Button>
+            <Button type="button" onClick={saveAndLeave}>
+              <Save /> Save flyer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </header>
   )
 }

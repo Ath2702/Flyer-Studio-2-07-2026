@@ -225,5 +225,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     localStorage.setItem(`shelfsnap_flyer_zones_v1:${flyerId}`, JSON.stringify(nextZones))
     localStorage.setItem(`shelfsnap_flyer_product_states_v1:${flyerId}`, JSON.stringify(productStates))
     set({ zones: nextZones, isDirty: false })
+
+    void import("./flyer-db").then(({ saveFlyerToSupabase }) =>
+      saveFlyerToSupabase(flyerId, nextZones, productStates)
+    ).catch(() => {})
   },
 }))

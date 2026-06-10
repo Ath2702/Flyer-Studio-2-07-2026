@@ -1,6 +1,5 @@
-import Link from "next/link"
-import { Button } from "@/components/ui/button"
 import { getTemplateDefinition } from "@/components/flyer-templates"
+import { UseTemplateButton } from "@/components/templates-browser/UseTemplateButton"
 
 export default function TemplateDetailPage({ params }: { params: { slug: string } }) {
   const template = getTemplateDefinition(params.slug)
@@ -20,9 +19,7 @@ export default function TemplateDetailPage({ params }: { params: { slug: string 
           <h1 className="text-2xl font-black">{template.name}</h1>
           <p className="text-muted-foreground">{template.product_slots} product slots</p>
         </div>
-        <Button>
-          <Link href={`/studio/${template.slug}`}>Use this template</Link>
-        </Button>
+        <UseTemplateButton templateSlug={template.slug} templateName={template.name} />
       </div>
     </div>
   )

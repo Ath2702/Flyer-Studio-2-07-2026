@@ -16,6 +16,7 @@ import { APP_BRAND } from "@/lib/brand"
 import {
   DEFAULT_PROFILE,
   getStoreProfile,
+  loadStoreProfileFromSupabase,
   saveStoreProfile,
   type StoreCurrency,
   type StoreProfile,
@@ -34,6 +35,11 @@ export default function StorePage() {
 
   useEffect(() => {
     setProfile(getStoreProfile())
+    void loadStoreProfileFromSupabase().then((remote) => {
+      if (!remote) return
+      const merged = saveStoreProfile(remote)
+      setProfile(merged)
+    })
   }, [])
 
   function update<K extends keyof StoreProfile>(key: K, value: StoreProfile[K]) {

@@ -7,6 +7,7 @@ import { LeftSidebar } from "@/components/editor/LeftSidebar"
 import { RightPanel } from "@/components/editor/RightPanel"
 import { StudioLoadingVisual } from "@/components/editor/StudioLoadingVisual"
 import { TopEditorBar } from "@/components/editor/TopEditorBar"
+import { loadFlyerFromSupabase, looksLikeFlyerUuid } from "@/lib/flyer-db"
 import { getInventoryProducts } from "@/lib/inventory-store"
 import { createDemoFlyer, sampleProducts } from "@/lib/sample-data"
 import { getTemplateBySlug } from "@/lib/sample-templates"
@@ -113,7 +114,24 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
       finishLoadTiming()
     }
 
+    async function hydrateFromRemote() {
+      if (!looksLikeFlyerUuid(flyerId)) return
+      try {
+        const remote = await loadFlyerFromSupabase(flyerId)
+        if (!remote?.zones || !remote.zones.productGrid) return
+
+        const inventoryProducts = getInventoryProducts(sampleProducts)
+        const remoteZones = remote.zones
+        if (remote.title) setTitle(remote.title)
+        init(flyerId, remoteZones, remote.productStates)
+        setProducts(productsFromZones(remoteZones, inventoryProducts))
+      } catch {
+        // Remote hydration is best-effort; local data already populated.
+      }
+    }
+
     hydrate()
+    void hydrateFromRemote()
     window.addEventListener("inventory-products-changed", hydrate)
     window.addEventListener("storage", hydrate)
     return () => {

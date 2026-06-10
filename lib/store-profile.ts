@@ -100,7 +100,80 @@ export function saveStoreProfile(profile: Partial<StoreProfile>) {
     }
   }
 
+  void saveStoreProfileToSupabase(merged).catch(() => {})
+
   return merged
+}
+
+// `stores` columns that exist in supabase/schema.sql. Fields like phone/email/
+// city/pincode/disclaimer aren't in the schema yet so they stay localStorage-only.
+export async function loadStoreProfileFromSupabase(): Promise<Partial<StoreProfile> | null> {
+  const { getBrowserSupabase } = await import("@/lib/supabase/client")
+  const supabase = getBrowserSupabase()
+  if (!supabase) return null
+
+  const { data: userResult } = await supabase.auth.getUser()
+  const user = userResult.user
+  if (!user) return null
+
+  const { data, error } = await supabase
+    .from("stores")
+    .select(
+      "name, name_mr, tagline, tagline_mr, logo_url, brand_primary_color, brand_accent_color, whatsapp_number, address, address_mr, currency, price_code, default_paper_size, default_language"
+    )
+    .eq("owner_id", user.id)
+    .maybeSingle()
+
+  if (error || !data) return null
+
+  const remote: Partial<StoreProfile> = {
+    name: data.name as string,
+    name_mr: (data.name_mr as string | null) ?? undefined,
+    tagline: (data.tagline as string | null) ?? undefined,
+    tagline_mr: (data.tagline_mr as string | null) ?? undefined,
+    logo_url: (data.logo_url as string | null) ?? undefined,
+    primary_color: (data.brand_primary_color as string | null) ?? DEFAULT_PROFILE.primary_color,
+    accent_color: (data.brand_accent_color as string | null) ?? DEFAULT_PROFILE.accent_color,
+    whatsapp_number: (data.whatsapp_number as string | null) ?? DEFAULT_PROFILE.whatsapp_number,
+    address: (data.address as string | null) ?? DEFAULT_PROFILE.address,
+    address_mr: (data.address_mr as string | null) ?? undefined,
+    currency: ((data.currency as StoreCurrency | null) ?? DEFAULT_PROFILE.currency),
+    price_code: (data.price_code as string | null) ?? DEFAULT_PROFILE.price_code,
+    default_paper_size: ((data.default_paper_size as StoreProfile["default_paper_size"] | null) ?? DEFAULT_PROFILE.default_paper_size),
+    default_language: ((data.default_language as Lang | null) ?? DEFAULT_PROFILE.default_language),
+  }
+
+  return remote
+}
+
+export async function saveStoreProfileToSupabase(profile: Partial<StoreProfile>): Promise<void> {
+  const { getBrowserSupabase } = await import("@/lib/supabase/client")
+  const supabase = getBrowserSupabase()
+  if (!supabase) return
+
+  const { data: userResult } = await supabase.auth.getUser()
+  const user = userResult.user
+  if (!user) return
+
+  await supabase
+    .from("stores")
+    .update({
+      name: profile.name,
+      name_mr: profile.name_mr ?? null,
+      tagline: profile.tagline ?? null,
+      tagline_mr: profile.tagline_mr ?? null,
+      logo_url: profile.logo_url ?? null,
+      brand_primary_color: profile.primary_color,
+      brand_accent_color: profile.accent_color,
+      whatsapp_number: profile.whatsapp_number,
+      address: profile.address,
+      address_mr: profile.address_mr ?? null,
+      currency: profile.currency,
+      price_code: profile.price_code,
+      default_paper_size: profile.default_paper_size,
+      default_language: profile.default_language,
+    })
+    .eq("owner_id", user.id)
 }
 
 export function useStoreProfile() {

@@ -47,3 +47,14 @@ test-results/
 playwright-report/
 e2e/visual/*-actual.png
 e2e/visual/*-diff.png
+
+# Codex prompts and internal guides — not for repo
+*-PROMPT.md
+*-GUIDE.md
+GIT-COMMIT-SCRIPT.sh
+GIT-PUSH-SCRIPT.sh
+PROGRESS.md
+PROJECT-BRIEFING.md
+RESUME.md
+RESUME-PROMPT.md
+SHIP-PROMPT.md

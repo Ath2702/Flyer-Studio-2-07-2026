@@ -8,6 +8,19 @@ export const INVENTORY_PRODUCTS_KEY = "shelfsnap_inventory_products_v1";
 export const LOCAL_IMAGES_KEY = "alphenta_local_images_v1";
 export const AI_TEMPLATES_KEY = "ai_templates";
 
+const E2E_TEMPLATE_STYLE = {
+  primary_color: "#7c2d12",
+  accent_color: "#facc15",
+  price_badge_color: "#ed1648",
+  discount_badge_bg: "#15803D",
+  grid_border_color: "#f59e0b",
+  grid_bg: "#fff7ed",
+  card_bg: "#ffffff",
+  footer_bg: "#7c2d12",
+  footer_text_color: "#ffffff",
+  footer_accent_color: "#facc15",
+};
+
 export function fixturePath(fileName: string) {
   return path.join(process.cwd(), "e2e", "fixtures", fileName);
 }
@@ -137,6 +150,13 @@ export function bilingualAiTemplate(imageUrl = fixtureDataUrl("sample-hero.png")
       primary: "#7c2d12",
       accent: "#facc15",
     },
+    style: E2E_TEMPLATE_STYLE,
+    style_json: E2E_TEMPLATE_STYLE,
+    hero_mode: "editable_overlay",
+    show_logo_placeholder: true,
+    show_headline_overlay: true,
+    show_subheadline_overlay: true,
+    show_date_badge: true,
     defaultCopy: {
       en: {
         "hero.headline": "E2E MARATHI SALE",
@@ -169,11 +189,18 @@ function bilingualZones(imageUrl: string): FlyerZones {
     copyOverrides: {},
     templateSlug: "e2e-marathi-sale",
     hero: {
+      hero_mode: "editable_overlay",
+      show_logo_placeholder: true,
+      show_headline_overlay: true,
+      show_subheadline_overlay: true,
+      show_date_badge: true,
       backgroundImage: imageUrl,
       headline: "E2E MARATHI SALE",
       subheadline: "Fresh bilingual offers for every shelf.",
       offerDate: "Valid this week",
       logoVisible: true,
+      logoPosition: "top-left",
+      logoSize: "medium",
       dateBadgeVisible: true,
       dateBadgeColor: "#facc15",
       overlayDarkness: 0.18,
@@ -185,8 +212,10 @@ function bilingualZones(imageUrl: string): FlyerZones {
       columns: 4,
       productCount: 4,
       cardStyle: "boxed",
-      priceBadgeStyle: "red-left",
+      priceBadgeStyle: "standard_retail",
       priceBadgeColor: "#ed1648",
+      discountBadgeBg: "#15803D",
+      gridBorderColor: "#f59e0b",
       priceBadgeSize: 0,
       productAreaBackground: "#fff7ed",
       cardBackground: "#ffffff",
@@ -204,6 +233,7 @@ function bilingualZones(imageUrl: string): FlyerZones {
       qrVisible: false,
       backgroundColor: "#7c2d12",
       textColor: "#ffffff",
+      accentColor: "#facc15",
       customTermsText: "Offers valid while stocks last.",
     },
   };

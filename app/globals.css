@@ -77,6 +77,32 @@ body.export-rendering .selection-chrome {
   display: none !important;
 }
 
+body.export-rendering .product-rnd-handle {
+  display: none !important;
+}
+
+body.export-rendering .product-card-toolbar,
+body.export-rendering .add-product-slot,
+body.export-rendering [data-testid="edit-product-modal"],
+body.export-rendering [data-testid="edit-date-modal"],
+body.export-rendering [data-testid="product-selector-modal"],
+body.export-rendering [data-testid="dialog-overlay"],
+body.export-rendering [data-slot="popover-content"],
+body.export-rendering [data-slot="dialog-content"],
+body.export-rendering [data-testid="canvas-zoom-controls"],
+body.export-rendering [data-editor-only="true"] {
+  display: none !important;
+}
+
+body.export-rendering [data-product-card="true"] {
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+body.export-rendering .empty-logo-placeholder {
+  display: none !important;
+}
+
 [lang="mr"] {
   line-height: 1.35;
   letter-spacing: 0;
@@ -85,4 +111,91 @@ body.export-rendering .selection-chrome {
 [lang="mr"] .force-uppercase,
 [lang="mr"] .uppercase {
   text-transform: none !important;
+}
+
+.flying-flyer {
+  position: absolute;
+  display: grid;
+  height: 42px;
+  width: 42px;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid rgba(237, 22, 72, 0.16);
+  background: rgba(255, 255, 255, 0.86);
+  color: #ed1648;
+  box-shadow: 0 14px 35px rgba(45, 51, 64, 0.1);
+  animation: flyer-drift 3.8s ease-in-out infinite;
+}
+
+.flying-flyer svg {
+  height: 22px;
+  width: 22px;
+}
+
+.flying-flyer-a {
+  left: 12%;
+  top: 22%;
+}
+
+.flying-flyer-b {
+  right: 14%;
+  top: 30%;
+  animation-delay: -1.2s;
+}
+
+.flying-flyer-c {
+  bottom: 18%;
+  left: 22%;
+  color: #2d3340;
+  animation-delay: -2s;
+}
+
+.loading-track {
+  position: relative;
+  height: 8px;
+  width: min(260px, 70vw);
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(45, 51, 64, 0.1);
+}
+
+.loading-track span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 42%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ed1648, #ffd700);
+  animation: loading-sweep 1.35s ease-in-out infinite;
+}
+
+@keyframes flyer-drift {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(-8deg);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(18px, -18px, 0) rotate(8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-8deg);
+    opacity: 0.55;
+  }
+}
+
+@keyframes loading-sweep {
+  0% {
+    transform: translateX(-115%);
+  }
+  55%,
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flying-flyer,
+  .loading-track span {
+    animation: none;
+  }
 }

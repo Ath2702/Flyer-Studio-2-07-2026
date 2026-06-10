@@ -5,8 +5,15 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { TemplateCard } from "@/components/templates-browser/TemplateCard"
 import { sampleTemplates } from "@/lib/sample-templates"
 
+const push = vi.fn()
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+}))
+
 describe("TemplateCard", () => {
   afterEach(() => {
+    push.mockClear()
     vi.restoreAllMocks()
   })
 
@@ -19,10 +26,10 @@ describe("TemplateCard", () => {
       hero_image_url: "/templates/hero/local-only.png",
       preview_image_url: "/templates/hero/local-only.png",
       hero_source: {
-        kind: "local",
+        kind: "local" as const,
         slug: "local-only",
         fallback: {
-          kind: "pollinations",
+          kind: "pollinations" as const,
           prompt: "local only fallback hero",
           seed: 12345,
         },
@@ -39,5 +46,15 @@ describe("TemplateCard", () => {
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("local-only"))
     expect(image.getAttribute("src")).toContain("https://image.pollinations.ai/prompt/")
     expect(image.getAttribute("src")).toContain("seed=12345")
+  })
+
+  it("shows a branded loading visual immediately when opening a template", () => {
+    render(createElement(TemplateCard, { template: sampleTemplates[0] }))
+
+    fireEvent.click(screen.getByTestId("template-card"))
+
+    expect(screen.getByTestId("template-opening-loader")).toBeInTheDocument()
+    expect(screen.getByText("Opening your flyer template...")).toBeInTheDocument()
+    expect(screen.getByRole("status")).toBeInTheDocument()
   })
 })

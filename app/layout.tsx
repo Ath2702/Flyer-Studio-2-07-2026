@@ -25,6 +25,11 @@ const notoDevanagari = Noto_Sans_Devanagari({
 export const metadata: Metadata = {
   title: APP_BRAND.name,
   description: APP_BRAND.description,
+  icons: {
+    icon: APP_BRAND.logoMarkSrc,
+    apple: APP_BRAND.logoMarkSrc,
+    shortcut: APP_BRAND.logoMarkSrc,
+  },
 };
 
 export default function RootLayout({

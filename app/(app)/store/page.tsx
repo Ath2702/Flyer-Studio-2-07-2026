@@ -1,10 +1,10 @@
 "use client"
 
-import { ChangeEvent, FormEvent, useMemo, useState } from "react"
-import Image from "next/image"
+import { ChangeEvent, FormEvent, useEffect, useState } from "react"
 import { ImageUp, RotateCcw, Save } from "lucide-react"
 import { toast } from "sonner"
 
+import { LogoBadge } from "@/components/editor/canvas/LogoBadge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -14,7 +14,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { APP_BRAND } from "@/lib/brand"
 import {
-  DEFAULT_LOGO_URL,
   DEFAULT_PROFILE,
   getStoreProfile,
   saveStoreProfile,
@@ -31,8 +30,11 @@ function fieldValue(value: string | undefined) {
 }
 
 export default function StorePage() {
-  const [profile, setProfile] = useState<StoreProfile>(() => getStoreProfile())
-  const logoPreview = useMemo(() => profile.logo_url || DEFAULT_LOGO_URL, [profile.logo_url])
+  const [profile, setProfile] = useState<StoreProfile>(DEFAULT_PROFILE)
+
+  useEffect(() => {
+    setProfile(getStoreProfile())
+  }, [])
 
   function update<K extends keyof StoreProfile>(key: K, value: StoreProfile[K]) {
     setProfile((current) => ({ ...current, [key]: value }))
@@ -109,7 +111,7 @@ export default function StorePage() {
           </div>
           <div className="flex flex-col gap-3 rounded-[8px] border p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <Image src={logoPreview} alt="Store logo preview" width={72} height={72} className="size-16 rounded-[8px] border object-contain" unoptimized />
+              <LogoBadge logo_url={profile.logo_url} variant="footer" size="medium" show_placeholder />
               <div>
                 <div className="font-semibold">Logo upload</div>
                 <p className="text-sm text-muted-foreground">Saved as a data URL for local use and future sync.</p>

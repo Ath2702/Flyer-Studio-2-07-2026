@@ -11,6 +11,6 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     background_color: "#ffffff",
     theme_color: APP_BRAND.themeColor,
-    icons: [{ src: APP_BRAND.logoSrc, sizes: "any", type: "image/png" }],
+    icons: [{ src: APP_BRAND.logoMarkSrc, sizes: "any", type: "image/png" }],
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -9,6 +9,8 @@ import { z } from "zod";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AuthLoadingOverlay } from "@/components/auth/AuthLoadingOverlay";
+import { getBrowserSupabase } from "@/lib/supabase/client";
 
 const schema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -20,30 +22,60 @@ type Values = z.infer<typeof schema>;
 export function LoginForm() {
   const [hydrated, setHydrated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [loadingOverlay, setLoadingOverlay] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const {
     control,
     handleSubmit,
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      email: "",
-      password: "",
-    },
+    defaultValues: { email: "", password: "" },
   });
 
   useEffect(() => {
     setHydrated(true);
   }, []);
 
-  async function onSubmit() {
+  async function onSubmit(values: Values) {
     setSubmitting(true);
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    setLoadingOverlay(true);
+    setError(null);
+
+    const supabase = getBrowserSupabase();
+
+    if (!supabase) {
+      setError("Connection error. Please refresh and try again.");
+      setSubmitting(false);
+      setLoadingOverlay(false);
+      return;
+    }
+
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: values.email,
+      password: values.password,
+    });
+
+    if (signInError) {
+      setError(signInError.message);
+      setSubmitting(false);
+      setLoadingOverlay(false);
+      return;
+    }
+
     window.location.href = "/templates";
   }
 
   return (
-    <form data-testid="login-form" data-hydrated={hydrated ? "true" : "false"} onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+    <form
+      data-testid="login-form"
+      data-hydrated={hydrated ? "true" : "false"}
+      onSubmit={handleSubmit(onSubmit)}
+      className="space-y-5"
+    >
+      {/* Email */}
       <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
         <Controller
@@ -65,13 +97,19 @@ export function LoginForm() {
             );
           }}
         />
-        {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
+        {errors.email && (
+          <p className="text-sm text-destructive">{errors.email.message}</p>
+        )}
       </div>
 
+      {/* Password */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <Label htmlFor="password">Password</Label>
-          <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-primary">
+          <Link
+            href="/forgot-password"
+            className="text-xs text-muted-foreground hover:text-primary"
+          >
             Forgot password?
           </Link>
         </div>
@@ -82,19 +120,35 @@ export function LoginForm() {
             const { ref, ...inputProps } = field;
             void ref;
             return (
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                autoComplete="current-password"
-                className="h-12 text-base md:text-base"
-                aria-invalid={Boolean(errors.password)}
-                {...inputProps}
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  className="h-12 text-base pr-12"
+                  aria-invalid={Boolean(errors.password)}
+                  {...inputProps}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  tabIndex={-1}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-5 w-5" />
+                  ) : (
+                    <Eye className="h-5 w-5" />
+                  )}
+                </button>
+              </div>
             );
           }}
         />
-        {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
+        {errors.password && (
+          <p className="text-sm text-destructive">{errors.password.message}</p>
+        )}
       </div>
 
       <button
@@ -106,6 +160,13 @@ export function LoginForm() {
         {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         Sign in
       </button>
+
+      {/* Error */}
+      {error && (
+        <p className="text-sm text-destructive text-center">{error}</p>
+      )}
+
+      <AuthLoadingOverlay visible={loadingOverlay} message="Hold on, opening your store…" />
     </form>
   );
 }

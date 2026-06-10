@@ -2,20 +2,23 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { Loader2, Search, Sparkles, X } from "lucide-react"
+import { Loader2, Search, Sparkles } from "lucide-react"
 import { toast } from "sonner"
 
 import { CategoryFilter } from "@/components/templates-browser/CategoryFilter"
 import { TemplateCard } from "@/components/templates-browser/TemplateCard"
 import { TabsHeader, type TemplatesTab } from "@/components/templates-browser/TabsHeader"
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { isStoreProfileComplete } from "@/lib/is-store-profile-complete"
 import { sampleFlyers } from "@/lib/sample-data"
 import { AI_TEMPLATES_KEY, getAllTemplates } from "@/lib/sample-templates"
 import { useStoreProfile } from "@/lib/store-profile"
+
+const ENABLE_AI_TEMPLATE_GENERATOR = false
 
 const categoryMap: Record<string, string> = {
   New: "new",
@@ -116,12 +119,8 @@ function AiTemplateGenerator() {
 function StoreSetupBanner() {
   const router = useRouter()
   const profile = useStoreProfile()
-  const [dismissed, setDismissed] = useState(() => {
-    if (typeof window === "undefined") return false
-    return localStorage.getItem("shelfsnap_store_setup_banner_dismissed") === "1"
-  })
 
-  if (dismissed || profile.address.trim()) return null
+  if (isStoreProfileComplete(profile)) return null
 
   return (
     <Alert className="mb-5 border-yellow-200 bg-yellow-50 text-yellow-950">
@@ -131,20 +130,6 @@ function StoreSetupBanner() {
           Set up store
         </Button>
       </AlertDescription>
-      <AlertAction>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label="Dismiss store setup banner"
-          onClick={() => {
-            localStorage.setItem("shelfsnap_store_setup_banner_dismissed", "1")
-            setDismissed(true)
-          }}
-        >
-          <X aria-hidden />
-        </Button>
-      </AlertAction>
     </Alert>
   )
 }
@@ -195,7 +180,7 @@ export function TemplatesBrowser() {
       {activeTab === "templates" ? (
         <>
           <StoreSetupBanner />
-          <AiTemplateGenerator />
+          {ENABLE_AI_TEMPLATE_GENERATOR ? <AiTemplateGenerator /> : null}
           <div className="mx-auto mb-5 flex max-w-xl items-center gap-2 rounded-[8px] border bg-background px-3">
             <Search className="size-4 text-muted-foreground" />
             <Input className="border-0 shadow-none focus-visible:ring-0" placeholder="Search templates..." value={query} onChange={(event) => setQuery(event.target.value)} />

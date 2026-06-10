@@ -11,21 +11,22 @@ interface FlyerStudioLogoProps {
 
 export function FlyerStudioLogo({ className, markOnly = false, tone = "light" }: FlyerStudioLogoProps) {
   return (
-    <div className={cn("flex min-w-0 items-center gap-3", className)}>
-      <Image
-        src={APP_BRAND.logoSrc}
-        alt={APP_BRAND.logoAlt}
-        width={320}
-        height={108}
-        className={cn("h-auto shrink-0 object-contain", markOnly ? "w-24" : "w-36", tone === "dark" && "drop-shadow-[0_2px_8px_rgba(0,0,0,0.28)]")}
-        priority
-      />
-      {!markOnly ? (
-        <div className="min-w-0 leading-none">
-          <div className={cn("truncate text-sm font-bold", tone === "dark" ? "text-white" : "text-foreground")}>{APP_BRAND.name}</div>
-          <div className={cn("mt-1 text-xs", tone === "dark" ? "text-white/62" : "text-muted-foreground")}>{APP_BRAND.subtitle}</div>
-        </div>
-      ) : null}
+    <div className={cn("flex min-w-0 items-center", className)}>
+      <div className={cn("relative shrink-0 overflow-hidden", markOnly ? "h-10 w-10" : "h-12 w-36")}>
+        <Image
+          src={markOnly ? APP_BRAND.logoMarkSrc : APP_BRAND.logoSrc}
+          alt={APP_BRAND.logoAlt}
+          width={markOnly ? 512 : 320}
+          height={markOnly ? 512 : 108}
+          className={cn(
+            "h-full object-contain",
+            markOnly ? "w-full" : "w-full max-w-none object-left",
+            tone === "dark" && "drop-shadow-[0_2px_8px_rgba(0,0,0,0.28)]"
+          )}
+          priority
+        />
+      </div>
+      <span className="sr-only">{APP_BRAND.name}</span>
     </div>
   )
 }

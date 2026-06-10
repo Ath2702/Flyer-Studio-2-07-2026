@@ -75,7 +75,11 @@ describe("brand and sample image demo guardrails", () => {
     }
 
     expect(existsSync(join(process.cwd(), "public", "logos", "flyer-studio-logo-transparent.png"))).toBe(true)
+    expect(existsSync(join(process.cwd(), "public", "logos", "flyer-studio-mark-outline.png"))).toBe(true)
+    expect(source("lib", "brand.ts")).toContain("logoMarkSrc")
     expect(source("components", "brand", "FlyerStudioLogo.tsx")).toContain("APP_BRAND.name")
+    expect(source("components", "brand", "FlyerStudioLogo.tsx")).toContain("APP_BRAND.logoMarkSrc")
+    expect(source("components", "app", "AppNav.tsx")).toContain("<FlyerStudioLogo markOnly")
     expect(source("components", "auth", "AuthShowcase.tsx")).toContain("APP_BRAND.name")
     expect(source("app", "page.tsx")).toContain("APP_BRAND.name")
     expect(existsSync(join(process.cwd(), "app", "icon.png"))).toBe(true)

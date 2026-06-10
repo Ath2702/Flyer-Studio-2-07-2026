@@ -13,16 +13,84 @@ export interface TemplateCopyBlock {
   [key: string]: string | undefined
 }
 
+export type HeroRenderMode = "designed_image" | "editable_overlay"
+
+export type OfferBadgeType = "percentage" | "save" | "custom" | "none"
+
+export type PriceTagStyle = "retail_split" | "classic_red" | "minimal" | "mrp_sale_save" | "clean"
+
+export interface PricingSettings {
+  show_price: boolean
+  show_mrp: boolean
+  show_offer_badge: boolean
+  offer_badge_type: OfferBadgeType
+  price_tag_style: PriceTagStyle
+  price_position: "top-left" | "top-center" | "top-right"
+  mrp_position: "inside_price_strip" | "above_price" | "left_block"
+  offer_badge_position: "top-right" | "beside_price" | "bottom-right"
+  price_badge_color: string
+  mrp_badge_color: string
+  offer_badge_color: string
+  lock_price_positions: boolean
+  price_badge_size: number
+  mrp_badge_size: number
+  offer_badge_size: number
+}
+
+export interface DateContainerSettings {
+  enabled: boolean
+  text: string
+  position: "bottom-center" | "bottom-left" | "bottom-right" | "top-right"
+  background_color: string
+  text_color: string
+  radius: number
+  opacity: number
+  font_size: number
+}
+
+export interface TemplateStyle {
+  primary_color: string
+  accent_color: string
+  price_badge_color: string
+  discount_badge_bg: string
+  grid_border_color: string
+  grid_bg: string
+  card_bg: string
+  footer_bg: string
+  footer_text_color: string
+  footer_accent_color: string
+}
+
 export interface FlyerZones {
   language: Lang
   copyOverrides: Record<string, string>
   templateSlug?: string
+  pricing_settings?: PricingSettings
+  store_overrides?: {
+    logo_url?: string | null
+    store_name?: string | null
+    store_name_mr?: string | null
+    address?: string | null
+    address_mr?: string | null
+    whatsapp_number?: string | null
+    phone?: string | null
+  }
   hero: {
+    hero_mode?: HeroRenderMode
+    show_logo_placeholder?: boolean
+    show_headline_overlay?: boolean
+    show_subheadline_overlay?: boolean
+    show_date_badge?: boolean
+    date_container?: DateContainerSettings
     backgroundImage: string | null
     headline: string
     subheadline: string
     offerDate: string
     logoVisible: boolean
+    logo_position?: "top-left" | "top-center" | "top-right"
+    logo_size?: "small" | "medium" | "large"
+    logoPosition?: "top-left" | "top-center" | "top-right"
+    logoSize?: "small" | "medium" | "large"
     dateBadgeVisible: boolean
     dateBadgeColor: string
     overlayDarkness: number
@@ -34,13 +102,17 @@ export interface FlyerZones {
     columns: 2 | 3 | 4 | 5 | "auto"
     productCount: number
     cardStyle: "white-rounded" | "boxed" | "minimal"
-    priceBadgeStyle: "red-left" | "red-floating" | "boxed" | "pill"
+    priceBadgeStyle: "standard_retail" | "classic_price_badge" | "red-left" | "red-floating" | "boxed" | "pill"
     priceBadgeColor: string
+    discountBadgeBg?: string
+    gridBorderColor?: string
     priceBadgeSize: number
     productAreaBackground: string
     cardBackground: string
+    globalCardBackground?: string
     cardSpacing: number
     cardRadius: number
+    cardHeightScale?: number
     imageScale: number
     showProductName: boolean
     showMRP: boolean
@@ -53,6 +125,7 @@ export interface FlyerZones {
     qrVisible: boolean
     backgroundColor: string
     textColor: string
+    accentColor?: string
     customTermsText?: string
   }
 }
@@ -137,11 +210,31 @@ export interface MyLibraryImage {
 
 export interface ProductState {
   productId: string
+  product_id?: string
   positionIndex: number
+  slot_index?: number
   image_url?: string | null
   custom_image_url?: string | null
   hidden?: boolean
-  layout?: { x: number; y: number; w: number; h: number } | null
+  removed_from_flyer?: boolean
+  card_background_color?: string
+  card_transparent?: boolean
+  image_scale?: number
+  image_offset_x?: number
+  image_offset_y?: number
+  use_global_pricing?: boolean
+  show_price?: boolean
+  show_mrp?: boolean
+  show_offer_badge?: boolean
+  offer_badge_type?: OfferBadgeType
+  custom_offer_text?: string
+  price_badge_size?: number
+  mrp_badge_size?: number
+  offer_badge_size?: number
+  pricing_container_style?: "global" | "classic_red" | "retail_split" | "pill" | "box" | "minimal" | "mrp_sale_save" | "clean"
+  pricing_container_size?: number
+  product_name_font_size?: number
+  layout?: { x: number; y: number; w: number; h: number; col?: number; row?: number; col_span?: number; row_span?: number } | null
   override: {
     name?: string
     sale_price?: number
@@ -157,12 +250,12 @@ export interface ProductState {
     show_offer_badge: boolean
   }
   offer_badge: {
-    type: "percentage" | "save" | "custom"
+    type: OfferBadgeType
     custom_text?: string
     size_pct: number
   }
   pricing_container: {
-    style_override: "default" | "compact-pill" | "boxed" | "floating-badge" | "strikethrough-stack"
+    style_override: "global" | "classic_red" | "retail_split" | "pill" | "box" | "minimal" | "mrp_sale_save" | "clean" | "default" | "compact-pill" | "boxed" | "floating-badge" | "strikethrough-stack"
     size_pct: number
   }
   pricing_container_size_pct?: number
@@ -204,6 +297,15 @@ export interface Flyer {
   terms_background_color: string
   terms_background_image_url?: string | null
   zones?: FlyerZones | null
+  store_overrides?: {
+    logo_url?: string | null
+    store_name?: string | null
+    store_name_mr?: string | null
+    address?: string | null
+    address_mr?: string | null
+    whatsapp_number?: string | null
+    phone?: string | null
+  }
   language?: Lang
   copyOverrides?: Record<string, string>
   png_url?: string | null
@@ -233,6 +335,13 @@ export interface TemplateDefinition {
     primary: string
     accent: string
   }
+  style: TemplateStyle
+  style_json?: TemplateStyle
+  hero_mode: HeroRenderMode
+  show_logo_placeholder: boolean
+  show_headline_overlay: boolean
+  show_subheadline_overlay: boolean
+  show_date_badge: boolean
   defaultCopy: {
     en: TemplateCopyBlock
     mr?: TemplateCopyBlock

@@ -1,13 +1,11 @@
 "use client"
 
-import { toPng } from "html-to-image"
-import { jsPDF } from "jspdf"
-
 import { getPaperDimensions } from "@/lib/flyer"
 import type { PaperSize } from "@/lib/types"
 
 export async function captureFlyerPng(node: HTMLElement) {
   await document.fonts.ready
+  const { toPng } = await import("html-to-image")
 
   return toPng(node, {
     cacheBust: true,
@@ -23,7 +21,8 @@ export function downloadDataUrl(dataUrl: string, filename: string) {
   anchor.click()
 }
 
-export function createFlyerPdf(dataUrl: string, paperSize: PaperSize) {
+export async function createFlyerPdf(dataUrl: string, paperSize: PaperSize) {
+  const { jsPDF } = await import("jspdf")
   const dimensions = getPaperDimensions(paperSize)
   const pdf = new jsPDF({
     orientation: dimensions.width > dimensions.height ? "landscape" : "portrait",

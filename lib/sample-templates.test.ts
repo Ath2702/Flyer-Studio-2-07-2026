@@ -24,7 +24,7 @@ describe("sample templates", () => {
     expect(sampleTemplates.slice(0, 9).map((template) => template.slug)).toEqual(clientSlugs)
     expect(new Set(sampleTemplates.map((template) => template.slug)).size).toBe(sampleTemplates.length)
 
-    for (const [index, template] of sampleTemplates.slice(0, 9).entries()) {
+    sampleTemplates.slice(0, 9).forEach((template, index) => {
       expect(template.sort_order).toBe(index)
       expect(template.hero_image_url).toBe(`/templates/hero/${template.slug}.png`)
       expect(template.preview_image_url).toBe(`/templates/hero/${template.slug}.png`)
@@ -35,11 +35,12 @@ describe("sample templates", () => {
         kind: "local",
         slug: template.slug,
       })
-      expect(template.hero_source?.fallback?.kind).toBe("pollinations")
-      expect(template.hero_source?.fallback ? template.hero_source.fallback.seed : undefined).toEqual(expect.any(Number))
+      const fallback = template.hero_source?.kind === "local" ? template.hero_source.fallback : undefined
+      expect(fallback?.kind).toBe("pollinations")
+      expect(fallback?.seed).toEqual(expect.any(Number))
       expect(template.color_palette.primary).toMatch(/^#[0-9A-F]{6}$/i)
       expect(template.color_palette.accent).toMatch(/^#[0-9A-F]{6}$/i)
-    }
+    })
 
     for (const template of sampleTemplates.slice(9)) {
       expect(template.sort_order).toBeGreaterThanOrEqual(9)
@@ -55,14 +56,29 @@ describe("sample templates", () => {
     const monsoon = getTemplateBySlug("monsoon-mega-savings")
 
     expect(weekend?.defaultZones.hero.backgroundImage).toBe("/templates/hero/weekend-big-deals.png")
+    expect(weekend?.hero_mode).toBe("designed_image")
+    expect(weekend?.show_logo_placeholder).toBe(true)
+    expect(weekend?.show_headline_overlay).toBe(false)
+    expect(weekend?.show_subheadline_overlay).toBe(false)
+    expect(weekend?.show_date_badge).toBe(false)
+    expect(weekend?.defaultZones.hero.hero_mode).toBe("designed_image")
+    expect(weekend?.defaultZones.hero.show_headline_overlay).toBe(false)
+    expect(weekend?.defaultZones.hero.show_subheadline_overlay).toBe(false)
+    expect(weekend?.defaultZones.hero.show_date_badge).toBe(false)
     expect(weekend?.defaultZones.productGrid.columns).toBe(5)
     expect(weekend?.defaultZones.productGrid.cardSpacing).toBeLessThanOrEqual(8)
     expect(weekend?.defaultZones.productGrid.cardRadius).toBeLessThanOrEqual(4)
     expect(weekend?.defaultZones.productGrid.priceBadgeColor).toBe("#ED1648")
-    expect(weekend?.defaultZones.footer.backgroundColor).toBe("#064E3B")
+    expect(weekend?.style.price_badge_color).toBe("#ED1648")
+    expect(weekend?.defaultZones.productGrid.productAreaBackground).toBe("#FFF8E1")
+    expect(weekend?.defaultZones.productGrid.gridBorderColor).toBe("#EAB308")
+    expect(weekend?.defaultZones.footer.backgroundColor).toBe("#7A120F")
+    expect(weekend?.defaultZones.footer.accentColor).toBe("#FFD700")
 
     expect(monsoon?.defaultZones.productGrid.columns).toBe(5)
     expect(monsoon?.defaultZones.productGrid.productCount).toBe(15)
+    expect(monsoon?.style.grid_bg).toBe("#F0F9FF")
+    expect(monsoon?.defaultZones.footer.backgroundColor).toBe("#14532D")
   })
 
   it("merges AI-generated templates from localStorage ahead of built-ins", () => {

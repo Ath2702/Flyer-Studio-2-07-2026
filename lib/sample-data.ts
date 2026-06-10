@@ -169,6 +169,18 @@ export function createDemoFlyer(templateSlug = "weekend-big-deals", id = "demo-f
       hero: {
         ...template.defaultZones.hero,
         offerDate: `${dateRange.valid_from} - ${dateRange.valid_to}`,
+        date_container: {
+          ...(template.defaultZones.hero.date_container ?? {
+            enabled: template.defaultZones.hero.show_date_badge ?? template.defaultZones.hero.dateBadgeVisible,
+            position: "bottom-center",
+            background_color: template.defaultZones.hero.dateBadgeColor,
+            text_color: "#111827",
+            radius: 999,
+            opacity: 1,
+            font_size: 14,
+          }),
+          text: `${dateRange.valid_from} - ${dateRange.valid_to}`,
+        },
       },
       productGrid: {
         ...template.defaultZones.productGrid,

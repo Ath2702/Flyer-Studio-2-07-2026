@@ -1,5 +1,8 @@
 import { pollinationsSource, resolveHeroPreviewUrl, resolveHeroUrl } from "@/lib/template-assets"
-import type { FlyerZones, HeroSource, Lang, TemplateCategory, TemplateCopyBlock, TemplateDefinition } from "@/lib/types"
+import { DEFAULT_PRICING_SETTINGS } from "@/lib/discount"
+import { normalizeDateContainerSettings } from "@/lib/hero-date"
+import { getTemplatePalette, normalizeTemplatePalette } from "@/lib/template-palette"
+import type { FlyerZones, HeroRenderMode, HeroSource, Lang, TemplateCategory, TemplateCopyBlock, TemplateDefinition, TemplateStyle } from "@/lib/types"
 
 export const AI_TEMPLATES_KEY = "ai_templates"
 
@@ -25,9 +28,27 @@ function localHero(slug: string, fallback: Extract<HeroSource, { kind: "pollinat
 
 type TemplateInput = Omit<
   TemplateDefinition,
-  "preview_image_url" | "supports_grid_edit" | "is_pro" | "sort_order" | "defaultZones" | "defaultCopy" | "supportedLanguages"
+  | "preview_image_url"
+  | "supports_grid_edit"
+  | "is_pro"
+  | "sort_order"
+  | "defaultZones"
+  | "defaultCopy"
+  | "supportedLanguages"
+  | "style"
+  | "style_json"
+  | "hero_mode"
+  | "show_logo_placeholder"
+  | "show_headline_overlay"
+  | "show_subheadline_overlay"
+  | "show_date_badge"
 > &
-  Partial<Pick<TemplateDefinition, "defaultCopy" | "supportedLanguages">>
+  Partial<
+    Pick<
+      TemplateDefinition,
+      "defaultCopy" | "supportedLanguages" | "style" | "style_json" | "hero_mode" | "show_logo_placeholder" | "show_headline_overlay" | "show_subheadline_overlay" | "show_date_badge"
+    >
+  >
 
 function gridColumns(productSlots: number): FlyerZones["productGrid"]["columns"] {
   if (productSlots >= 5) return 5
@@ -64,23 +85,54 @@ export function createDefaultZones(input: {
   hero_image_url: string
   product_slots: number
   color_palette: { primary: string; accent: string }
+  style?: TemplateStyle
+  hero_mode?: HeroRenderMode
+  show_logo_placeholder?: boolean
+  show_headline_overlay?: boolean
+  show_subheadline_overlay?: boolean
+  show_date_badge?: boolean
   defaultCopy?: TemplateDefinition["defaultCopy"]
 }): FlyerZones {
   const copy = createDefaultCopy(input)
+  const style = normalizeTemplatePalette(input.style ?? getTemplatePalette(input.slug, input.hero_image_url))
+  const hero_mode = input.hero_mode ?? "designed_image"
+  const show_logo_placeholder = input.show_logo_placeholder ?? true
+  const show_headline_overlay = input.show_headline_overlay ?? hero_mode === "editable_overlay"
+  const show_subheadline_overlay = input.show_subheadline_overlay ?? hero_mode === "editable_overlay"
+  const show_date_badge = input.show_date_badge ?? hero_mode === "editable_overlay"
 
   return {
     language: "en",
     copyOverrides: {},
     templateSlug: input.slug,
+    pricing_settings: {
+      ...DEFAULT_PRICING_SETTINGS,
+      price_badge_color: style.price_badge_color,
+      offer_badge_color: style.discount_badge_bg,
+    },
     hero: {
+      hero_mode,
+      show_logo_placeholder,
+      show_headline_overlay,
+      show_subheadline_overlay,
+      show_date_badge,
+      date_container: normalizeDateContainerSettings(null, {
+        show_date_badge,
+        offerDate: copy.en["hero.offerDate"],
+        dateBadgeColor: style.accent_color,
+      }),
       backgroundImage: input.hero_image_url,
       headline: copy.en["hero.headline"],
       subheadline: copy.en["hero.subheadline"],
       offerDate: copy.en["hero.offerDate"],
-      logoVisible: true,
-      dateBadgeVisible: true,
-      dateBadgeColor: input.color_palette.accent,
-      overlayDarkness: 0.28,
+      logoVisible: show_logo_placeholder,
+      logo_position: "top-left",
+      logo_size: "medium",
+      logoPosition: "top-left",
+      logoSize: "medium",
+      dateBadgeVisible: show_date_badge,
+      dateBadgeColor: style.accent_color,
+      overlayDarkness: hero_mode === "designed_image" ? 0 : 0.28,
       textColor: "#ffffff",
       textSize: "large",
       textAlign: "left",
@@ -89,13 +141,16 @@ export function createDefaultZones(input: {
         columns: gridColumns(input.product_slots),
         productCount: input.product_slots,
       cardStyle: "boxed",
-      priceBadgeStyle: "red-left",
-      priceBadgeColor: "#ED1648",
+      priceBadgeStyle: "standard_retail",
+      priceBadgeColor: style.price_badge_color,
+      discountBadgeBg: style.discount_badge_bg,
+      gridBorderColor: style.grid_border_color,
       priceBadgeSize: 0,
-      productAreaBackground: "#fff7d6",
-      cardBackground: "#ffffff",
+      productAreaBackground: style.grid_bg,
+      cardBackground: style.card_bg,
       cardSpacing: 6,
       cardRadius: 4,
+      cardHeightScale: 1,
       imageScale: 1,
       showProductName: true,
       showMRP: true,
@@ -106,8 +161,9 @@ export function createDefaultZones(input: {
       logoVisible: true,
       socialIconsVisible: true,
       qrVisible: false,
-      backgroundColor: "#064E3B",
-      textColor: "#ffffff",
+      backgroundColor: style.footer_bg,
+      textColor: style.footer_text_color,
+      accentColor: style.footer_accent_color,
       customTermsText: copy.en["footer.termsText"],
     },
   }
@@ -115,16 +171,29 @@ export function createDefaultZones(input: {
 
 function template(input: TemplateInput, sort_order: number): TemplateDefinition {
   const defaultCopy = createDefaultCopy(input)
+  const style = normalizeTemplatePalette(input.style ?? input.style_json ?? getTemplatePalette(input.slug, input.hero_image_url))
+  const hero_mode = input.hero_mode ?? "designed_image"
+  const show_logo_placeholder = input.show_logo_placeholder ?? true
+  const show_headline_overlay = input.show_headline_overlay ?? hero_mode === "editable_overlay"
+  const show_subheadline_overlay = input.show_subheadline_overlay ?? hero_mode === "editable_overlay"
+  const show_date_badge = input.show_date_badge ?? hero_mode === "editable_overlay"
 
   return {
     ...input,
+    style,
+    style_json: style,
+    hero_mode,
+    show_logo_placeholder,
+    show_headline_overlay,
+    show_subheadline_overlay,
+    show_date_badge,
     defaultCopy,
     supportedLanguages: input.supportedLanguages ?? ["en"],
     preview_image_url: input.hero_source ? resolveHeroPreviewUrl(input.hero_source) : input.hero_image_url,
     supports_grid_edit: true,
     is_pro: false,
     sort_order,
-    defaultZones: createDefaultZones({ ...input, defaultCopy }),
+    defaultZones: createDefaultZones({ ...input, defaultCopy, style, hero_mode, show_logo_placeholder, show_headline_overlay, show_subheadline_overlay, show_date_badge }),
   }
 }
 
@@ -618,12 +687,27 @@ function normalizeAiTemplate(template: Partial<TemplateDefinition> & Record<stri
     is_ai: true,
   }
   const defaultCopy = normalizeDefaultCopy(template, normalized)
+  const style = normalizeTemplatePalette(
+    typeof template.style === "object" && template.style ? (template.style as Partial<TemplateStyle>) : typeof template.style_json === "object" && template.style_json ? (template.style_json as Partial<TemplateStyle>) : undefined
+  )
+  const hero_mode = (template.hero_mode === "editable_overlay" || template.hero_mode === "designed_image" ? template.hero_mode : "designed_image") as HeroRenderMode
+  const show_logo_placeholder = typeof template.show_logo_placeholder === "boolean" ? template.show_logo_placeholder : true
+  const show_headline_overlay = typeof template.show_headline_overlay === "boolean" ? template.show_headline_overlay : hero_mode === "editable_overlay"
+  const show_subheadline_overlay = typeof template.show_subheadline_overlay === "boolean" ? template.show_subheadline_overlay : hero_mode === "editable_overlay"
+  const show_date_badge = typeof template.show_date_badge === "boolean" ? template.show_date_badge : hero_mode === "editable_overlay"
 
   return {
     ...normalized,
+    style,
+    style_json: style,
+    hero_mode,
+    show_logo_placeholder,
+    show_headline_overlay,
+    show_subheadline_overlay,
+    show_date_badge,
     defaultCopy,
     supportedLanguages: normalizeSupportedLanguages(template.supportedLanguages, defaultCopy),
-    defaultZones: createDefaultZones({ ...normalized, defaultCopy }),
+    defaultZones: createDefaultZones({ ...normalized, defaultCopy, style, hero_mode, show_logo_placeholder, show_headline_overlay, show_subheadline_overlay, show_date_badge }),
   }
 }
 

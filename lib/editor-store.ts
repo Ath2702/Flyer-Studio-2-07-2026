@@ -2,7 +2,9 @@
 
 import { create } from "zustand"
 
+import { legacyPriceBadgeStyle, normalizePricingSettings } from "./discount"
 import { makeDefaultProductState } from "./flyer"
+import { normalizeDateContainerSettings } from "./hero-date"
 import { getStoreProfile } from "./store-profile"
 import type { Lang, PaperSize } from "./types"
 import type { FlyerZones, Product, ProductState } from "./types"
@@ -56,10 +58,37 @@ interface EditorState {
 }
 
 function normalizeZones(zones: FlyerZones): FlyerZones {
+  const pricingSettings = normalizePricingSettings(zones.pricing_settings, zones.productGrid)
+  const dateContainer = normalizeDateContainerSettings(zones.hero.date_container, {
+    show_date_badge: zones.hero.show_date_badge,
+    dateBadgeVisible: zones.hero.dateBadgeVisible,
+    offerDate: zones.hero.offerDate,
+    dateBadgeColor: zones.hero.dateBadgeColor,
+  })
+
   return {
     ...zones,
     language: zones.language ?? getStoreProfile().default_language ?? "en",
     copyOverrides: zones.copyOverrides ?? {},
+    pricing_settings: pricingSettings,
+    hero: {
+      ...zones.hero,
+      show_date_badge: dateContainer.enabled,
+      dateBadgeVisible: dateContainer.enabled,
+      offerDate: dateContainer.text || zones.hero.offerDate,
+      dateBadgeColor: dateContainer.background_color,
+      date_container: dateContainer,
+    },
+    productGrid: {
+      ...zones.productGrid,
+      showMRP: pricingSettings.show_mrp,
+      showDiscount: pricingSettings.show_offer_badge,
+      priceBadgeStyle: legacyPriceBadgeStyle(pricingSettings.price_tag_style),
+      priceBadgeColor: pricingSettings.price_badge_color,
+      discountBadgeBg: pricingSettings.offer_badge_color,
+      priceBadgeSize: pricingSettings.price_badge_size,
+      cardHeightScale: zones.productGrid.cardHeightScale ?? 1,
+    },
   }
 }
 
@@ -122,7 +151,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setProducts: (products) => set({ products }),
 
-  setProductStates: (productStates) => set({ productStates }),
+  setProductStates: (productStates) => set({ productStates, isDirty: true }),
 
   updateProductState: (productId, updater) => {
     const current = get().productStates

@@ -17,9 +17,30 @@ function usable(value?: string | null) {
   return typeof value === "string" && value.trim().length > 0 ? value : null
 }
 
+const imageMatchCache = new Map<string, string | null>()
+const generatedImageCache = new Map<string, string>()
+
+function cachedBankImage(productName: string) {
+  const key = productName.toLowerCase()
+  if (imageMatchCache.has(key)) return imageMatchCache.get(key) ?? null
+
+  const imageUrl = findProductImageMatch(productName)?.image_url ?? null
+  imageMatchCache.set(key, imageUrl)
+  return imageUrl
+}
+
+function cachedGeneratedImage(productName: string) {
+  const key = productName.toLowerCase()
+  const cached = generatedImageCache.get(key)
+  if (cached) return cached
+
+  const imageUrl = getProductImageUrl(productName)
+  generatedImageCache.set(key, imageUrl)
+  return imageUrl
+}
+
 export function resolveProductImage(product?: Product | null, productState?: ProductImageState) {
   const productName = product?.name?.trim() || "grocery product"
-  const bankImage = findProductImageMatch(productName)?.image_url
 
   return (
     usable(productState?.custom_image_url) ??
@@ -27,8 +48,8 @@ export function resolveProductImage(product?: Product | null, productState?: Pro
     usable(productState?.image_url) ??
     usable(productState?.override?.image_url) ??
     usable(product?.image_url) ??
-    usable(bankImage) ??
-    getProductImageUrl(productName)
+    usable(cachedBankImage(productName)) ??
+    cachedGeneratedImage(productName)
   )
 }
 

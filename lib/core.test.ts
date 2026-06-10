@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { calculateDiscount, formatOfferBadge } from "@/lib/discount"
+import { calculateDiscount, formatInr, formatOfferBadge, getDiscountPercent, getSaveAmount } from "@/lib/discount"
 import { formatMoney, getCurrencySymbol } from "@/lib/currency"
 import { matchImageBank } from "@/lib/matching"
 import { getPaperDimensions, makeDefaultProductState } from "@/lib/flyer"
@@ -49,6 +49,13 @@ describe("discount helpers", () => {
     expect(formatOfferBadge("save", 100, 75, "INR")).toBe("SAVE ₹25")
   })
 
+  it("formats clean MRP, sale, and save values for retail flyer price strips", () => {
+    expect(formatInr(113)).toBe("₹113")
+    expect(getSaveAmount(123, 113)).toBe(10)
+    expect(getDiscountPercent(70, 65)).toBe(7)
+    expect(formatOfferBadge("save", 123, 113, "INR")).toBe("SAVE ₹10")
+  })
+
   it("returns no percentage when MRP is missing or not above sale price", () => {
     expect(calculateDiscount(undefined, 75)).toEqual({ percentage: 0, saveAmount: 0 })
     expect(calculateDiscount(75, 100)).toEqual({ percentage: 0, saveAmount: 0 })
@@ -79,7 +86,22 @@ describe("flyer helpers", () => {
   it("creates default product state without mutating inventory rows", () => {
     expect(makeDefaultProductState("product-1", 2)).toMatchObject({
       productId: "product-1",
+      product_id: "product-1",
       positionIndex: 2,
+      slot_index: 2,
+      card_background_color: "#FFFFFF",
+      card_transparent: false,
+      image_scale: 100,
+      image_offset_x: 0,
+      image_offset_y: 0,
+      show_price: true,
+      show_mrp: true,
+      show_offer_badge: true,
+      offer_badge_type: "save",
+      offer_badge_size: 0,
+      pricing_container_style: "retail_split",
+      pricing_container_size: 0,
+      product_name_font_size: 0,
       override: {
         image_scale_pct: 100,
       },
@@ -89,11 +111,11 @@ describe("flyer helpers", () => {
         show_offer_badge: true,
       },
       offer_badge: {
-        type: "percentage",
+        type: "save",
         size_pct: 0,
       },
       pricing_container: {
-        style_override: "default",
+        style_override: "retail_split",
         size_pct: 0,
       },
       name_font_size_pct: 0,

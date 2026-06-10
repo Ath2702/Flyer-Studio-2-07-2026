@@ -1,7 +1,5 @@
 "use client"
 
-import { toJpeg, toPng } from "html-to-image"
-
 export async function waitForCanvasImages(node: HTMLElement) {
   const images = Array.from(node.querySelectorAll("img"))
   await Promise.all(
@@ -25,6 +23,7 @@ export async function captureFlyerCanvas(format: "png" | "jpg", pixelRatio = 3) 
   await new Promise((resolve) => setTimeout(resolve, 100))
 
   try {
+    const { toJpeg, toPng } = await import("html-to-image")
     return format === "png" ? await toPng(node, { pixelRatio, cacheBust: true }) : await toJpeg(node, { pixelRatio, cacheBust: true, quality: 0.95 })
   } finally {
     document.body.classList.remove("export-rendering")

@@ -1,53 +1,93 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Rnd } from "react-rnd"
 
 import { ProductCard } from "@/components/editor/canvas/ProductCard"
 import { SelectionOutline } from "@/components/editor/canvas/SelectionOutline"
-import { EditProductDialog } from "@/components/product-editor/EditProductDialog"
+import { AddProductSlot } from "@/components/editor/product/AddProductSlot"
+import { EditProductModal } from "@/components/editor/product/EditProductModal"
+import { ProductCardToolbar } from "@/components/editor/product/ProductCardToolbar"
+import { ProductSelectorModal } from "@/components/editor/product/ProductSelectorModal"
+import { useEditorStore } from "@/lib/editor-store"
+import { resolveProductPricingSettings } from "@/lib/discount"
 import { makeDefaultProductState } from "@/lib/flyer"
+import {
+  canPlaceLayout,
+  cellToLayout,
+  createGridMetrics,
+  findLayoutAtPoint,
+  findOverlappingLayout,
+  layoutToCell,
+  normalizeLayout,
+  type ProductGridLayout,
+  type ProductGridLayoutMap,
+} from "@/lib/grid-layout"
+import { localizeUnit, pickLang, useLang } from "@/lib/i18n"
+import {
+  DEFAULT_PRODUCT_CARD_BACKGROUND,
+  insertProductIntoSlot,
+  markProductRemoved,
+  normalizeProductControls,
+  swapProductSlots,
+} from "@/lib/product-controls"
 import { mergeProductWithState } from "@/lib/resolve-product-image"
 import { sampleProducts } from "@/lib/sample-data"
-import { useEditorStore } from "@/lib/editor-store"
-import { localizeUnit, pickLang, useLang } from "@/lib/i18n"
 import type { Product, ProductState } from "@/lib/types"
 
-const SNAP = 8
-const GRID_WIDTH = 746
-const DEFAULT_CARD_HEIGHT = 136
+const DEFAULT_GRID_WIDTH = 746
+const DEFAULT_GRID_HEIGHT = 520
+const DEFAULT_COLUMNS = 5
+const DEFAULT_ROWS = 3
 
-function snap(value: number) {
-  return Math.round(value / SNAP) * SNAP
-}
+type ProductSlotEntry =
+  | {
+      kind: "product"
+      key: string
+      slotIndex: number
+      productId: string
+      product: Product
+      baseProduct: Product
+      state: ProductState
+      layout: ProductGridLayout
+    }
+  | {
+      kind: "empty"
+      key: string
+      slotIndex: number
+      productId: string
+      state?: ProductState
+      layout: ProductGridLayout
+    }
 
-function findProduct(products: Product[], id: string) {
-  return products.find((product) => product.id === id) ?? sampleProducts.find((product) => product.id === id)
-}
-
-function findState(productStates: ProductState[], productId: string) {
-  return productStates.find((state) => state.productId === productId)
-}
-
-function defaultLayout(index: number, columns: number, gap: number) {
-  const width = snap((GRID_WIDTH - gap * (columns - 1)) / columns)
-  const height = DEFAULT_CARD_HEIGHT
-  const row = Math.floor(index / columns)
-  const column = index % columns
-
-  return {
-    x: snap(column * (width + gap)),
-    y: snap(row * (height + gap)),
-    w: width,
-    h: height,
-  }
+function putState(states: ProductState[], nextState: ProductState) {
+  const found = states.some((state) => state.productId === nextState.productId)
+  return found
+    ? states.map((state) => (state.productId === nextState.productId ? nextState : state))
+    : [...states, nextState]
 }
 
 export function ProductGridZone() {
+  const gridAreaRef = useRef<HTMLDivElement>(null)
+  const dragStartRef = useRef<{ productId: string; slotIndex: number; layout: ProductGridLayout } | null>(null)
+  const pointerDragRef = useRef<{
+    productId: string
+    slotIndex: number
+    pointerId: number
+    startClientX: number
+    startClientY: number
+    sourceLayout: ProductGridLayout
+    latestLayout: ProductGridLayout
+  } | null>(null)
+  const [gridSize, setGridSize] = useState({ width: DEFAULT_GRID_WIDTH, height: DEFAULT_GRID_HEIGHT, scale: 1 })
   const [hovered, setHovered] = useState(false)
   const [hoveredProduct, setHoveredProduct] = useState<string | null>(null)
-  const [editingProductState, setEditingProductState] = useState<ProductState | undefined>()
-  const zones = useEditorStore((state) => state.zones)
+  const [editingProductId, setEditingProductId] = useState<string | null>(null)
+  const [selectorSlotIndex, setSelectorSlotIndex] = useState<number | null>(null)
+  const [liveLayouts, setLiveLayouts] = useState<ProductGridLayoutMap>({})
+  const grid = useEditorStore((state) => state.zones?.productGrid)
+  const pricingSettings = useEditorStore((state) => state.zones?.pricing_settings)
   const products = useEditorStore((state) => (state.products.length ? state.products : sampleProducts))
   const productStates = useEditorStore((state) => state.productStates)
   const selectedElement = useEditorStore((state) => state.selectedElement)
@@ -57,99 +97,387 @@ export function ProductGridZone() {
   const selectElement = useEditorStore((state) => state.selectElement)
   const updateProductState = useEditorStore((state) => state.updateProductState)
   const updateZones = useEditorStore((state) => state.updateZones)
-  const grid = zones?.productGrid
   const lang = useLang()
 
-  const orderedProducts = useMemo(() => {
+  useEffect(() => {
+    const node = gridAreaRef.current
+    if (!node) return
+    const scaleNode = node.closest<HTMLElement>("[data-canvas-scale]")
+
+    const syncSize = () => {
+      const rect = node.getBoundingClientRect()
+      const layoutWidth = node.clientWidth || rect.width
+      const layoutHeight = node.clientHeight || rect.height
+      const canvasScale = Number(scaleNode?.dataset.canvasScale)
+      const scale = Number.isFinite(canvasScale) && canvasScale > 0 ? canvasScale : rect.width > 0 && layoutWidth > 0 ? rect.width / layoutWidth : 1
+      if (layoutWidth > 0 && layoutHeight > 0) {
+        setGridSize((current) => {
+          const next = { width: layoutWidth, height: layoutHeight, scale }
+          return (
+            Math.abs(current.width - next.width) < 0.5 &&
+            Math.abs(current.height - next.height) < 0.5 &&
+            Math.abs(current.scale - next.scale) < 0.01
+          ) ? current : next
+        })
+      }
+    }
+
+    syncSize()
+    const observer = new ResizeObserver(syncSize)
+    observer.observe(node)
+    const mutationObserver = scaleNode ? new MutationObserver(syncSize) : null
+    if (scaleNode) mutationObserver?.observe(scaleNode, { attributes: true, attributeFilter: ["data-canvas-scale"] })
+    window.addEventListener("resize", syncSize)
+    return () => {
+      observer.disconnect()
+      mutationObserver?.disconnect()
+      window.removeEventListener("resize", syncSize)
+    }
+  }, [])
+
+  const productById = useMemo(() => {
+    const map = new Map<string, Product>()
+    sampleProducts.forEach((product) => map.set(product.id, product))
+    products.forEach((product) => map.set(product.id, product))
+    return map
+  }, [products])
+
+  const inventoryProducts = useMemo(() => {
+    const map = new Map<string, Product>()
+    sampleProducts.forEach((product) => map.set(product.id, product))
+    products.forEach((product) => map.set(product.id, product))
+    return Array.from(map.values())
+  }, [products])
+
+  const stateByProductId = useMemo(() => new Map(productStates.map((state) => [state.productId, state])), [productStates])
+  const slotProductIds = useMemo(() => {
     if (!grid) return []
-    const ids = grid.productIds.length ? grid.productIds : sampleProducts.slice(0, grid.productCount).map((product) => product.id)
-    return ids
-      .flatMap((id, index) => {
-        const baseProduct = findProduct(products, id)
-        if (!baseProduct) return []
-        const state = findState(productStates, id)
-        if (state?.hidden) return []
-        return [{
-          index,
-          state,
-          product: mergeProductWithState(baseProduct, state),
-        }]
-      })
-  }, [grid, productStates, products])
+    return grid.productIds.length ? grid.productIds : sampleProducts.slice(0, grid.productCount).map((product) => product.id)
+  }, [grid])
+
+  const columns = useMemo(() => {
+    if (!grid) return DEFAULT_COLUMNS
+    if (grid.columns === "auto") return DEFAULT_COLUMNS
+    return grid.columns
+  }, [grid])
+
+  const rows = useMemo(() => Math.max(DEFAULT_ROWS, Math.ceil(Math.max(slotProductIds.length, 1) / columns)), [columns, slotProductIds.length])
+
+  const metrics = useMemo(() => createGridMetrics({
+    width: gridSize.width,
+    height: gridSize.height,
+    columns,
+    rows,
+    gap: grid?.cardSpacing ?? 6,
+  }), [columns, grid?.cardSpacing, gridSize.height, gridSize.width, rows])
+
+  const slotEntries = useMemo<ProductSlotEntry[]>(() => slotProductIds.map((productId, index) => {
+    const baseProduct = productById.get(productId)
+    const rawState = stateByProductId.get(productId)
+    const state = rawState && baseProduct ? normalizeProductControls(rawState, baseProduct) : rawState
+    const layout = normalizeLayout(state?.layout, index, metrics)
+
+    if (!baseProduct || state?.removed_from_flyer || state?.hidden) {
+      return {
+        kind: "empty",
+        key: `slot-${index}-${productId || "empty"}`,
+        slotIndex: index,
+        productId,
+        state,
+        layout,
+      }
+    }
+
+    return {
+      kind: "product",
+      key: productId,
+      slotIndex: index,
+      productId,
+      baseProduct,
+      state: state ?? normalizeProductControls(makeDefaultProductState(productId, index), baseProduct),
+      product: mergeProductWithState(baseProduct, state),
+      layout,
+    }
+  }), [metrics, productById, slotProductIds, stateByProductId])
+
+  const productEntries = useMemo(() => slotEntries.filter((entry): entry is Extract<ProductSlotEntry, { kind: "product" }> => entry.kind === "product"), [slotEntries])
+  const emptyEntries = useMemo(() => slotEntries.filter((entry): entry is Extract<ProductSlotEntry, { kind: "empty" }> => entry.kind === "empty"), [slotEntries])
+  const layoutMap = useMemo<ProductGridLayoutMap>(() => Object.fromEntries(productEntries.map((entry) => [entry.productId, entry.layout])), [productEntries])
+  const activeProductIds = useMemo(() => productEntries.map((entry) => entry.productId), [productEntries])
+  const hasCustomLayouts = useMemo(() => slotEntries.some((entry) => Boolean(entry.state?.layout)), [slotEntries])
 
   if (!grid) return null
 
   const productGrid = grid
-  const columns = grid.columns === "auto" ? (orderedProducts.length >= 5 ? 5 : Math.max(2, orderedProducts.length)) : grid.columns
+  const snapX = metrics.cellWidth + metrics.gap
+  const snapY = metrics.cellHeight + metrics.gap
+  const editingEntry = editingProductId ? productEntries.find((entry) => entry.productId === editingProductId) : undefined
 
-  function move(productId: string, direction: -1 | 1) {
-    updateZones((oldZones) => {
-      const productIds = [...oldZones.productGrid.productIds]
-      const index = productIds.indexOf(productId)
-      const nextIndex = index + direction
-      if (index < 0 || nextIndex < 0 || nextIndex >= productIds.length) return oldZones
-      ;[productIds[index], productIds[nextIndex]] = [productIds[nextIndex], productIds[index]]
-      return { ...oldZones, productGrid: { ...oldZones.productGrid, productIds } }
-    })
+  function saveLayout(productId: string, layout: ProductGridLayout) {
+    updateProductState(productId, (current) => normalizeProductControls({ ...current, layout }, productById.get(productId)))
   }
 
-  function remove(productId: string) {
-    updateZones((oldZones) => {
-      const productIds = oldZones.productGrid.productIds.filter((id) => id !== productId)
-      return { ...oldZones, productGrid: { ...oldZones.productGrid, productIds, productCount: productIds.length } }
-    })
-  }
-
-  function hide(productId: string) {
-    updateProductState(productId, (state) => ({ ...state, hidden: true }))
-  }
-
-  function duplicate(product: Product, sourceState?: ProductState) {
-    const copyId = `${product.id}-copy-${Date.now()}`
-    const copy: Product = { ...product, id: copyId, name: `${product.name} Copy` }
-    const copyState = {
-      ...makeDefaultProductState(copyId, productStates.length),
-      override: {
-        ...sourceState?.override,
-        name: copy.name,
-        sale_price: copy.sale_price,
-        regular_price: copy.regular_price ?? undefined,
-        image_url: product.image_url ?? undefined,
-      },
+  function clampLayout(layout: ProductGridLayout) {
+    return {
+      ...layout,
+      x: Math.max(0, Math.min(layout.x, Math.max(0, metrics.width - layout.w))),
+      y: Math.max(0, Math.min(layout.y, Math.max(0, metrics.height - layout.h))),
     }
+  }
 
-    setProducts([...products, copy])
-    setProductStates([...productStates, copyState])
+  function eventToGridPoint(event: MouseEvent | TouchEvent) {
+    const rect = gridAreaRef.current?.getBoundingClientRect()
+    if (!rect) return null
+
+    const point = "changedTouches" in event
+      ? event.changedTouches[0]
+      : "clientX" in event
+        ? event
+        : null
+
+    if (!point) return null
+    const scale = gridSize.scale > 0 ? gridSize.scale : 1
+    return {
+      x: (point.clientX - rect.left) / scale,
+      y: (point.clientY - rect.top) / scale,
+    }
+  }
+
+  function layoutFromPoint(layout: ProductGridLayout, point: { x: number; y: number }) {
+    return clampLayout({
+      ...layout,
+      x: point.x - layout.w / 2,
+      y: point.y - layout.h / 2,
+    })
+  }
+
+  function setLiveLayout(productId: string, layout: ProductGridLayout) {
+    setLiveLayouts((current) => ({ ...current, [productId]: layout }))
+  }
+
+  function clearLiveLayout(productId: string) {
+    setLiveLayouts((current) => {
+      if (!current[productId]) return current
+      const next = { ...current }
+      delete next[productId]
+      return next
+    })
+  }
+
+  function statesWithCurrentLayouts() {
+    return slotEntries.reduce((states, entry) => {
+      const state = entry.state ?? makeDefaultProductState(entry.productId, entry.slotIndex)
+      return putState(states, normalizeProductControls({ ...state, layout: entry.layout, positionIndex: entry.slotIndex, slot_index: entry.slotIndex }, productById.get(entry.productId)))
+    }, [...productStates])
+  }
+
+  function applySlotResult(productIds: string[], nextStates: ProductState[]) {
+    setProductStates(nextStates)
     updateZones((oldZones) => ({
       ...oldZones,
       productGrid: {
         ...oldZones.productGrid,
-        productIds: [...oldZones.productGrid.productIds, copyId],
-        productCount: oldZones.productGrid.productCount + 1,
+        productIds,
+        productCount: productIds.length,
       },
     }))
   }
 
-  function editableState(product: Product, state: ProductState | undefined, index: number): ProductState {
-    const baseState = state ?? makeDefaultProductState(product.id, index)
-
-    return {
-      ...baseState,
-      override: {
-        ...baseState.override,
-        name: baseState.override.name ?? product.name,
-        sale_price: baseState.override.sale_price ?? product.sale_price,
-        regular_price: baseState.override.regular_price ?? product.regular_price ?? undefined,
-        unit: baseState.override.unit ?? product.unit ?? undefined,
-        image_url: baseState.override.image_url ?? product.image_url ?? undefined,
-      },
+  function removeFromFlyer(productId: string) {
+    const entry = productEntries.find((item) => item.productId === productId)
+    const slotIndex = entry?.slotIndex ?? slotProductIds.indexOf(productId)
+    updateProductState(productId, (state) => markProductRemoved({ ...state, layout: entry?.layout ?? state.layout }, Math.max(slotIndex, 0)))
+    // Remove the ID from the grid so the remaining cards reflow with no gap
+    updateZones((oldZones) => {
+      const productIds = oldZones.productGrid.productIds.filter((id) => id !== productId)
+      return {
+        ...oldZones,
+        productGrid: {
+          ...oldZones.productGrid,
+          productIds,
+          productCount: productIds.length,
+        },
+      }
+    })
+    if (selectedElement.type === "product" && selectedElement.productId === productId) {
+      selectElement({ type: "grid" })
     }
   }
 
-  function renderProductCard(product: Product, state: ProductState | undefined, index: number) {
+  function updateCardColor(productId: string, color: string) {
+    updateProductState(productId, (state) => normalizeProductControls({ ...state, card_background_color: color }, productById.get(productId)))
+  }
+
+  function updateCardTransparent(productId: string, card_transparent: boolean) {
+    updateProductState(productId, (state) => normalizeProductControls({ ...state, card_transparent }, productById.get(productId)))
+  }
+
+  function openEditor(productId: string) {
+    selectElement({ type: "product", productId })
+    setEditingProductId(productId)
+  }
+
+  function insertProduct(product: Product, slotIndex: number) {
+    if (!products.some((item) => item.id === product.id)) {
+      setProducts([...products, product])
+    }
+    const result = insertProductIntoSlot({
+      productIds: slotProductIds,
+      productStates: statesWithCurrentLayouts(),
+      productId: product.id,
+      slotIndex,
+    })
+    applySlotResult(result.productIds, result.productStates)
+    setSelectorSlotIndex(null)
+    selectElement({ type: "product", productId: product.id })
+  }
+
+  function moveToEmptySlot(productId: string, emptyEntry: Extract<ProductSlotEntry, { kind: "empty" }>) {
+    const sourceEntry = productEntries.find((entry) => entry.productId === productId)
+    if (!sourceEntry) return
+
+    const nextProductIds = [...slotProductIds]
+    nextProductIds[sourceEntry.slotIndex] = emptyEntry.productId
+    nextProductIds[emptyEntry.slotIndex] = productId
+
+    let nextStates = statesWithCurrentLayouts()
+    const productState = nextStates.find((state) => state.productId === productId) ?? makeDefaultProductState(productId, emptyEntry.slotIndex)
+    nextStates = putState(nextStates, normalizeProductControls({
+      ...productState,
+      positionIndex: emptyEntry.slotIndex,
+      slot_index: emptyEntry.slotIndex,
+      removed_from_flyer: false,
+      hidden: false,
+      layout: emptyEntry.layout,
+    }, productById.get(productId)))
+
+    if (emptyEntry.productId) {
+      const placeholderState = nextStates.find((state) => state.productId === emptyEntry.productId) ?? makeDefaultProductState(emptyEntry.productId, sourceEntry.slotIndex)
+      nextStates = putState(nextStates, markProductRemoved({ ...placeholderState, layout: sourceEntry.layout }, sourceEntry.slotIndex))
+    }
+
+    applySlotResult(nextProductIds, nextStates)
+  }
+
+  function swapProducts(sourceProductId: string, targetProductId: string) {
+    const result = swapProductSlots({
+      productIds: slotProductIds,
+      productStates: statesWithCurrentLayouts(),
+      sourceProductId,
+      targetProductId,
+    })
+    applySlotResult(result.productIds, result.productStates)
+  }
+
+  function handleDragStart(productId: string, slotIndex: number, x?: number, y?: number) {
+    selectElement({ type: "product", productId })
+    const layout = layoutMap[productId]
+    const startLayout = typeof x === "number" && typeof y === "number"
+      ? cellToLayout(metrics, layoutToCell({ ...layout, x, y }, metrics))
+      : layout
+    dragStartRef.current = { productId, slotIndex, layout: startLayout }
+  }
+
+  function isInteractiveDragTarget(target: EventTarget | null) {
+    return target instanceof HTMLElement && Boolean(target.closest("button, input, select, textarea, a, [role='button'], .product-card-toolbar, .product-rnd-handle"))
+  }
+
+  function handlePointerDragStart(event: ReactPointerEvent<HTMLDivElement>, entry: Extract<ProductSlotEntry, { kind: "product" }>) {
+    if (!isGridEditing || event.button !== 0 || isInteractiveDragTarget(event.target)) return
+
+    event.preventDefault()
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    selectElement({ type: "product", productId: entry.productId })
+    dragStartRef.current = { productId: entry.productId, slotIndex: entry.slotIndex, layout: entry.layout }
+    pointerDragRef.current = {
+      productId: entry.productId,
+      slotIndex: entry.slotIndex,
+      pointerId: event.pointerId,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      sourceLayout: entry.layout,
+      latestLayout: entry.layout,
+    }
+  }
+
+  function handlePointerDragMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = pointerDragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+
+    event.preventDefault()
+    event.stopPropagation()
+    const scale = gridSize.scale > 0 ? gridSize.scale : 1
+    const nextLayout = clampLayout({
+      ...drag.sourceLayout,
+      x: drag.sourceLayout.x + (event.clientX - drag.startClientX) / scale,
+      y: drag.sourceLayout.y + (event.clientY - drag.startClientY) / scale,
+    })
+    drag.latestLayout = nextLayout
+    setLiveLayout(drag.productId, nextLayout)
+  }
+
+  function handlePointerDragEnd(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = pointerDragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+
+    event.preventDefault()
+    event.stopPropagation()
+    event.currentTarget.releasePointerCapture(event.pointerId)
+    pointerDragRef.current = null
+    clearLiveLayout(drag.productId)
+    handleDragStop(drag.productId, drag.latestLayout.x, drag.latestLayout.y, {
+      x: drag.latestLayout.x + drag.latestLayout.w / 2,
+      y: drag.latestLayout.y + drag.latestLayout.h / 2,
+    })
+  }
+
+  function handleDragStop(productId: string, x: number, y: number, dropPoint?: { x: number; y: number } | null) {
+    const currentLayout = layoutMap[productId]
+    const sourceLayout = dragStartRef.current?.productId === productId ? dragStartRef.current.layout : currentLayout
+    const proposedLayout = dropPoint ? layoutFromPoint(currentLayout, dropPoint) : { ...currentLayout, x, y }
+    const candidate = cellToLayout(metrics, layoutToCell(proposedLayout, metrics))
+    const dropCenter = dropPoint ?? { x: x + currentLayout.w / 2, y: y + currentLayout.h / 2 }
+    const targetId = findLayoutAtPoint(layoutMap, dropCenter) ?? findOverlappingLayout(layoutMap, productId, candidate)
+
+    if (targetId && targetId !== productId) {
+      swapProducts(productId, targetId)
+      dragStartRef.current = null
+      return
+    }
+
+    const targetEmptySlot = emptyEntries.find((entry) => {
+      const pointInside = dropCenter.x >= entry.layout.x && dropCenter.x <= entry.layout.x + entry.layout.w && dropCenter.y >= entry.layout.y && dropCenter.y <= entry.layout.y + entry.layout.h
+      const overlap = findOverlappingLayout({ [entry.key]: entry.layout }, productId, candidate) === entry.key
+      return pointInside || overlap
+    })
+
+    if (targetEmptySlot) {
+      moveToEmptySlot(productId, targetEmptySlot)
+      dragStartRef.current = null
+      return
+    }
+
+    saveLayout(productId, canPlaceLayout(layoutMap, productId, candidate) ? candidate : sourceLayout)
+    dragStartRef.current = null
+  }
+
+  function handleResizeStop(productId: string, width: number, height: number, x: number, y: number) {
+    const currentLayout = layoutMap[productId]
+    const candidate = cellToLayout(metrics, layoutToCell({ x, y, w: width, h: height }, metrics))
+    saveLayout(productId, canPlaceLayout(layoutMap, productId, candidate) ? candidate : currentLayout)
+  }
+
+  function renderProductCard(entry: Extract<ProductSlotEntry, { kind: "product" }>) {
+    const { product, state } = entry
     const selected = selectedElement.type === "product" && selectedElement.productId === product.id
+    const toolbarVisible = hoveredProduct === product.id || selected
     const productName = pickLang(product.name, product.name_mr, lang) ?? product.name
     const productUnit = localizeUnit(pickLang(product.unit ?? undefined, product.unit_mr, lang), lang)
+    const cardBackground = state.card_transparent
+      ? "transparent"
+      : productGrid.globalCardBackground ?? state.card_background_color ?? productGrid.cardBackground ?? DEFAULT_PRODUCT_CARD_BACKGROUND
+    const pricing = resolveProductPricingSettings(pricingSettings, state)
 
     return (
       <>
@@ -162,31 +490,131 @@ export function ProductGridZone() {
           unit={productUnit}
           language={lang}
           badgeStyle={productGrid.priceBadgeStyle}
-          badgeColor={productGrid.priceBadgeColor}
-          cardBackground={productGrid.cardBackground}
+          badgeColor={pricing.price_badge_color}
+          mrpBadgeColor={pricing.mrp_badge_color}
+          discountBadgeBg={pricing.offer_badge_color}
+          borderColor={productGrid.gridBorderColor}
+          cardBackground={cardBackground}
+          cardTransparent={state.card_transparent}
           cardRadius={productGrid.cardRadius}
-          imageScale={productGrid.imageScale}
-          showMRP={productGrid.showMRP}
-          showDiscount={productGrid.showDiscount}
+          imageScale={productGrid.imageScale * ((state.image_scale ?? 100) / 100)}
+          imageOffsetX={state.image_offset_x}
+          imageOffsetY={state.image_offset_y}
+          showPrice={Boolean(pricing.show_price)}
+          showMRP={Boolean(pricing.show_mrp)}
+          showDiscount={Boolean(pricing.show_offer_badge)}
           showName={productGrid.showProductName}
-          testId={`product-card-${index}`}
-          priceBadgeSize={productGrid.priceBadgeSize}
-          isSelected={selected}
-          isHovered={hoveredProduct === product.id || selected}
+          testId={`product-card-${entry.slotIndex}`}
+          priceBadgeSize={pricing.price_badge_size}
+          mrpBadgeSize={pricing.mrp_badge_size}
+          pricingContainerStyle={pricing.price_tag_style}
+          pricingContainerSize={state.pricing_container_size}
+          offerBadgeType={pricing.offer_badge_type}
+          customOfferText={state.custom_offer_text}
+          offerBadgeSize={pricing.offer_badge_size}
+          productNameFontSize={state.product_name_font_size}
+          isSelected={isGridEditing && selected}
           onSelect={() => selectElement({ type: "product", productId: product.id })}
-          onEdit={() => {
-            selectElement({ type: "product", productId: product.id })
-            setEditingProductState(editableState(product, state, index))
-          }}
-          onReplaceImage={() => selectElement({ type: "image", elementId: product.id })}
-          onDuplicate={() => duplicate(product, state)}
-          onDelete={() => remove(product.id)}
-          onMoveLeft={() => move(product.id, -1)}
-          onMoveRight={() => move(product.id, 1)}
-          onHide={() => hide(product.id)}
         />
-        {selected ? <SelectionOutline label={`Product: ${productName}`} active className="rounded-xl" /> : null}
+        <ProductCardToolbar
+          color={state.card_background_color ?? DEFAULT_PRODUCT_CARD_BACKGROUND}
+          transparent={Boolean(state.card_transparent)}
+          visible={toolbarVisible}
+          onColorChange={(color) => updateCardColor(product.id, color)}
+          onTransparentChange={(transparent) => updateCardTransparent(product.id, transparent)}
+          onEdit={() => openEditor(product.id)}
+          onDelete={() => removeFromFlyer(product.id)}
+        />
+        {isGridEditing && selected ? <SelectionOutline label={`Product: ${productName}`} active className="rounded-xl" /> : null}
       </>
+    )
+  }
+
+  function renderSlotContent(entry: ProductSlotEntry) {
+    if (entry.kind === "empty") {
+      return <AddProductSlot slotIndex={entry.slotIndex} compact={slotEntries.length > 10} onAdd={setSelectorSlotIndex} />
+    }
+
+    return renderProductCard(entry)
+  }
+
+  function renderAbsoluteSlot(entry: ProductSlotEntry, withRnd: boolean) {
+    const layout = entry.kind === "product" ? liveLayouts[entry.productId] ?? entry.layout : entry.layout
+    const content = (
+      <div
+        className="relative h-full"
+        style={{ paddingBlock: `${Math.max(0, 1 - (grid?.cardHeightScale ?? 1)) * 12}px` }}
+        onMouseEnter={() => entry.kind === "product" && setHoveredProduct(entry.productId)}
+        onMouseLeave={() => entry.kind === "product" && setHoveredProduct(null)}
+      >
+        {renderSlotContent(entry)}
+      </div>
+    )
+
+    if (entry.kind !== "product" || !withRnd) {
+      return (
+        <div
+          key={entry.key}
+          className="absolute"
+          style={{ transform: `translate(${layout.x}px, ${layout.y}px)`, width: layout.w, height: layout.h }}
+        >
+          {content}
+        </div>
+      )
+    }
+
+    const selected = selectedElement.type === "product" && selectedElement.productId === entry.productId
+    return (
+      <Rnd
+        key={entry.key}
+        bounds="parent"
+        dragGrid={[1, 1]}
+        resizeGrid={[snapX, snapY]}
+        scale={gridSize.scale}
+        size={{ width: layout.w, height: layout.h }}
+        position={{ x: layout.x, y: layout.y }}
+        minWidth={metrics.cellWidth}
+        minHeight={metrics.cellHeight}
+        maxWidth={metrics.width}
+        maxHeight={metrics.height}
+        enableResizing={selected ? { right: true, bottom: true, bottomRight: true } : false}
+        resizeHandleClasses={{
+          right: "selection-chrome product-rnd-handle",
+          bottom: "selection-chrome product-rnd-handle",
+          bottomRight: "selection-chrome product-rnd-handle",
+        }}
+        className="absolute"
+        disableDragging
+        onClick={(event: ReactMouseEvent<HTMLDivElement>) => {
+          event.stopPropagation()
+          selectElement({ type: "product", productId: entry.productId })
+        }}
+        onMouseEnter={() => setHoveredProduct(entry.productId)}
+        onMouseLeave={() => setHoveredProduct(null)}
+        onPointerDown={(event: ReactPointerEvent<HTMLDivElement>) => handlePointerDragStart(event, entry)}
+        onPointerMove={(event: ReactPointerEvent<HTMLDivElement>) => handlePointerDragMove(event)}
+        onPointerUp={(event: ReactPointerEvent<HTMLDivElement>) => handlePointerDragEnd(event)}
+        onPointerCancel={(event: ReactPointerEvent<HTMLDivElement>) => handlePointerDragEnd(event)}
+        onDragStart={(_, data) => handleDragStart(entry.productId, entry.slotIndex, data.x, data.y)}
+        onDrag={(event, data) => {
+          const point = eventToGridPoint(event)
+          const previewLayout = point ? layoutFromPoint(entry.layout, point) : { ...entry.layout, x: data.x, y: data.y }
+          setLiveLayout(entry.productId, previewLayout)
+        }}
+        onDragStop={(event, data) => {
+          const point = eventToGridPoint(event)
+          clearLiveLayout(entry.productId)
+          handleDragStop(entry.productId, data.x, data.y, point)
+        }}
+        onResizeStart={() => selectElement({ type: "product", productId: entry.productId })}
+        onResize={(_, __, ref, ___, position) => setLiveLayout(entry.productId, { ...entry.layout, x: position.x, y: position.y, w: ref.offsetWidth, h: ref.offsetHeight })}
+        onResizeStop={(_, __, ref, ___, position) => {
+          clearLiveLayout(entry.productId)
+          handleResizeStop(entry.productId, ref.offsetWidth, ref.offsetHeight, position.x, position.y)
+        }}
+      >
+        {content}
+      </Rnd>
     )
   }
 
@@ -195,7 +623,7 @@ export function ProductGridZone() {
       <section
         data-testid="zone-grid"
         className="relative h-full min-h-0 p-5"
-        style={{ background: grid.productAreaBackground }}
+        style={{ background: grid.productAreaBackground, borderColor: grid.gridBorderColor, borderTopStyle: "solid", borderTopWidth: 4 }}
         onClick={(event) => {
           event.stopPropagation()
           selectElement({ type: "grid" })
@@ -203,66 +631,53 @@ export function ProductGridZone() {
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       >
-        {isGridEditing ? (
-          <div className="relative h-full min-h-0 overflow-hidden">
-            {orderedProducts.map(({ index, product, state }) => {
-              const layout = state?.layout ?? defaultLayout(index, columns, grid.cardSpacing)
-              const selected = selectedElement.type === "product" && selectedElement.productId === product.id
-
-              return (
-                <Rnd
-                  key={product.id}
-                  bounds="parent"
-                  dragGrid={[SNAP, SNAP]}
-                  resizeGrid={[SNAP, SNAP]}
-                  size={{ width: layout.w, height: layout.h }}
-                  position={{ x: layout.x, y: layout.y }}
-                  enableResizing={selected}
-                  className="absolute"
-                  onMouseEnter={() => setHoveredProduct(product.id)}
-                  onMouseLeave={() => setHoveredProduct(null)}
-                  onDragStop={(_, data) =>
-                    updateProductState(product.id, (current) => ({
-                      ...current,
-                      layout: { x: snap(data.x), y: snap(data.y), w: layout.w, h: layout.h },
-                    }))
-                  }
-                  onResizeStop={(_, __, ref, ___, position) =>
-                    updateProductState(product.id, (current) => ({
-                      ...current,
-                      layout: {
-                        x: snap(position.x),
-                        y: snap(position.y),
-                        w: snap(ref.offsetWidth),
-                        h: snap(ref.offsetHeight),
-                      },
-                    }))
-                  }
+        <div ref={gridAreaRef} className="relative h-full min-h-0 overflow-hidden">
+          {isGridEditing || hasCustomLayouts ? (
+            slotEntries.map((entry) => renderAbsoluteSlot(entry, isGridEditing))
+          ) : (
+            <div
+              className="grid h-full min-h-0"
+              style={{
+                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+                gridAutoRows: "minmax(0, 1fr)",
+                gap: grid.cardSpacing,
+              }}
+            >
+              {slotEntries.map((entry) => (
+                <div
+                  key={entry.key}
+                  className="relative min-h-0 min-w-0"
+                  onMouseEnter={() => entry.kind === "product" && setHoveredProduct(entry.productId)}
+                  onMouseLeave={() => entry.kind === "product" && setHoveredProduct(null)}
                 >
-                  <div className="relative h-full">{renderProductCard(product, state, index)}</div>
-                </Rnd>
-              )
-            })}
-          </div>
-        ) : (
-          <div className="grid h-full min-h-0" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: "1fr", gap: grid.cardSpacing }}>
-            {orderedProducts.map(({ index, product, state }) => (
-              <div key={product.id} className="relative" onMouseEnter={() => setHoveredProduct(product.id)} onMouseLeave={() => setHoveredProduct(null)}>
-                {renderProductCard(product, state, index)}
-              </div>
-            ))}
-          </div>
-        )}
-        <SelectionOutline label="Product Grid" active={selectedElement.type === "grid"} hovered={hovered && selectedElement.type !== "product"} />
+                  {renderSlotContent(entry)}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <SelectionOutline label="Product Grid" active={isGridEditing && selectedElement.type === "grid"} hovered={isGridEditing && hovered && selectedElement.type !== "product"} />
       </section>
-      <EditProductDialog
-        state={editingProductState}
-        open={Boolean(editingProductState)}
-        onOpenChange={(open) => !open && setEditingProductState(undefined)}
-        onSave={(nextState) => {
-          updateProductState(nextState.productId, () => nextState)
-          setEditingProductState(undefined)
-        }}
+
+      <EditProductModal
+        open={Boolean(editingProductId)}
+        product={editingEntry?.baseProduct ?? null}
+        state={editingEntry?.state}
+        productGrid={productGrid}
+        pricingSettings={pricingSettings}
+        language={lang}
+        onOpenChange={(open) => !open && setEditingProductId(null)}
+        onChange={(nextState) => updateProductState(nextState.productId, () => nextState)}
+        onRemove={removeFromFlyer}
+      />
+      <ProductSelectorModal
+        open={selectorSlotIndex !== null}
+        slotIndex={selectorSlotIndex}
+        products={inventoryProducts}
+        activeProductIds={activeProductIds}
+        onOpenChange={(open) => !open && setSelectorSlotIndex(null)}
+        onSelect={insertProduct}
       />
     </>
   )

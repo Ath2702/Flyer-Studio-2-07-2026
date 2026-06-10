@@ -1,40 +1,56 @@
 "use client"
 
 import { useState } from "react"
-import Image from "next/image"
 import { MapPin, MessageCircle, Phone, QrCode } from "lucide-react"
 
+import { LogoBadge, resolveLogoUrl } from "@/components/editor/canvas/LogoBadge"
 import { SelectionOutline } from "@/components/editor/canvas/SelectionOutline"
-import { DEFAULT_LOGO_URL, useStoreProfile } from "@/lib/store-profile"
+import { useStoreProfile } from "@/lib/store-profile"
 import { useEditorStore } from "@/lib/editor-store"
 import { pickLang, resolveCopy, useLang } from "@/lib/i18n"
 import { MARATHI_CTA } from "@/lib/marathi-copy-bank"
 import { getTemplateBySlug } from "@/lib/sample-templates"
 
+function clean(value?: string | null) {
+  return value?.trim() || null
+}
+
 export function FooterZone() {
   const [hovered, setHovered] = useState(false)
   const profile = useStoreProfile()
-  const zones = useEditorStore((state) => state.zones)
+  const footer = useEditorStore((state) => state.zones?.footer)
+  const copyOverrides = useEditorStore((state) => state.zones?.copyOverrides)
+  const templateSlug = useEditorStore((state) => state.zones?.templateSlug)
+  const storeOverrides = useEditorStore((state) => state.zones?.store_overrides)
   const selectedElement = useEditorStore((state) => state.selectedElement)
   const selectElement = useEditorStore((state) => state.selectElement)
-  const footer = zones?.footer
   const lang = useLang()
-  const template = zones?.templateSlug ? getTemplateBySlug(zones.templateSlug) : null
+  const template = templateSlug ? getTemplateBySlug(templateSlug) : null
 
   if (!footer) return null
 
-  const storeName = pickLang(profile.name, profile.name_mr, lang) ?? profile.name
-  const address = pickLang(profile.address, profile.address_mr, lang)
+  const overrideStoreName = pickLang(storeOverrides?.store_name ?? undefined, storeOverrides?.store_name_mr ?? undefined, lang)
+  const profileStoreName = pickLang(profile.name, profile.name_mr, lang) ?? profile.name
+  const storeName = clean(overrideStoreName) ?? clean(profileStoreName) ?? "My Store"
+  const overrideAddress = pickLang(storeOverrides?.address ?? undefined, storeOverrides?.address_mr ?? undefined, lang)
+  const profileAddress = pickLang(profile.address, profile.address_mr, lang)
+  const address = clean(overrideAddress) ?? clean(profileAddress) ?? "Store address"
   const tagline = pickLang(profile.tagline, profile.tagline_mr, lang)
-  const contactOverride = zones?.copyOverrides?.[`${lang}:footer.contactLabel`]
+  const phone = clean(storeOverrides?.phone) ?? clean(profile.phone)
+  const whatsappNumber = clean(storeOverrides?.whatsapp_number) ?? clean(profile.whatsapp_number) ?? "+91"
+  const contactOverride = copyOverrides?.[`${lang}:footer.contactLabel`]
   const contactDefault = lang === "mr" ? template?.defaultCopy.mr?.["footer.contactLabel"] : template?.defaultCopy.en["footer.contactLabel"]
   const contactLabel = contactOverride ?? contactDefault ?? (lang === "mr" ? MARATHI_CTA["footer.contactLabel"] : "Contact Us")
-  const termsText = resolveCopy(template, zones?.copyOverrides, lang, "footer.termsText") || footer.customTermsText
+  const termsText = resolveCopy(template, copyOverrides, lang, "footer.termsText") || footer.customTermsText
+  const logoUrl = resolveLogoUrl({
+    overrideLogoUrl: storeOverrides?.logo_url,
+    profileLogoUrl: profile.logo_url,
+  })
 
   return (
     <footer
       data-testid="zone-footer"
-      className="relative grid h-full min-h-0 grid-cols-[1fr_auto] items-center gap-4 px-6 py-3"
+      className="relative grid h-full min-h-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-5 px-6 py-3"
       style={{ background: footer.backgroundColor, color: footer.textColor }}
       onClick={(event) => {
         event.stopPropagation()
@@ -43,10 +59,10 @@ export function FooterZone() {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div className="flex items-center gap-4">
-        {footer.logoVisible ? <Image src={profile.logo_url || DEFAULT_LOGO_URL} alt="Store logo" width={56} height={56} className="size-14 rounded bg-white object-contain p-1" /> : null}
-        <div className="grid gap-1">
-          <div className="text-lg font-black leading-tight">{storeName}</div>
+      <div className="flex min-w-0 items-center gap-4">
+        {footer.logoVisible ? <LogoBadge logo_url={logoUrl} alt="Store logo" size="medium" variant="footer" show_placeholder testId="footer-logo-badge" /> : null}
+        <div className="grid min-w-0 gap-1">
+          <div className="truncate text-lg font-black leading-tight" style={{ color: footer.accentColor ?? footer.textColor }}>{storeName}</div>
           {tagline ? <div className="text-sm font-semibold opacity-85">{tagline}</div> : null}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold opacity-90">
             {address ? <span className="inline-flex items-center gap-1"><MapPin className="size-3" /> {address}</span> : null}
@@ -55,10 +71,10 @@ export function FooterZone() {
         </div>
       </div>
       <div className="grid justify-items-end gap-2 text-right">
-          <div className="text-base font-black leading-tight">{contactLabel}</div>
+          <div className="text-base font-black leading-tight" style={{ color: footer.accentColor ?? footer.textColor }}>{contactLabel}</div>
         <div className="grid gap-1 text-xs font-semibold opacity-95">
-          {profile.phone ? <span className="inline-flex items-center justify-end gap-1"><Phone className="size-3" /> {profile.phone}</span> : null}
-          {profile.whatsapp_number ? <span className="inline-flex items-center justify-end gap-1"><MessageCircle className="size-3" /> {profile.whatsapp_number}</span> : null}
+          {phone ? <span className="inline-flex items-center justify-end gap-1"><Phone className="size-3" /> {phone}</span> : null}
+          {whatsappNumber ? <span className="inline-flex items-center justify-end gap-1"><MessageCircle className="size-3" /> {whatsappNumber}</span> : null}
         </div>
         {footer.qrVisible ? (
           <div className="grid size-16 place-items-center rounded-lg bg-white text-slate-900">

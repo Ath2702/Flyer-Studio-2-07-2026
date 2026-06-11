@@ -142,12 +142,23 @@ export function StudioLayout({ flyerId }: { flyerId: string }) {
       <ProductLookupDialog
         open={Boolean(lookupFor)}
         onOpenChange={(open) => !open && setLookupFor(null)}
-        onPick={(imageUrl, name) => {
+        onPick={(pick) => {
           if (!lookupFor) return
           setFlyer((current) => ({
             ...current,
             product_states: current.product_states.map((state) =>
-              state.productId === lookupFor ? { ...state, override: { ...state.override, image_url: imageUrl, name } } : state
+              state.productId === lookupFor
+                ? {
+                    ...state,
+                    override: {
+                      ...state.override,
+                      image_url: pick.image_url,
+                      name: pick.display_name,
+                      sale_price: pick.price ?? state.override.sale_price,
+                      regular_price: pick.mrp ?? state.override.regular_price,
+                    },
+                  }
+                : state
             ),
           }))
           setLookupFor(null)

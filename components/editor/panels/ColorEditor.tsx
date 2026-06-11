@@ -25,6 +25,11 @@ export function ColorEditor() {
           <ColorField label="MRP background" value={zones?.productGrid.cardBackground ?? "#ffffff"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardBackground: value } }))} />
           <ColorField label="Badge color" value={zones?.hero.dateBadgeColor ?? "#facc15"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, dateBadgeColor: value } }))} />
           <ColorField label="Discount badge color" value={zones?.productGrid.discountBadgeBg ?? "#15803D"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, discountBadgeBg: value } }))} />
+          <ColorField
+            label="Card background (applies to all)"
+            value={zones?.productGrid.globalCardBackground ?? zones?.productGrid.cardBackground ?? "#ffffff"}
+            onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, globalCardBackground: value } }))}
+          />
         </Card>
       </div>
     )
@@ -41,6 +46,11 @@ export function ColorEditor() {
         <ColorField label="Header background color" value={zones?.hero.dateBadgeColor ?? "#facc15"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, dateBadgeColor: value } }))} />
         <ColorField label="Product area background color" value={zones?.productGrid.productAreaBackground ?? "#f8fafc"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, productAreaBackground: value } }))} />
         <ColorField label="Product card background color" value={zones?.productGrid.cardBackground ?? "#ffffff"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardBackground: value } }))} />
+        <ColorField
+          label="Card background (applies to all)"
+          value={zones?.productGrid.globalCardBackground ?? zones?.productGrid.cardBackground ?? "#ffffff"}
+          onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, globalCardBackground: value } }))}
+        />
         <ColorField label="Grid border color" value={zones?.productGrid.gridBorderColor ?? "#EAB308"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, gridBorderColor: value } }))} />
         <ColorField label="Price badge color" value={zones?.productGrid.priceBadgeColor ?? "#dc2626"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, priceBadgeColor: value } }))} />
         <ColorField label="Discount badge color" value={zones?.productGrid.discountBadgeBg ?? "#15803D"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, discountBadgeBg: value } }))} />

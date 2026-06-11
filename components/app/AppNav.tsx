@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Toaster } from "sonner"
+import { ConfirmDialogProvider } from "@/components/common/ConfirmDialogProvider"
 import {
   BarChart3,
   CreditCard,
@@ -13,6 +14,7 @@ import {
   Menu,
   Package,
   Settings,
+  ShoppingBasket,
 } from "lucide-react"
 
 import { FlyerStudioLogo } from "@/components/brand/FlyerStudioLogo"
@@ -31,6 +33,7 @@ const navItems = [
   { label: "Templates", href: "/templates", icon: LayoutTemplate },
   { label: "Inventory", href: "/inventory", icon: Package },
   { label: "Library", href: "/library", icon: ImageIcon },
+  { label: "Baskets", href: "/baskets", icon: ShoppingBasket },
   { label: "Flyers", href: "/flyers", icon: BarChart3 },
   { label: "Store", href: "/store", icon: Settings },
   { label: "Billing", href: "/billing", icon: CreditCard },
@@ -144,14 +147,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [isStudioRoute])
 
   return (
-    <div className="min-h-screen bg-[#f7f7f8] text-foreground">
-      <DesktopAppSidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((current) => !current)} />
-      <div className={cn("flex min-h-screen flex-col transition-[padding] duration-200 ease-out", sidebarCollapsed ? "md:pl-20" : "md:pl-60")}>
-        <MobileAppHeader />
-        <main className={cn("flex-1 bg-[#f7f7f8]", isStudioRoute ? "p-0" : "p-6 lg:p-8")}>{children}</main>
+    <ConfirmDialogProvider>
+      <div className="min-h-screen bg-[#f7f7f8] text-foreground">
+        <DesktopAppSidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((current) => !current)} />
+        <div className={cn("flex min-h-screen flex-col transition-[padding] duration-200 ease-out", sidebarCollapsed ? "md:pl-20" : "md:pl-60")}>
+          <MobileAppHeader />
+          <main className={cn("flex-1 bg-[#f7f7f8]", isStudioRoute ? "p-0" : "p-6 lg:p-8")}>{children}</main>
+        </div>
+        <Toaster richColors position="top-right" />
       </div>
-      <Toaster richColors position="top-right" />
-    </div>
+    </ConfirmDialogProvider>
   )
 }
 

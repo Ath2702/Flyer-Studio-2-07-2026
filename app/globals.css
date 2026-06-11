@@ -84,6 +84,7 @@ body.export-rendering .product-rnd-handle {
 body.export-rendering .product-card-toolbar,
 body.export-rendering .add-product-slot,
 body.export-rendering [data-testid="edit-product-modal"],
+body.export-rendering [data-testid="edit-product-dialog"],
 body.export-rendering [data-testid="edit-date-modal"],
 body.export-rendering [data-testid="product-selector-modal"],
 body.export-rendering [data-testid="dialog-overlay"],

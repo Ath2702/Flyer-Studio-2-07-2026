@@ -1,9 +1,10 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { AlertTriangle } from "lucide-react"
+import { AlertTriangle, Camera } from "lucide-react"
 
 import { ProductCard } from "@/components/flyer-templates/_shared/ProductCard"
+import { ProductLookupDialog } from "@/components/product-lookup/ProductLookupDialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -130,6 +131,7 @@ export function EditProductDialog({
   onSave: (state: ProductState) => void
 }) {
   const [draft, setDraft] = useState<ProductState | undefined>(() => (state ? normalizeProductState(state) : undefined))
+  const [lookupOpen, setLookupOpen] = useState(false)
 
   useEffect(() => {
     setDraft(state ? normalizeProductState(state) : undefined)
@@ -167,12 +169,21 @@ export function EditProductDialog({
         <div className="grid min-h-0 md:grid-cols-[38%_62%]">
           <aside className="flex min-h-0 flex-col gap-4 overflow-y-auto border-r bg-blue-50/30 p-6">
             <div className="text-center text-sm font-medium text-foreground">Live Preview</div>
-            <div className="rounded-xl border-2 border-dashed border-primary/30 bg-blue-50/30 p-4">
-              <div className="mx-auto h-[320px] w-[220px]">
+            <button
+              type="button"
+              onClick={() => setLookupOpen(true)}
+              className="group relative rounded-xl border-2 border-dashed border-primary/30 bg-blue-50/30 p-4 text-left transition hover:border-primary hover:bg-primary/10"
+              aria-label="Open product lookup"
+              data-testid="open-product-lookup"
+            >
+              <div className="mx-auto h-[320px] w-[220px] pointer-events-none">
                 <ProductCard state={draft} currency="INR" priceTextColor="#ffffff" mrpTextColor="#111111" priceHue={0} mrpHue={0} globalPriceSize={0} nameFontSize={0} />
               </div>
-            </div>
-            <p className="text-center text-xs text-muted-foreground">Updates in real-time</p>
+              <span className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-primary-foreground shadow opacity-90 group-hover:opacity-100">
+                <Camera className="size-3" aria-hidden /> Lookup
+              </span>
+            </button>
+            <p className="text-center text-xs text-muted-foreground">Updates in real-time &middot; click image to search catalog</p>
 
             <LabeledSlider
               label="Image Scale"
@@ -326,6 +337,26 @@ export function EditProductDialog({
           <Button onClick={() => onSave(normalizeProductState(draft))}>Save Changes</Button>
         </footer>
       </DialogContent>
+      <ProductLookupDialog
+        open={lookupOpen}
+        onOpenChange={setLookupOpen}
+        onPick={(pick) =>
+          setDraft((current) =>
+            current
+              ? {
+                  ...current,
+                  override: {
+                    ...current.override,
+                    image_url: pick.image_url,
+                    name: pick.display_name,
+                    sale_price: pick.price ?? current.override.sale_price,
+                    regular_price: pick.mrp ?? current.override.regular_price,
+                  },
+                }
+              : current
+          )
+        }
+      />
     </Dialog>
   )
 }

@@ -2,6 +2,7 @@
 
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react"
 import { useEffect, useMemo, useRef, useState } from "react"
+import { Pencil } from "lucide-react"
 import { Rnd } from "react-rnd"
 
 import { ProductCard } from "@/components/editor/canvas/ProductCard"
@@ -472,6 +473,7 @@ export function ProductGridZone() {
     const { product, state } = entry
     const selected = selectedElement.type === "product" && selectedElement.productId === product.id
     const toolbarVisible = hoveredProduct === product.id || selected
+    const overlayVisible = hoveredProduct === product.id || (selected && !isGridEditing)
     const productName = pickLang(product.name, product.name_mr, lang) ?? product.name
     const productUnit = localizeUnit(pickLang(product.unit ?? undefined, product.unit_mr, lang), lang)
     const cardBackground = state.card_transparent
@@ -497,7 +499,7 @@ export function ProductGridZone() {
           cardBackground={cardBackground}
           cardTransparent={state.card_transparent}
           cardRadius={productGrid.cardRadius}
-          imageScale={productGrid.imageScale * ((state.image_scale ?? 100) / 100)}
+          imageScale={(productGrid.imageScale ?? 1) * ((state.image_scale ?? 100) / 100) || 1}
           imageOffsetX={state.image_offset_x}
           imageOffsetY={state.image_offset_y}
           showPrice={Boolean(pricing.show_price)}
@@ -508,14 +510,53 @@ export function ProductGridZone() {
           priceBadgeSize={pricing.price_badge_size}
           mrpBadgeSize={pricing.mrp_badge_size}
           pricingContainerStyle={pricing.price_tag_style}
-          pricingContainerSize={state.pricing_container_size}
+          pricingContainerSize={state.use_global_pricing === false ? state.pricing_container_size : 0}
           offerBadgeType={pricing.offer_badge_type}
-          customOfferText={state.custom_offer_text}
+          customOfferText={pricing.custom_offer_text}
           offerBadgeSize={pricing.offer_badge_size}
           productNameFontSize={state.product_name_font_size}
           isSelected={isGridEditing && selected}
           onSelect={() => selectElement({ type: "product", productId: product.id })}
         />
+        {overlayVisible ? (
+          <div
+            data-testid={`product-edit-overlay-${entry.slotIndex}`}
+            aria-hidden={!overlayVisible}
+            className={
+              // In grid-edit mode the veil stays click-through so drag/swap from
+              // the card body keeps working; only the center button is clickable.
+              // pb-10 keeps the centered pencil stack clear of the bottom-anchored toolbar.
+              isGridEditing
+                ? "selection-chrome pointer-events-none absolute inset-0 z-20 flex cursor-pointer flex-col items-center justify-center gap-1.5 bg-[#2D3340]/45 pb-10"
+                : "selection-chrome absolute inset-0 z-20 flex cursor-pointer flex-col items-center justify-center gap-1.5 bg-[#2D3340]/45 pb-10"
+            }
+            style={{ borderRadius: productGrid.cardRadius }}
+            onMouseDown={(event) => event.stopPropagation()}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation()
+              openEditor(product.id)
+            }}
+          >
+            <button
+              type="button"
+              aria-label={`Edit ${productName}`}
+              data-testid={`product-edit-overlay-button-${entry.slotIndex}`}
+              className="pointer-events-auto flex flex-col items-center gap-1.5 text-white"
+              onMouseDown={(event) => event.stopPropagation()}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation()
+                openEditor(product.id)
+              }}
+            >
+              <span className="grid size-9 place-items-center rounded-full border-2 border-white/90 bg-white/15 shadow-sm">
+                <Pencil className="size-3.5" />
+              </span>
+              <span className="text-[11px] font-bold drop-shadow">Edit Product</span>
+            </button>
+          </div>
+        ) : null}
         <ProductCardToolbar
           color={state.card_background_color ?? DEFAULT_PRODUCT_CARD_BACKGROUND}
           transparent={Boolean(state.card_transparent)}

@@ -1,8 +1,11 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { ImagePlus, Upload } from "lucide-react"
 
 import { ProductCard } from "@/components/editor/canvas/ProductCard"
+import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
+import { ProductLookupDialog } from "@/components/product-lookup/ProductLookupDialog"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,7 +23,9 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
-import { resolveProductPricingSettings } from "@/lib/discount"
+import { getProductPriceValues, normalizePricingSettings, resolveProductPricingSettings } from "@/lib/discount"
+import { makeDefaultProductState } from "@/lib/flyer"
+import { saveLocalImage } from "@/lib/image-storage"
 import { DEFAULT_PRODUCT_CARD_BACKGROUND, normalizeProductControls } from "@/lib/product-controls"
 import type { FlyerZones, Lang, PricingSettings, Product, ProductState } from "@/lib/types"
 
@@ -49,9 +54,9 @@ function sliderValue(value: number | readonly number[]) {
   return Array.isArray(value) ? value[0] ?? 0 : value
 }
 
-function valueLabel(value: number) {
+function valueLabel(value: number, suffix = "") {
   if (value === 0) return "Normal"
-  return value > 0 ? `+${value}` : `${value}`
+  return value > 0 ? `+${value}${suffix}` : `${value}${suffix}`
 }
 
 function LabeledSlider({
@@ -61,6 +66,9 @@ function LabeledSlider({
   max,
   step = 1,
   suffix = "",
+  ticks,
+  helper,
+  absolute = false,
   onChange,
 }: {
   label: string
@@ -69,17 +77,68 @@ function LabeledSlider({
   max: number
   step?: number
   suffix?: string
+  ticks?: [string, string, string]
+  helper?: string
+  absolute?: boolean
   onChange: (value: number) => void
 }) {
   return (
-    <div className="grid gap-2">
-      <div className="flex items-center justify-between gap-3 text-sm font-medium">
+    <div className="grid gap-1.5">
+      <div className="flex items-center justify-between gap-2 whitespace-nowrap text-sm font-semibold text-[#2D3340]">
         <span>{label}</span>
-        <span className="text-xs text-muted-foreground">{valueLabel(value)}{suffix}</span>
+        <span className="font-mono text-xs font-semibold text-[#00AEEF]">
+          {absolute ? `${value}${suffix}` : valueLabel(value, suffix)}
+        </span>
       </div>
       <Slider min={min} max={max} step={step} value={[value]} onValueChange={(next) => onChange(sliderValue(next))} />
+      {ticks ? (
+        <div className="flex justify-between text-[10px] font-medium text-muted-foreground">
+          <span>{ticks[0]}</span>
+          <span>{ticks[1]}</span>
+          <span>{ticks[2]}</span>
+        </div>
+      ) : null}
+      {helper ? <p className="text-xs text-muted-foreground">{helper}</p> : null}
     </div>
   )
+}
+
+const SECTION_TONES = {
+  default: "border bg-white",
+  warm: "border-amber-100 border bg-amber-50/50",
+  tint: "border-emerald-100 border bg-emerald-50/40",
+  danger: "border border-[#ED1648]/25 bg-[#ED1648]/5",
+} as const
+
+function Section({
+  title,
+  tone = "default",
+  children,
+}: {
+  title: string
+  tone?: keyof typeof SECTION_TONES
+  children: React.ReactNode
+}) {
+  return (
+    <div className={`grid gap-3 rounded-2xl p-4 md:p-5 ${SECTION_TONES[tone]}`}>
+      <h3 className={tone === "danger" ? "text-sm font-bold text-[#ED1648]" : "text-sm font-bold text-[#2D3340]"}>
+        {title}
+      </h3>
+      {children}
+    </div>
+  )
+}
+
+const PRODUCT_NAME_MAX = 100
+
+const PRICE_STYLE_LABELS: Record<string, string> = {
+  global: "Use Global Default",
+  clean: "Clean",
+  mrp_sale_save: "MRP + Save",
+  classic_red: "Classic Red",
+  minimal: "Minimal",
+  pill: "Pill",
+  box: "Box",
 }
 
 export function EditProductModal({
@@ -94,6 +153,8 @@ export function EditProductModal({
   onRemove,
 }: EditProductModalProps) {
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false)
+  const [lookupOpen, setLookupOpen] = useState(false)
+  const uploadInputRef = useRef<HTMLInputElement>(null)
 
   const initialDraft = useMemo(() => {
     if (!product || !state) return null
@@ -102,75 +163,123 @@ export function EditProductModal({
   const [draft, setDraft] = useState<ProductState | null>(initialDraft)
 
   useEffect(() => {
-    setDraft(initialDraft)
-  }, [initialDraft])
+    if (open) setDraft(initialDraft)
+  }, [initialDraft, open])
 
   if (!product || !draft) return null
   const activeProduct = product
+  const activeDraft = draft
 
+  // Edits stay in the local draft until the shopkeeper presses Save Changes,
+  // so Cancel always leaves the flyer untouched.
   function commit(updater: (current: ProductState) => ProductState) {
-    if (!draft) return
-    const next = normalizeProductControls(updater(draft), activeProduct)
-    setDraft(next)
-    onChange(next)
+    setDraft((current) => (current ? normalizeProductControls(updater(current), activeProduct) : current))
   }
 
   function updateOverride(override: Partial<ProductState["override"]>) {
     commit((current) => ({ ...current, override: { ...current.override, ...override } }))
   }
 
+  // Any badge/price-style tweak makes this product use its own settings.
   function commitPricing(updater: (current: ProductState) => ProductState) {
     commit((current) => ({ ...updater(current), use_global_pricing: false }))
   }
 
-  const previewName = draft.override.name ?? activeProduct.name
-  const previewSalePrice = draft.override.sale_price ?? activeProduct.sale_price
-  const previewRegularPrice = draft.override.regular_price ?? activeProduct.regular_price
-  const previewUnit = draft.override.unit ?? activeProduct.unit
-  const previewImage = draft.override.image_url ?? draft.custom_image_url ?? activeProduct.image_url ?? null
-  const previewImageScale = productGrid.imageScale * ((draft.image_scale ?? 100) / 100)
-  const previewPricing = resolveProductPricingSettings(pricingSettings, draft)
+  const globalPricing = normalizePricingSettings(pricingSettings)
+  const usesGlobalPricing = activeDraft.use_global_pricing !== false
+
+  function setUseGlobalPricing(useGlobal: boolean) {
+    if (useGlobal) {
+      commit((current) => ({ ...current, use_global_pricing: true }))
+      return
+    }
+    // Seed the per-product switches from the current global values so the
+    // card does not visually jump when switching to overrides.
+    commit((current) => ({
+      ...current,
+      use_global_pricing: false,
+      show_price: globalPricing.show_price,
+      show_mrp: globalPricing.show_mrp,
+      show_offer_badge: globalPricing.show_offer_badge,
+      offer_badge_type: current.offer_badge_type ?? globalPricing.offer_badge_type,
+    }))
+  }
+
+  function resetProductEdits() {
+    const base = makeDefaultProductState(activeProduct.id, activeDraft.slot_index ?? activeDraft.positionIndex ?? 0)
+    setDraft(normalizeProductControls({ ...base, layout: activeDraft.layout ?? null }, activeProduct))
+  }
+
+  function saveAndClose() {
+    onChange(normalizeProductControls(activeDraft, activeProduct))
+    onOpenChange(false)
+  }
+
+  function cancelAndClose() {
+    setDraft(initialDraft)
+    onOpenChange(false)
+  }
+
+  async function handleUpload(files: FileList | null) {
+    const file = files?.[0]
+    if (!file || !file.type.startsWith("image/")) return
+    const dataUrl = await saveLocalImage(file, "editor-upload")
+    commit((current) => ({ ...current, custom_image_url: dataUrl }))
+  }
+
+  const previewName = activeDraft.override.name ?? activeProduct.name
+  const previewImage = activeDraft.custom_image_url ?? activeDraft.override.image_url ?? activeDraft.image_url ?? activeProduct.image_url ?? null
+  const previewImageScale = productGrid.imageScale * ((activeDraft.image_scale ?? 100) / 100)
+  const previewPricing = resolveProductPricingSettings(pricingSettings, activeDraft)
+  const priceValues = getProductPriceValues(activeProduct, activeDraft)
+  const productNameLength = previewName?.length ?? 0
+  const currentImageScale = activeDraft.image_scale ?? 100
+  const badgeType = (activeDraft.offer_badge_type ?? "save") as OfferBadgeType
+  const needsMrpHint = !priceValues.hasValidMrp && previewPricing.show_offer_badge && badgeType !== "custom" && badgeType !== "none"
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent data-testid="edit-product-modal" className="grid max-h-[90vh] w-[96vw] max-w-[1120px] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden p-0">
-          <DialogHeader className="border-b p-4">
-            <DialogTitle>Edit Product</DialogTitle>
+      <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : cancelAndClose())}>
+        <DialogContent
+          data-testid="edit-product-dialog"
+          className="grid max-h-[90vh] w-[min(1120px,96vw)] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden bg-white p-0 shadow-xl sm:max-w-none"
+        >
+          <DialogHeader className="border-b px-6 py-4">
+            <DialogTitle className="text-lg font-bold text-[#2D3340]">Edit Product</DialogTitle>
           </DialogHeader>
 
-          <div className="grid min-h-0 lg:grid-cols-[42%_58%]">
-            <aside className="grid min-h-0 gap-4 overflow-y-auto border-b bg-slate-50 p-4 lg:border-b-0 lg:border-r">
-              <div>
-                <div className="text-sm font-bold">Live Preview</div>
-                <div className="mt-3 mx-auto h-[320px] max-w-[240px]">
+          <div className="grid min-h-0 overflow-x-hidden overflow-y-auto md:grid-cols-[340px_minmax(0,1fr)] md:gap-6 md:overflow-hidden">
+            <aside className="flex min-h-0 min-w-0 flex-col gap-4 border-b p-5 md:overflow-y-auto md:border-b-0">
+              <div className="rounded-2xl border border-[#00AEEF]/25 bg-[#00AEEF]/[0.04] p-4">
+                <div className="text-center text-sm font-bold text-[#2D3340]">Live Preview</div>
+                <div className="mx-auto mt-3 h-[280px] w-[230px] rounded-xl border-2 border-dashed border-[#ED1648]/30 bg-white p-2">
                   <ProductCard
                     id={activeProduct.id}
                     image_url={previewImage}
                     name={previewName}
-                    sale_price={previewSalePrice}
-                    regular_price={previewRegularPrice}
-                    unit={previewUnit}
+                    sale_price={priceValues.salePrice}
+                    regular_price={priceValues.mrp || null}
+                    unit={priceValues.unit || null}
                     language={language}
                     badgeStyle={productGrid.priceBadgeStyle}
                     badgeColor={previewPricing.price_badge_color}
                     mrpBadgeColor={previewPricing.mrp_badge_color}
                     discountBadgeBg={previewPricing.offer_badge_color}
                     borderColor={productGrid.gridBorderColor}
-                    cardBackground={draft.card_background_color ?? DEFAULT_PRODUCT_CARD_BACKGROUND}
-                    cardTransparent={draft.card_transparent}
+                    cardBackground={activeDraft.card_background_color ?? DEFAULT_PRODUCT_CARD_BACKGROUND}
+                    cardTransparent={activeDraft.card_transparent}
                     cardRadius={productGrid.cardRadius}
-                    imageScale={previewImageScale}
-                    imageOffsetX={draft.image_offset_x}
-                    imageOffsetY={draft.image_offset_y}
+                    imageScale={previewImageScale || 1}
+                    imageOffsetX={activeDraft.image_offset_x}
+                    imageOffsetY={activeDraft.image_offset_y}
                     priceBadgeSize={previewPricing.price_badge_size}
                     mrpBadgeSize={previewPricing.mrp_badge_size}
                     pricingContainerStyle={previewPricing.price_tag_style}
-                    pricingContainerSize={draft.pricing_container_size}
+                    pricingContainerSize={activeDraft.use_global_pricing === false ? activeDraft.pricing_container_size : 0}
                     offerBadgeType={previewPricing.offer_badge_type}
-                    customOfferText={draft.custom_offer_text}
+                    customOfferText={previewPricing.custom_offer_text}
                     offerBadgeSize={previewPricing.offer_badge_size}
-                    productNameFontSize={draft.product_name_font_size}
+                    productNameFontSize={activeDraft.product_name_font_size}
                     showPrice={Boolean(previewPricing.show_price)}
                     showMRP={Boolean(previewPricing.show_mrp)}
                     showDiscount={Boolean(previewPricing.show_offer_badge)}
@@ -179,123 +288,322 @@ export function EditProductModal({
                     onSelect={() => undefined}
                   />
                 </div>
+                <p className="mt-2 text-center text-[11px] text-muted-foreground">✨ Updates in real-time</p>
+                {needsMrpHint ? (
+                  <p className="mt-1 text-center text-[11px] font-medium text-amber-700">
+                    Add MRP to calculate SAVE/% OFF.
+                  </p>
+                ) : null}
               </div>
+
+              <div className="rounded-2xl border bg-white p-4">
+                <LabeledSlider
+                  label="Image Scale"
+                  min={50}
+                  max={150}
+                  step={5}
+                  suffix="%"
+                  absolute
+                  ticks={["50%", "100%", "150%"]}
+                  value={currentImageScale}
+                  onChange={(image_scale) => commit((current) => ({ ...current, image_scale }))}
+                />
+              </div>
+
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => setLookupOpen(true)}>
+                  <ImagePlus /> Change Image
+                </Button>
+                <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => uploadInputRef.current?.click()}>
+                  <Upload /> Upload
+                </Button>
+                <input
+                  ref={uploadInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(event) => {
+                    void handleUpload(event.target.files)
+                    event.target.value = ""
+                  }}
+                />
+              </div>
+
+              <Label className="grid gap-1 text-xs font-semibold">
+                <span className="flex items-center justify-between">
+                  Product Name
+                  <span className="text-[11px] font-normal text-muted-foreground">{productNameLength}/{PRODUCT_NAME_MAX}</span>
+                </span>
+                <Input
+                  aria-label="Product Name"
+                  value={previewName ?? ""}
+                  maxLength={PRODUCT_NAME_MAX}
+                  onChange={(event) => updateOverride({ name: event.target.value })}
+                />
+              </Label>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Label className="grid content-start gap-1 text-xs font-semibold">
+                  Sale Price (₹)
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder="0"
+                    aria-label="Sale Price"
+                    value={activeDraft.override.sale_price ?? (activeProduct.sale_price || "")}
+                    onChange={(event) => updateOverride({ sale_price: numberValue(event.target.value) })}
+                  />
+                  <span className="text-[10px] font-normal text-muted-foreground">Price customer will pay</span>
+                </Label>
+                <Label className="grid content-start gap-1 text-xs font-semibold">
+                  MRP (₹)
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder="0"
+                    aria-label="MRP"
+                    value={activeDraft.override.regular_price ?? (activeProduct.regular_price ?? "")}
+                    onChange={(event) => updateOverride({ regular_price: numberValue(event.target.value) })}
+                  />
+                  <span className="text-[10px] font-normal text-muted-foreground">Printed/original price</span>
+                </Label>
+              </div>
+
+              <Label className="grid gap-1 text-xs font-semibold">
+                Unit
+                <Input
+                  placeholder="1 kg, 500 g, 1 L, pack"
+                  value={activeDraft.override.unit ?? activeProduct.unit ?? ""}
+                  onChange={(event) => updateOverride({ unit: event.target.value })}
+                />
+                <span className="text-[10px] font-normal text-muted-foreground">Example: 1 kg, 500 g, 1 L, pack</span>
+              </Label>
             </aside>
 
-            <section className="grid min-h-0 gap-4 overflow-y-auto p-4">
-              <div className="grid gap-3 rounded-[8px] border p-3">
-                <div className="text-sm font-bold">Product Info</div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Label className="grid gap-1 text-sm">
-                    Product name
-                    <Input value={draft.override.name ?? activeProduct.name} onChange={(event) => updateOverride({ name: event.target.value })} />
-                  </Label>
-                  <Label className="grid gap-1 text-sm">
-                    Unit
-                    <Input value={draft.override.unit ?? activeProduct.unit ?? ""} onChange={(event) => updateOverride({ unit: event.target.value })} />
-                  </Label>
-                  <Label className="grid gap-1 text-sm">
-                    Sale price
-                    <Input type="number" value={draft.override.sale_price ?? activeProduct.sale_price} onChange={(event) => updateOverride({ sale_price: numberValue(event.target.value) })} />
-                  </Label>
-                  <Label className="grid gap-1 text-sm">
-                    MRP
-                    <Input type="number" value={draft.override.regular_price ?? activeProduct.regular_price ?? ""} onChange={(event) => updateOverride({ regular_price: numberValue(event.target.value) })} />
-                  </Label>
-                </div>
-              </div>
+            <section className="flex min-h-0 min-w-0 flex-col gap-3 overflow-x-hidden p-4 md:overflow-y-auto md:pr-3">
+              <Section title="Visibility Settings">
+                <label className="flex items-center justify-between gap-3 text-sm font-medium">
+                  <span className="grid gap-0.5">
+                    Use flyer price settings
+                    <span className="text-[11px] font-normal text-muted-foreground">Turn off to customize only this product.</span>
+                  </span>
+                  <Switch checked={usesGlobalPricing} onCheckedChange={setUseGlobalPricing} />
+                </label>
+                {usesGlobalPricing ? null : (
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+                    <label className="flex shrink-0 items-center gap-2 text-sm font-medium">
+                      <Switch
+                        checked={Boolean(activeDraft.show_price ?? true)}
+                        onCheckedChange={(show_price) => commitPricing((current) => ({ ...current, show_price }))}
+                      />
+                      Show Price
+                    </label>
+                    <label className="flex shrink-0 items-center gap-2 text-sm font-medium">
+                      <Switch
+                        checked={Boolean(activeDraft.show_mrp ?? true)}
+                        onCheckedChange={(show_mrp) => commitPricing((current) => ({ ...current, show_mrp }))}
+                      />
+                      Show MRP
+                    </label>
+                    <label className="flex shrink-0 items-center gap-2 text-sm font-medium">
+                      <Switch
+                        checked={Boolean(activeDraft.show_offer_badge ?? true)}
+                        onCheckedChange={(show_offer_badge) => commitPricing((current) => ({ ...current, show_offer_badge }))}
+                      />
+                      Show Offer Badge
+                    </label>
+                  </div>
+                )}
+                <p className="text-[11px] text-muted-foreground">
+                  Overrides apply only to this product. Other cards keep the flyer settings.
+                </p>
+              </Section>
 
-              <div className="grid gap-3 rounded-[8px] border p-3">
-                <div className="text-sm font-bold">Visibility</div>
-                {[
-                  ["show_price", "Show Price"],
-                  ["show_mrp", "Show MRP"],
-                  ["show_offer_badge", "Show Offer Badge"],
-                ].map(([key, label]) => (
-                  <label key={key} className="flex items-center justify-between gap-3 text-sm font-medium">
-                    {label}
-                    <Switch checked={Boolean(draft[key as keyof ProductState])} onCheckedChange={(checked) => commitPricing((current) => ({ ...current, [key]: checked }))} />
-                  </label>
-                ))}
-              </div>
-
-              <div className="grid gap-3 rounded-[8px] border p-3">
-                <div className="text-sm font-bold">Offer Badge</div>
-                <Select value={draft.offer_badge_type ?? "save"} onValueChange={(value) => commitPricing((current) => ({ ...current, offer_badge_type: value as OfferBadgeType }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="percentage">Percentage</SelectItem>
-                    <SelectItem value="save">SAVE</SelectItem>
-                    <SelectItem value="custom">Custom</SelectItem>
-                  </SelectContent>
-                </Select>
-                {draft.offer_badge_type === "custom" ? (
-                  <Label className="grid gap-1 text-sm">
-                    Custom text
-                    <Input value={draft.custom_offer_text ?? ""} onChange={(event) => commitPricing((current) => ({ ...current, custom_offer_text: event.target.value }))} />
+              <Section title="Offer Badge Settings">
+                <SegmentedToggle<OfferBadgeType>
+                  label="Badge type"
+                  value={badgeType}
+                  options={[
+                    { label: "SAVE", value: "save" },
+                    { label: "% OFF", value: "percentage" },
+                    { label: "Custom", value: "custom" },
+                    { label: "None", value: "none" },
+                  ]}
+                  testIdPrefix="product-badge-type"
+                  onChange={(offer_badge_type) =>
+                    commitPricing((current) => ({
+                      ...current,
+                      offer_badge_type,
+                      show_offer_badge: offer_badge_type !== "none",
+                    }))
+                  }
+                />
+                {badgeType === "custom" ? (
+                  <Label className="grid gap-1 text-sm font-medium">
+                    Custom badge text
+                    <Input
+                      value={activeDraft.custom_offer_text ?? ""}
+                      maxLength={24}
+                      placeholder="e.g. FLAT 30% OFF"
+                      onChange={(event) =>
+                        commitPricing((current) => ({ ...current, custom_offer_text: event.target.value }))
+                      }
+                    />
                   </Label>
                 ) : null}
-                <LabeledSlider label="Offer badge size" min={-100} max={100} value={draft.offer_badge_size ?? 0} suffix="%" onChange={(offer_badge_size) => commitPricing((current) => ({ ...current, offer_badge_size }))} />
-              </div>
+                {needsMrpHint ? (
+                  <p className="text-xs text-amber-700">Add MRP to calculate SAVE/% OFF.</p>
+                ) : null}
+                <LabeledSlider
+                  label="Offer Badge Size"
+                  min={-40}
+                  max={40}
+                  step={5}
+                  suffix="%"
+                  value={activeDraft.offer_badge_size ?? 0}
+                  onChange={(offer_badge_size) => commitPricing((current) => ({ ...current, offer_badge_size }))}
+                />
+              </Section>
 
-              <div className="grid gap-3 rounded-[8px] border p-3">
-                <div className="text-sm font-bold">Price Container</div>
-                <Select value={draft.pricing_container_style ?? "mrp_sale_save"} onValueChange={(value) => commitPricing((current) => ({ ...current, pricing_container_style: value as PricingStyle }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="clean">Clean (Recommended)</SelectItem>
-                    <SelectItem value="global">Use Template Default</SelectItem>
-                    <SelectItem value="mrp_sale_save">MRP Sale Save</SelectItem>
-                    <SelectItem value="classic_red">Classic Red</SelectItem>
-                    <SelectItem value="pill">Rounded Pill</SelectItem>
-                    <SelectItem value="box">Box</SelectItem>
-                    <SelectItem value="minimal">Minimal</SelectItem>
-                  </SelectContent>
-                </Select>
-                <LabeledSlider label="Price container size" min={-40} max={40} value={draft.pricing_container_size ?? 0} suffix="%" onChange={(pricing_container_size) => commitPricing((current) => ({ ...current, pricing_container_size }))} />
-              </div>
+              <Section title="Pricing Container Settings" tone="warm">
+                <Label className="grid gap-1 text-sm font-medium">
+                  Container Style Override
+                  <Select
+                    value={activeDraft.pricing_container_style ?? "global"}
+                    onValueChange={(value) =>
+                      commitPricing((current) => ({ ...current, pricing_container_style: value as PricingStyle }))
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue>
+                        {(value: unknown) => PRICE_STYLE_LABELS[String(value)] ?? "Global"}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="global">Use Global Default</SelectItem>
+                      <SelectItem value="clean">Clean</SelectItem>
+                      <SelectItem value="mrp_sale_save">MRP + Save</SelectItem>
+                      <SelectItem value="classic_red">Classic Red</SelectItem>
+                      <SelectItem value="minimal">Minimal</SelectItem>
+                      <SelectItem value="pill">Pill</SelectItem>
+                      <SelectItem value="box">Box</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Label>
+                <LabeledSlider
+                  label="Pricing Container Size"
+                  min={-40}
+                  max={40}
+                  step={5}
+                  suffix="%"
+                  helper="Reduce size to make more room for product images."
+                  value={activeDraft.pricing_container_size ?? 0}
+                  onChange={(pricing_container_size) => commitPricing((current) => ({ ...current, pricing_container_size }))}
+                />
+              </Section>
 
-              <div className="grid gap-3 rounded-[8px] border p-3">
-                <div className="text-sm font-bold">Product Image</div>
-                <LabeledSlider label="Image scale" min={50} max={150} value={draft.image_scale ?? 100} suffix="%" onChange={(image_scale) => commit((current) => ({ ...current, image_scale }))} />
-                <LabeledSlider label="Image X" min={-50} max={50} value={draft.image_offset_x ?? 0} suffix="%" onChange={(image_offset_x) => commit((current) => ({ ...current, image_offset_x }))} />
-                <LabeledSlider label="Image Y" min={-50} max={50} value={draft.image_offset_y ?? 0} suffix="%" onChange={(image_offset_y) => commit((current) => ({ ...current, image_offset_y }))} />
-              </div>
+              <Section title="Product Name Settings">
+                <LabeledSlider
+                  label="Font Size"
+                  min={-100}
+                  max={100}
+                  step={25}
+                  suffix="%"
+                  helper="Adjust the product name size."
+                  value={activeDraft.product_name_font_size ?? 0}
+                  onChange={(product_name_font_size) => commit((current) => ({ ...current, product_name_font_size }))}
+                />
+              </Section>
 
-              <div className="grid gap-3 rounded-[8px] border p-3">
-                <div className="text-sm font-bold">Product Name</div>
-                <LabeledSlider label="Product name font size" min={-100} max={100} value={draft.product_name_font_size ?? 0} suffix="%" onChange={(product_name_font_size) => commit((current) => ({ ...current, product_name_font_size }))} />
-              </div>
-
-              <div className="grid gap-3 rounded-[8px] border p-3">
-                <div className="text-sm font-bold">Card Background</div>
-                <Label className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-sm">
-                  <input type="color" className="h-9 w-11 rounded-md border bg-transparent p-1" value={draft.card_background_color ?? DEFAULT_PRODUCT_CARD_BACKGROUND} onChange={(event) => commit((current) => ({ ...current, card_background_color: event.target.value }))} />
-                  <Input value={draft.card_background_color ?? DEFAULT_PRODUCT_CARD_BACKGROUND} onChange={(event) => commit((current) => ({ ...current, card_background_color: event.target.value }))} className="font-mono text-xs uppercase" />
+              <Section title="Card Background">
+                <Label className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-sm font-medium">
+                  <input
+                    type="color"
+                    aria-label="Card background color"
+                    className="h-9 w-11 rounded-md border bg-transparent p-1"
+                    value={activeDraft.card_background_color ?? DEFAULT_PRODUCT_CARD_BACKGROUND}
+                    onChange={(event) => commit((current) => ({ ...current, card_background_color: event.target.value }))}
+                  />
+                  <Input
+                    value={activeDraft.card_background_color ?? DEFAULT_PRODUCT_CARD_BACKGROUND}
+                    onChange={(event) => commit((current) => ({ ...current, card_background_color: event.target.value }))}
+                    className="font-mono text-xs uppercase"
+                  />
                 </Label>
                 <label className="flex items-center justify-between gap-3 text-sm font-medium">
                   Transparent card
-                  <Switch checked={Boolean(draft.card_transparent)} onCheckedChange={(card_transparent) => commit((current) => ({ ...current, card_transparent }))} />
+                  <Switch
+                    checked={Boolean(activeDraft.card_transparent)}
+                    onCheckedChange={(card_transparent) => commit((current) => ({ ...current, card_transparent }))}
+                  />
                 </label>
-                <Button type="button" variant="outline" onClick={() => commit((current) => ({ ...current, card_background_color: DEFAULT_PRODUCT_CARD_BACKGROUND, card_transparent: false }))}>
-                  Reset background
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    commit((current) => ({
+                      ...current,
+                      card_background_color: DEFAULT_PRODUCT_CARD_BACKGROUND,
+                      card_transparent: false,
+                    }))
+                  }
+                >
+                  Reset to template default
                 </Button>
-              </div>
+              </Section>
 
-              <div className="grid gap-3 rounded-[8px] border border-[#ED1648]/25 bg-[#ED1648]/5 p-3">
-                <div className="text-sm font-bold text-[#ED1648]">Danger Zone</div>
-                <Button type="button" variant="destructive" onClick={() => setConfirmRemoveOpen(true)}>
-                  Remove from Flyer
-                </Button>
-              </div>
+              <details className="rounded-lg border bg-background p-3.5">
+                <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide">Advanced — Image position</summary>
+                <div className="mt-3 grid gap-2.5">
+                  <LabeledSlider
+                    label="Image X offset"
+                    min={-50}
+                    max={50}
+                    suffix="%"
+                    value={activeDraft.image_offset_x ?? 0}
+                    onChange={(image_offset_x) => commit((current) => ({ ...current, image_offset_x }))}
+                  />
+                  <LabeledSlider
+                    label="Image Y offset"
+                    min={-50}
+                    max={50}
+                    suffix="%"
+                    value={activeDraft.image_offset_y ?? 0}
+                    onChange={(image_offset_y) => commit((current) => ({ ...current, image_offset_y }))}
+                  />
+                </div>
+              </details>
+
+              <Section title="Danger Zone" tone="danger">
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="destructive" size="sm" onClick={() => setConfirmRemoveOpen(true)}>
+                    Remove from Flyer
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={resetProductEdits}>
+                    Clear product edits
+                  </Button>
+                </div>
+              </Section>
             </section>
           </div>
 
-          <footer className="flex justify-end gap-2 border-t p-4">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+          <footer className="flex justify-end gap-2 border-t bg-white px-5 py-3">
+            <Button type="button" variant="outline" onClick={cancelAndClose}>Cancel</Button>
+            <Button type="button" className="bg-[#ED1648] text-white hover:bg-[#d91442]" onClick={saveAndClose}>
+              Save Changes
+            </Button>
           </footer>
         </DialogContent>
       </Dialog>
+
+      <ProductLookupDialog
+        open={lookupOpen}
+        onOpenChange={setLookupOpen}
+        onPick={(pick) => {
+          commit((current) => ({ ...current, custom_image_url: pick.image_url }))
+        }}
+      />
 
       <AlertDialog open={confirmRemoveOpen} onOpenChange={setConfirmRemoveOpen}>
         <AlertDialogContent>

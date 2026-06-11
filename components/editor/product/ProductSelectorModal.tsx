@@ -40,7 +40,7 @@ export function ProductSelectorModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-testid="product-selector-modal" className="max-h-[86vh] w-[94vw] max-w-3xl grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden p-0">
+      <DialogContent data-testid="product-selector-modal" className="max-h-[86vh] w-[94vw] max-w-3xl grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden p-0 sm:max-w-3xl">
         <DialogHeader className="border-b p-4">
           <DialogTitle>Select Product</DialogTitle>
         </DialogHeader>

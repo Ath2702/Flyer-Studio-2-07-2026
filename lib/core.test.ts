@@ -99,7 +99,7 @@ describe("flyer helpers", () => {
       show_offer_badge: true,
       offer_badge_type: "save",
       offer_badge_size: 0,
-      pricing_container_style: "retail_split",
+      pricing_container_style: "mrp_sale_save",
       pricing_container_size: 0,
       product_name_font_size: 0,
       override: {
@@ -115,7 +115,7 @@ describe("flyer helpers", () => {
         size_pct: 0,
       },
       pricing_container: {
-        style_override: "retail_split",
+        style_override: "mrp_sale_save",
         size_pct: 0,
       },
       name_font_size_pct: 0,

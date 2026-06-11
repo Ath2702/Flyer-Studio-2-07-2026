@@ -113,14 +113,49 @@ export function resolveProductPricingSettings(
 
   return {
     ...normalized,
-    show_price: state.show_price ?? normalized.show_price,
-    show_mrp: state.show_mrp ?? normalized.show_mrp,
-    show_offer_badge: state.show_offer_badge ?? normalized.show_offer_badge,
-    offer_badge_type: normalizeOfferBadgeType(state.offer_badge_type ?? normalized.offer_badge_type),
+    show_price: state.show_price ?? state.visibility?.show_price ?? normalized.show_price,
+    show_mrp: state.show_mrp ?? state.visibility?.show_mrp_label ?? normalized.show_mrp,
+    show_offer_badge: state.show_offer_badge ?? state.visibility?.show_offer_badge ?? normalized.show_offer_badge,
+    offer_badge_type: normalizeOfferBadgeType(state.offer_badge_type ?? state.offer_badge?.type ?? normalized.offer_badge_type),
+    custom_offer_text: state.custom_offer_text ?? state.offer_badge?.custom_text ?? normalized.custom_offer_text,
     price_tag_style: normalizePriceTagStyle(state.pricing_container_style ?? state.pricing_container?.style_override ?? normalized.price_tag_style),
+    price_badge_color: state.per_product_colors?.price_bg ?? normalized.price_badge_color,
+    mrp_badge_color: state.per_product_colors?.mrp_bg ?? normalized.mrp_badge_color,
+    offer_badge_color: state.per_product_colors?.badge_bg ?? normalized.offer_badge_color,
     price_badge_size: state.price_badge_size ?? state.pricing_container_size ?? normalized.price_badge_size,
     mrp_badge_size: state.mrp_badge_size ?? normalized.mrp_badge_size,
     offer_badge_size: state.offer_badge_size ?? state.offer_badge?.size_pct ?? normalized.offer_badge_size,
+  }
+}
+
+export interface ProductPriceValues {
+  salePrice: number
+  mrp: number
+  unit: string
+  hasSalePrice: boolean
+  hasValidMrp: boolean
+  saveAmount: number
+  discountPercent: number
+}
+
+export function getProductPriceValues(
+  product?: Partial<Pick<Product, "sale_price" | "regular_price" | "unit">> | null,
+  productState?: Partial<ProductState> | null
+): ProductPriceValues {
+  const rawSale = Number(productState?.override?.sale_price ?? product?.sale_price ?? 0)
+  const rawMrp = Number(productState?.override?.regular_price ?? product?.regular_price ?? 0)
+  const salePrice = Number.isFinite(rawSale) && rawSale > 0 ? rawSale : 0
+  const mrp = Number.isFinite(rawMrp) && rawMrp > 0 ? rawMrp : 0
+  const unit = productState?.override?.unit ?? product?.unit ?? ""
+
+  return {
+    salePrice,
+    mrp,
+    unit,
+    hasSalePrice: salePrice > 0,
+    hasValidMrp: mrp > 0 && mrp > salePrice,
+    saveAmount: getSaveAmount(mrp, salePrice),
+    discountPercent: getDiscountPercent(mrp, salePrice),
   }
 }
 
@@ -138,14 +173,16 @@ export function getOfferBadgeText(
   const settings = resolveProductPricingSettings(pricingSettings, productState)
   if (!settings.show_offer_badge || settings.offer_badge_type === "none") return null
 
+  if (settings.offer_badge_type === "custom") {
+    // Custom text is user-authored, so it can render without MRP — but never
+    // fall back to a fake placeholder badge.
+    return productState?.custom_offer_text?.trim() || settings.custom_offer_text?.trim() || null
+  }
+
   const regular = productState?.override?.regular_price ?? product.regular_price
   const sale = productState?.override?.sale_price ?? product.sale_price
   const saveAmount = getSaveAmount(regular, sale)
   if (saveAmount <= 0) return null
-
-  if (settings.offer_badge_type === "custom") {
-    return productState?.custom_offer_text?.trim() || "SPECIAL OFFER"
-  }
 
   if (settings.offer_badge_type === "percentage") {
     return `${getDiscountPercent(regular, sale)}% OFF`

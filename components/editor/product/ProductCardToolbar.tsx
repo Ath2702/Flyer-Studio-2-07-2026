@@ -36,11 +36,13 @@ function stopToolbarEvent(event: SyntheticEvent) {
 function ToolButton({
   label,
   destructive,
+  testId,
   children,
   onClick,
 }: {
   label: string
   destructive?: boolean
+  testId?: string
   children: ReactNode
   onClick?: () => void
 }) {
@@ -48,11 +50,12 @@ function ToolButton({
     <Button
       type="button"
       aria-label={label}
+      data-testid={testId}
       size="icon-sm"
       variant={destructive ? "destructive" : "secondary"}
       className={cn(
-        "size-7 rounded-full border border-white/70 bg-white/95 shadow-sm hover:bg-white",
-        destructive && "bg-[#ED1648] text-white hover:bg-[#d91442]"
+        "size-6 rounded-full border-0 bg-transparent text-[#2D3340] shadow-none hover:bg-[#2D3340]/10 [&_svg]:size-3.5",
+        destructive && "bg-transparent text-[#ED1648] hover:bg-[#ED1648] hover:text-white"
       )}
       onMouseDown={stopToolbarEvent}
       onPointerDown={stopToolbarEvent}
@@ -89,7 +92,10 @@ export function ProductCardToolbar({
       <div
         data-testid="product-card-toolbar"
         className={cn(
-          "selection-chrome product-card-toolbar absolute right-1.5 top-[42px] z-20 flex gap-1 rounded-full bg-[#2D3340]/88 p-1 shadow-sm backdrop-blur transition",
+          // Anchored inside the card, just above the name strip, so it stays
+          // clear of the price/badge row AND the centered edit overlay, and
+          // nothing clips against the grid's overflow-hidden wrapper.
+          "selection-chrome product-card-toolbar absolute bottom-9 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full border border-[#2D3340]/15 bg-white/95 p-1 shadow-sm backdrop-blur transition",
           visible ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
         )}
         onMouseDown={stopToolbarEvent}
@@ -104,7 +110,7 @@ export function ProductCardToolbar({
                 aria-label="Background color"
                 size="icon-sm"
                 variant="secondary"
-                className="size-7 rounded-full border border-white/70 bg-white/95 shadow-sm hover:bg-white"
+                className="size-6 rounded-full border-0 bg-transparent text-[#2D3340] shadow-none hover:bg-[#2D3340]/10 [&_svg]:size-3.5"
                 onMouseDown={stopToolbarEvent}
                 onPointerDown={stopToolbarEvent}
               >
@@ -140,7 +146,7 @@ export function ProductCardToolbar({
         <ToolButton label={transparent ? "Disable transparent card" : "Make card transparent"} onClick={() => onTransparentChange(!transparent)}>
           <Wand2 />
         </ToolButton>
-        <ToolButton label="Edit product" onClick={onEdit}>
+        <ToolButton label="Edit product" testId="product-action-edit" onClick={onEdit}>
           <Pencil />
         </ToolButton>
         <ToolButton label="Remove from flyer" destructive onClick={() => setConfirmOpen(true)}>

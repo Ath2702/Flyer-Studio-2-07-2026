@@ -1,5 +1,6 @@
 "use client"
 
+import { LoadBasketControl } from "@/components/editor/panels/LoadBasketControl"
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
@@ -205,6 +206,7 @@ export function GridEditor() {
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Grid</div>
         <h2 className="mt-1 text-lg font-bold">Product layout</h2>
       </header>
+      <LoadBasketControl />
       <Card className="gap-4 rounded-lg p-4">
         <SegmentedToggle<PaperSize> label="Paper size" value={paperSize} options={[{ label: "A5", value: "A5" }, { label: "A4", value: "A4" }, { label: "A3", value: "A3" }, { label: "Social", value: "Social" }]} testIdPrefix="paper" onChange={setPaperSize} />
         <Toggle label="Enable Grid Edit Mode" checked={isGridEditing} onChange={setGridEditing} />

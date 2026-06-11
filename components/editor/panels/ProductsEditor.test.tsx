@@ -40,7 +40,7 @@ describe("ProductsEditor", () => {
 
     expect(screen.queryByText("Use global price style")).not.toBeInTheDocument()
     expect(screen.getByText("Price Tag Settings")).toBeInTheDocument()
-    expect(screen.getByText("Applies to all products on the flyer")).toBeInTheDocument()
+    expect(screen.getByText("Applies to every product on the flyer. Changing anything here also clears per-product price overrides.")).toBeInTheDocument()
     expect(screen.getByRole("switch", { name: "Show price" })).toBeInTheDocument()
     expect(screen.getByRole("switch", { name: "Show MRP" })).toBeInTheDocument()
     expect(screen.getByRole("switch", { name: "Show offer badge" })).toBeInTheDocument()
@@ -54,5 +54,32 @@ describe("ProductsEditor", () => {
 
     expect(useEditorStore.getState().zones?.pricing_settings?.offer_badge_type).toBe("none")
     expect(useEditorStore.getState().zones?.pricing_settings?.show_offer_badge).toBe(false)
+  })
+
+  it("re-asserts global pricing on every card when a global setting changes", () => {
+    const productId = sampleProducts[0].id
+    useEditorStore.getState().updateProductState(productId, (state) => ({
+      ...state,
+      use_global_pricing: false,
+      show_mrp: false,
+    }))
+    render(<ProductsEditor />)
+
+    fireEvent.click(screen.getByRole("switch", { name: "Show MRP" }))
+
+    const updated = useEditorStore.getState().productStates.find((state) => state.productId === productId)
+    expect(updated?.use_global_pricing).toBe(true)
+  })
+
+  it("offers a universal image scale slider bound to the grid-wide multiplier", () => {
+    useEditorStore.getState().updateZones((zones) => ({
+      ...zones,
+      productGrid: { ...zones.productGrid, imageScale: 1.2 },
+    }))
+    render(<ProductsEditor />)
+
+    expect(screen.getByText("Image Scale (All Products)")).toBeInTheDocument()
+    expect(screen.getByTestId("slider-global-image-scale")).toBeInTheDocument()
+    expect(screen.getByTestId("slider-global-image-scale-value")).toHaveTextContent("120%")
   })
 })

@@ -24,6 +24,7 @@ export interface PricingSettings {
   show_mrp: boolean
   show_offer_badge: boolean
   offer_badge_type: OfferBadgeType
+  custom_offer_text?: string
   price_tag_style: PriceTagStyle
   price_position: "top-left" | "top-center" | "top-right"
   mrp_position: "inside_price_strip" | "above_price" | "left_block"

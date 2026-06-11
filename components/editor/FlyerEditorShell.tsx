@@ -9,10 +9,12 @@ import { StudioLoadingVisual } from "@/components/editor/StudioLoadingVisual"
 import { TopEditorBar } from "@/components/editor/TopEditorBar"
 import { loadFlyerFromSupabase, looksLikeFlyerUuid } from "@/lib/flyer-db"
 import { getInventoryProducts } from "@/lib/inventory-store"
+import { loadBasketIntoEditor } from "@/lib/load-basket-into-editor"
 import { createDemoFlyer, sampleProducts } from "@/lib/sample-data"
 import { getTemplateBySlug } from "@/lib/sample-templates"
 import { getStoreProfile } from "@/lib/store-profile"
 import { useEditorStore } from "@/lib/editor-store"
+import type { BasketSummary } from "@/lib/baskets"
 import type { FlyerZones, Product, ProductState } from "@/lib/types"
 
 function localStorageKey(flyerId: string) {
@@ -88,8 +90,11 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
   const [ready, setReady] = useState(false)
   const loadTimerStarted = useRef(false)
   const loadTimerEnded = useRef(false)
+  const basketLoadedRef = useRef(false)
   const init = useEditorStore((state) => state.init)
   const setProducts = useEditorStore((state) => state.setProducts)
+  const setProductStates = useEditorStore((state) => state.setProductStates)
+  const updateZones = useEditorStore((state) => state.updateZones)
 
   useEffect(() => {
     const shouldLogLoad = process.env.NODE_ENV === "development"
@@ -130,15 +135,41 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
       }
     }
 
+    async function autoLoadBasketFromQuery() {
+      if (basketLoadedRef.current || typeof window === "undefined") return
+      const params = new URLSearchParams(window.location.search)
+      const basketId = params.get("basketId")
+      if (!basketId) return
+      basketLoadedRef.current = true
+      try {
+        const summary = {
+          id: basketId,
+          name: "Basket",
+          item_count: 0,
+          item_image_urls: [],
+          created_at: new Date().toISOString(),
+          store_id: "",
+          preview_image_url: null,
+        } as unknown as BasketSummary
+        await loadBasketIntoEditor(summary, { setProducts, setProductStates, updateZones })
+      } finally {
+        params.delete("basketId")
+        const nextQuery = params.toString()
+        const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}${window.location.hash}`
+        window.history.replaceState(window.history.state, "", nextUrl)
+      }
+    }
+
     hydrate()
     void hydrateFromRemote()
+    void autoLoadBasketFromQuery()
     window.addEventListener("inventory-products-changed", hydrate)
     window.addEventListener("storage", hydrate)
     return () => {
       window.removeEventListener("inventory-products-changed", hydrate)
       window.removeEventListener("storage", hydrate)
     }
-  }, [flyerId, init, setProducts])
+  }, [flyerId, init, setProducts, setProductStates, updateZones])
 
   if (!ready) {
     return <StudioLoadingVisual />

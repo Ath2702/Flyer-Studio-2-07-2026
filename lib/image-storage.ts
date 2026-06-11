@@ -4,12 +4,28 @@ import React from "react"
 
 export type LocalImageSource = "inventory-upload" | "editor-upload" | "library-upload" | "pasted"
 
+export const FMCG_CATEGORIES = [
+  "Snacks",
+  "Beverages",
+  "Dairy",
+  "Bakery",
+  "Grocery & Staples",
+  "Personal Care",
+  "Household",
+  "Frozen Foods",
+  "Other",
+] as const
+export type FmcgCategory = (typeof FMCG_CATEGORIES)[number]
+
 export interface LocalImage {
   id: string
   display_name: string
   image_url: string
   created_at: string
   source: LocalImageSource
+  category?: string | null
+  brand?: string | null
+  fmcg_category?: FmcgCategory | null
 }
 
 export const LOCAL_IMAGES_KEY = "alphenta_local_images_v1"
@@ -67,7 +83,10 @@ export function deleteLocalImage(id: string): void {
   saveImages(getLocalImages().filter((image) => image.id !== id))
 }
 
-export function updateLocalImage(id: string, patch: Partial<Pick<LocalImage, "display_name" | "source">>) {
+export function updateLocalImage(
+  id: string,
+  patch: Partial<Pick<LocalImage, "display_name" | "source" | "category" | "brand" | "fmcg_category">>
+) {
   saveImages(getLocalImages().map((image) => (image.id === id ? { ...image, ...patch } : image)))
 }
 

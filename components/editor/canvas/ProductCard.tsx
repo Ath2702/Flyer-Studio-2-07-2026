@@ -87,7 +87,8 @@ function ProductCardComponent({
   isSelected,
   onSelect,
 }: ProductCardProps) {
-  const saveAmount = getSaveAmount(regular_price, sale_price)
+  const hasSalePrice = Number.isFinite(sale_price) && sale_price > 0
+  const saveAmount = hasSalePrice ? getSaveAmount(regular_price, sale_price) : 0
   const hasMrp = showMRP && saveAmount > 0
   const hasOfferSavings = saveAmount > 0
   const offerText = showDiscount && hasOfferSavings
@@ -123,7 +124,8 @@ function ProductCardComponent({
   const mrpScale = 1 + mrpBadgeSize / 100
   const badgeScale = 1 + offerBadgeSize / 100
   const nameFontSize = Math.max(9, 11 * (1 + productNameFontSize / 100))
-  const imageTransform = `translate(${imageOffsetX}%, ${imageOffsetY}%) scale(${imageScale})`
+  const effectiveImageScale = Number.isFinite(imageScale) && imageScale > 0 ? imageScale : 1
+  const imageTransform = `translate(${imageOffsetX}%, ${imageOffsetY}%) scale(${effectiveImageScale})`
   const compact = resolvedStyle === "minimal"
 
   return (
@@ -146,7 +148,15 @@ function ProductCardComponent({
       }}
     >
       <div className="relative">
-        {showPrice ? (
+        {showPrice && !hasSalePrice ? (
+          // Editor-only nudge: exports never show a fake ₹0 for missing prices.
+          <div data-editor-only="true" className="px-2 pt-1.5 pb-0.5">
+            <span className="inline-block rounded-full border border-dashed border-[#ED1648]/45 bg-white/85 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-[#ED1648]">
+              Add price
+            </span>
+          </div>
+        ) : null}
+        {showPrice && hasSalePrice ? (
           resolvedStyle === "clean" ? (
             <div
               data-testid="price-strip"
@@ -220,12 +230,12 @@ function ProductCardComponent({
         ) : null}
       </div>
 
-      <div className="relative flex min-h-0 items-center justify-center overflow-hidden bg-transparent px-2 py-1">
+      <div className="relative flex min-h-0 items-center justify-center overflow-hidden bg-transparent">
         <SafeProductImage
           src={image_url}
           alt={name}
           fallbackName={name}
-          className="h-[94%] max-h-full w-full max-w-full object-contain p-1 transition-transform"
+          className="h-full max-h-full w-full max-w-full object-contain transition-transform"
           style={{ transform: imageTransform }}
         />
       </div>

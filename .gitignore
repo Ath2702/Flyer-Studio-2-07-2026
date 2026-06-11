@@ -51,10 +51,14 @@ e2e/visual/*-diff.png
 # Codex prompts and internal guides — not for repo
 *-PROMPT.md
 *-GUIDE.md
+*-FIX.md
 GIT-COMMIT-SCRIPT.sh
 GIT-PUSH-SCRIPT.sh
 PROGRESS.md
+PROGRESS-*.md
 PROJECT-BRIEFING.md
 RESUME.md
 RESUME-PROMPT.md
 SHIP-PROMPT.md
+PUSH-TO-GITHUB.ps1
+PUSH-TO-GITHUB.sh

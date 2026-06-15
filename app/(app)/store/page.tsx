@@ -108,7 +108,7 @@ export default function StorePage() {
         <CardContent className="grid gap-4">
           <div className="grid gap-2">
             <Label htmlFor="store-name">Store Name</Label>
-            <Input id="store-name" required maxLength={120} value={profile.name} onChange={(event) => update("name", event.target.value)} />
+            <Input id="store-name" data-testid="store-name" required maxLength={120} value={profile.name} onChange={(event) => update("name", event.target.value)} />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="store-name-mr">Marathi version (optional)</Label>
@@ -163,6 +163,7 @@ export default function StorePage() {
               <span className="inline-flex items-center border-r px-3 text-sm font-semibold text-muted-foreground">+91</span>
               <Input
                 id="store-whatsapp"
+                data-testid="store-whatsapp"
                 required
                 className="border-0 shadow-none focus-visible:ring-0"
                 value={profile.whatsapp_number.replace(/^\+91\s?/, "")}
@@ -173,7 +174,7 @@ export default function StorePage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="store-phone">Phone Number</Label>
-              <Input id="store-phone" value={fieldValue(profile.phone)} onChange={(event) => update("phone", event.target.value)} />
+              <Input id="store-phone" data-testid="store-phone" value={fieldValue(profile.phone)} onChange={(event) => update("phone", event.target.value)} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="store-email">Email</Label>
@@ -184,6 +185,7 @@ export default function StorePage() {
             <Label htmlFor="store-address">Store Address</Label>
             <Textarea
               id="store-address"
+              data-testid="store-address"
               required
               maxLength={250}
               value={profile.address}
@@ -222,14 +224,14 @@ export default function StorePage() {
             <div className="grid gap-2">
               <Label htmlFor="primary-color">Primary Color</Label>
               <div className="flex gap-2">
-                <Input id="primary-color" type="color" className="size-10 p-1" value={profile.primary_color} onChange={(event) => update("primary_color", event.target.value)} />
+                <Input id="primary-color" data-testid="store-primary-color" type="color" className="size-10 p-1" value={profile.primary_color} onChange={(event) => update("primary_color", event.target.value)} />
                 <Input value={profile.primary_color} onChange={(event) => update("primary_color", event.target.value)} />
               </div>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="accent-color">Accent Color</Label>
               <div className="flex gap-2">
-                <Input id="accent-color" type="color" className="size-10 p-1" value={profile.accent_color} onChange={(event) => update("accent_color", event.target.value)} />
+                <Input id="accent-color" data-testid="store-accent-color" type="color" className="size-10 p-1" value={profile.accent_color} onChange={(event) => update("accent_color", event.target.value)} />
                 <Input value={profile.accent_color} onChange={(event) => update("accent_color", event.target.value)} />
               </div>
             </div>
@@ -303,7 +305,7 @@ export default function StorePage() {
       </Card>
 
       <div className="sticky bottom-0 flex justify-end border-t bg-background/95 py-4 backdrop-blur">
-        <Button type="submit" size="lg">
+        <Button type="submit" size="lg" data-testid="save-store">
           <Save aria-hidden />
           Save Store Settings
         </Button>

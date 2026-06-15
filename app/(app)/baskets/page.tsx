@@ -109,6 +109,7 @@ export default function BasketsPage() {
         </div>
         <Link
           href="/baskets/new"
+          data-testid="create-basket"
           aria-disabled={limitReached}
           className={cn(buttonVariants({ variant: "default" }), limitReached && "pointer-events-none opacity-50")}
         >
@@ -133,7 +134,7 @@ export default function BasketsPage() {
           <p className="max-w-md text-sm text-muted-foreground">
             Build a basket once, then load it into any flyer to skip re-entering product names, prices, and images.
           </p>
-          <Link href="/baskets/new" className={buttonVariants({ variant: "default" })}>
+          <Link href="/baskets/new" data-testid="create-basket" className={buttonVariants({ variant: "default" })}>
             <Plus className="size-4" aria-hidden /> Create your first basket
           </Link>
         </Card>

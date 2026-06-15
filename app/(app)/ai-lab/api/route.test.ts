@@ -268,6 +268,34 @@ describe("/ai-lab/api POST", () => {
     expect(imagePrompt).toContain("Premium supermarket beauty and hygiene promotional hero image")
   })
 
+  it("passes structured cleanup regenerate reasons into the internal hero prompt", async () => {
+    vi.mocked(getServerSupabase).mockReturnValue(fakeSupabase({ id: "u6" }) as never)
+    vi.mocked(resolveAILabEntitlement).mockResolvedValue({
+      storeId: "s1",
+      plan: "pro",
+      isPro: true,
+      aiPass: false,
+      tier: "standard",
+    })
+
+    const res = await POST(postRequest({
+      basketId: "ai-lab-local-basket-draft",
+      items: [
+        { product_name: "Dove Soap", price: 45, mrp: 60, unit: "100g" },
+        { product_name: "Clinic Plus Shampoo", price: 99, mrp: 120, unit: "180ml" },
+        { product_name: "Nivea Cream", price: 140, mrp: 180, unit: "100ml" },
+      ],
+      generateImage: true,
+      promptHint: "festival offer",
+      regenerateReason: "indian_market_style",
+    }))
+
+    expect(res.status).toBe(200)
+    const imagePrompt = vi.mocked(generateHeroImage).mock.calls.at(-1)?.[0] ?? ""
+    expect(imagePrompt).toContain("Use Indian supermarket/kirana/hypermarket promotional visual style, not global/foreign supermarket style.")
+    expect(imagePrompt).toContain("Dominant basket category: beauty_personal_care")
+  })
+
   it("returns the clear AI image error when the requested image provider fails", async () => {
     vi.mocked(getServerSupabase).mockReturnValue(fakeSupabase({ id: "u4" }) as never)
     vi.mocked(resolveAILabEntitlement).mockResolvedValue({

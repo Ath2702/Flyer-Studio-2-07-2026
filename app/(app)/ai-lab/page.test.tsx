@@ -99,6 +99,7 @@ vi.mock("@/lib/store-profile", async (importOriginal) => {
 })
 
 const AI_IMAGE_GENERATION_ERROR = "AI image could not be generated. Try again or uncheck premium image."
+const HERO_IMAGE_LOAD_ERROR = "Hero image could not be loaded. Generate again or select another saved image."
 const COOK_INTO_ALPHENTA_STUDIO_LABEL = ["Cook into", ["Alphenta", "Flyer", "Studio"].join(" ")].join(" ")
 
 const storeProfile = {
@@ -215,12 +216,12 @@ describe("AI Lab preview-first hero workflow", () => {
     expect(screen.queryByTestId("ai-lab-generated-hero-preview")).not.toBeInTheDocument()
   })
 
-  it("keeps the Generate Hero Image button inside the preview card", () => {
+  it("uses a free-background preview action when premium image is off", () => {
     render(<AILabPage />)
 
     const previewCard = screen.getByTestId("ai-lab-hero-preview-card")
-    expect(within(previewCard).getByRole("button", { name: "Generate Hero Image" })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Generate Preview" })).not.toBeInTheDocument()
+    expect(within(previewCard).getByRole("button", { name: "Generate Preview" })).toBeInTheDocument()
+    expect(within(previewCard).queryByRole("button", { name: "Generate Hero Image" })).not.toBeInTheDocument()
   })
 
   it("renders three simple image direction questions with smart defaults", () => {
@@ -307,6 +308,7 @@ describe("AI Lab preview-first hero workflow", () => {
       heroStyle: "products-only",
       vibe: "big-discount-energy",
       textStyle: "bold-3d-retail-title",
+      category_lock: null,
     })
   })
 
@@ -384,20 +386,20 @@ describe("AI Lab preview-first hero workflow", () => {
     expect(screen.getByText("Before using, check: no store logo, no prices, no footer, category looks right, products match your basket.")).toBeInTheDocument()
     const regenerateActions = within(screen.getByTestId("ai-lab-contextual-regenerate-actions"))
     for (const label of [
-      "Regenerate cleaner",
-      "Remove people",
-      "Products only",
-      "Make typography stronger",
-      "Match basket category better",
       "Use basket products more strictly",
-      "Less clutter",
       "No brand logos",
+      "Products only",
+      "Less clutter",
+      "Match Indian supermarket style",
+      "Use reference style",
+      "Remove unrelated products",
+      "Make title safer",
     ]) {
       expect(regenerateActions.getByRole("button", { name: label })).toBeInTheDocument()
     }
   })
 
-  it("contextual regenerate actions append constraints and regenerate immediately", async () => {
+  it("contextual regenerate actions send structured cleanup reasons and regenerate immediately", async () => {
     mockSuccess("data:image/png;base64,first-safe")
     mockSuccess("data:image/png;base64,strict-basket")
     selectBasketAndPremiumPrompt()
@@ -410,8 +412,27 @@ describe("AI Lab preview-first hero workflow", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
     const secondBody = JSON.parse(String(vi.mocked(fetch).mock.calls[1]?.[1]?.body))
     expect(secondBody.promptHint).toContain("Use basket products more strictly")
+    expect(secondBody.regenerateReason).toBe("basket_strict")
     expect(secondBody.imageDirection.heroStyle).toBe("products-only")
     expect(await screen.findByTestId("ai-lab-generated-hero-preview")).toHaveAttribute("src", "data:image/png;base64,strict-basket")
+  })
+
+  it("maps Indian market and reference cleanup buttons to structured prompt flags", async () => {
+    mockSuccess("data:image/png;base64,first-safe")
+    mockSuccess("data:image/png;base64,indian-market")
+    mockSuccess("data:image/png;base64,reference-style")
+    selectBasketAndPremiumPrompt()
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate Hero Image" }))
+    await screen.findByTestId("ai-lab-generated-hero-preview")
+
+    fireEvent.click(screen.getByRole("button", { name: "Match Indian supermarket style" }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[1]?.[1]?.body)).regenerateReason).toBe("indian_market_style")
+
+    fireEvent.click(screen.getByRole("button", { name: "Use reference style" }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[2]?.[1]?.body)).regenerateReason).toBe("reference_style")
   })
 
   it("requires accepting the generated hero before cooking into Studio", async () => {
@@ -419,12 +440,13 @@ describe("AI Lab preview-first hero workflow", () => {
     selectBasketAndPremiumPrompt()
 
     fireEvent.click(screen.getByRole("button", { name: "Generate Hero Image" }))
-    await screen.findByTestId("ai-lab-generated-hero-preview")
+    const preview = await screen.findByTestId("ai-lab-generated-hero-preview")
 
     expect(screen.queryByTestId("ai-lab-cook-into-studio")).not.toBeInTheDocument()
     expect(push).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByTestId("ai-lab-use-hero-image"))
+    fireEvent.click(screen.getByTestId("use-ai-image"))
+    fireEvent.load(preview)
     expect(screen.getByRole("button", { name: COOK_INTO_ALPHENTA_STUDIO_LABEL })).toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId("ai-lab-cook-into-studio"))
@@ -450,8 +472,9 @@ describe("AI Lab preview-first hero workflow", () => {
     selectBasketAndPremiumPrompt()
 
     fireEvent.click(screen.getByRole("button", { name: "Generate Hero Image" }))
-    await screen.findByTestId("ai-lab-generated-hero-preview")
-    fireEvent.click(screen.getByTestId("ai-lab-use-hero-image"))
+    const preview = await screen.findByTestId("ai-lab-generated-hero-preview")
+    fireEvent.click(screen.getByTestId("use-ai-image"))
+    fireEvent.load(preview)
 
     const cookButton = screen.getByTestId("ai-lab-cook-into-studio")
     fireEvent.click(cookButton)
@@ -476,6 +499,23 @@ describe("AI Lab preview-first hero workflow", () => {
     expect(screen.getByTestId("ai-lab-history-card")).toHaveTextContent("holi special offer")
     expect(screen.getByTestId("ai-lab-history-card")).toHaveTextContent("Generated")
     expect(screen.getByTestId("ai-lab-history-image")).toHaveAttribute("src", "data:image/jpeg;base64,thumb")
+  })
+
+  it("records the cleanup regenerate reason in local generated hero history metadata", async () => {
+    mockSuccess("data:image/png;base64,first-safe")
+    mockSuccess("data:image/png;base64,basket-strict")
+    selectBasketAndPremiumPrompt()
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate Hero Image" }))
+    await screen.findByTestId("ai-lab-generated-hero-preview")
+    fireEvent.click(screen.getByRole("button", { name: "Use basket products more strictly" }))
+
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem("alphenta_ai_lab_generated_heroes_v1") ?? "[]")
+      expect(stored[0]).toMatchObject({
+        regenerate_reason: "basket_strict",
+      })
+    })
   })
 
   it("shows persisted generated images after the AI Lab page is reopened", () => {
@@ -529,7 +569,9 @@ describe("AI Lab preview-first hero workflow", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Use this image" }))
 
-    expect(await screen.findByTestId("ai-lab-generated-hero-preview")).toHaveAttribute("src", "data:image/png;base64,persisted-full")
+    const preview = await screen.findByTestId("ai-lab-generated-hero-preview")
+    expect(preview).toHaveAttribute("src", "data:image/png;base64,persisted-full")
+    fireEvent.load(preview)
     expect(await screen.findByTestId("ai-lab-cook-into-studio")).toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId("ai-lab-cook-into-studio"))
@@ -577,5 +619,82 @@ describe("AI Lab preview-first hero workflow", () => {
     )
     const cards = await screen.findAllByTestId("ai-lab-history-card")
     expect(cards).toHaveLength(2)
+  })
+
+  it("does not show Accepted or allow cooking until an accepted premium image has loaded", async () => {
+    mockSuccess("data:image/png;base64,needs-load")
+    selectBasketAndPremiumPrompt()
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate Hero Image" }))
+    const preview = await screen.findByTestId("ai-lab-generated-hero-preview")
+    fireEvent.click(screen.getByTestId("use-ai-image"))
+
+    expect(screen.queryByText("Accepted")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("ai-lab-cook-into-studio")).not.toBeInTheDocument()
+
+    fireEvent.load(preview)
+
+    expect(screen.getByText("Accepted")).toBeInTheDocument()
+    expect(screen.getByTestId("ai-lab-cook-into-studio")).toBeInTheDocument()
+  })
+
+  it("shows recovery UI and hides Accepted when a premium hero image fails to load", async () => {
+    mockSuccess("https://example.com/broken-premium-hero.png")
+    selectBasketAndPremiumPrompt()
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate Hero Image" }))
+    const preview = await screen.findByTestId("ai-lab-generated-hero-preview")
+    fireEvent.click(screen.getByTestId("use-ai-image"))
+    fireEvent.error(preview)
+
+    expect(screen.queryByText("Accepted")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("ai-lab-cook-into-studio")).not.toBeInTheDocument()
+    expect(screen.getByTestId("ai-lab-hero-error")).toHaveTextContent(HERO_IMAGE_LOAD_ERROR)
+    expect(screen.getByRole("button", { name: "Generate Hero Image" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Generate Another Version" })).not.toBeInTheDocument()
+  })
+
+  it("turning premium image off clears accepted AI preview state but keeps generated history", async () => {
+    mockSuccess("data:image/png;base64,toggle-off-hero")
+    selectBasketAndPremiumPrompt()
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate Hero Image" }))
+    const preview = await screen.findByTestId("ai-lab-generated-hero-preview")
+    fireEvent.click(screen.getByTestId("use-ai-image"))
+    fireEvent.load(preview)
+    expect(screen.getByText("Accepted")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Generate Another Version" })).toBeInTheDocument()
+    expect(screen.getByTestId("ai-lab-history-card")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId("ai-lab-image-toggle"))
+
+    expect(screen.getByTestId("ai-lab-prompt")).toHaveValue("holi special offer")
+    expect(screen.queryByText("Accepted")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("ai-lab-generated-hero-preview")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Generate Another Version" })).not.toBeInTheDocument()
+    expect(screen.getByTestId("ai-lab-hero-preview-placeholder")).toHaveTextContent("Free background (no AI image)")
+    expect(screen.getByTestId("ai-lab-history-card")).toBeInTheDocument()
+  })
+
+  it("premium off can cook with the free background instead of a stale AI hero", async () => {
+    mockSuccess("https://example.com/free-background.png")
+    render(<AILabPage />)
+    fireEvent.click(screen.getByTestId("select-busicuit-basket"))
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate Preview" }))
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+    await screen.findByTestId("ai-lab-cook-into-studio")
+    expect(screen.queryByTestId("ai-lab-generated-hero-preview")).not.toBeInTheDocument()
+    expect(screen.getByTestId("ai-lab-hero-preview-placeholder")).toHaveTextContent("Free background (no AI image)")
+    const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body))
+    expect(body.generateImage).toBe(false)
+
+    fireEvent.click(screen.getByTestId("ai-lab-cook-into-studio"))
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/studio\/ai-/)))
+    const [, payload] = writeAILabStudioHandoff.mock.calls[0]
+    expect(JSON.stringify(payload)).toContain("https://example.com/free-background.png")
+    expect(JSON.stringify(payload)).not.toContain("toggle-off-hero")
   })
 })

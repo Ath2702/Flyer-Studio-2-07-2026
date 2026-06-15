@@ -32,14 +32,14 @@ import { getBrowserSupabase } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 
 const navItems = [
-  { label: "AI Lab", href: "/ai-lab", icon: FlaskConical },
-  { label: "Templates", href: "/templates", icon: LayoutTemplate },
-  { label: "Baskets", href: "/baskets", icon: ShoppingBasket },
-  { label: "Inventory", href: "/inventory", icon: Package },
-  { label: "Library", href: "/library", icon: ImageIcon },
-  { label: "My Flyers", href: "/flyers", icon: BarChart3 },
-  { label: "Store", href: "/store", icon: Settings },
-  { label: "Billing", href: "/billing", icon: CreditCard },
+  { label: "AI Lab", href: "/ai-lab", icon: FlaskConical, testId: "nav-ai-lab" },
+  { label: "Templates", href: "/templates", icon: LayoutTemplate, testId: "nav-templates" },
+  { label: "Baskets", href: "/baskets", icon: ShoppingBasket, testId: "nav-baskets" },
+  { label: "Inventory", href: "/inventory", icon: Package, testId: "nav-inventory" },
+  { label: "Library", href: "/library", icon: ImageIcon, testId: "nav-library" },
+  { label: "My Flyers", href: "/flyers", icon: BarChart3, testId: "nav-flyers" },
+  { label: "Store", href: "/store", icon: Settings, testId: "nav-store" },
+  { label: "Billing", href: "/billing", icon: CreditCard, testId: "nav-billing" },
 ] as const
 
 function NavLinks({ compact = false, collapsed = false }: { compact?: boolean; collapsed?: boolean }) {
@@ -47,13 +47,14 @@ function NavLinks({ compact = false, collapsed = false }: { compact?: boolean; c
 
   return (
     <nav className={cn("flex flex-col gap-2", compact && "mt-4", collapsed && "items-center")}>
-      {navItems.map(({ label, href, icon: Icon }) => {
+      {navItems.map(({ label, href, icon: Icon, testId }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`)
 
         return (
           <Link
             key={href}
             href={href}
+            data-testid={testId}
             aria-label={collapsed ? label : undefined}
             title={collapsed ? label : undefined}
             className={cn(

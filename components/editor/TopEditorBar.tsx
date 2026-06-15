@@ -273,7 +273,7 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
         <Button type="button" size="icon-sm" variant="outline" disabled={redoCount === 0} onClick={redo} title="Redo">
           <Redo2 />
         </Button>
-        <Button type="button" size="sm" variant="outline" onClick={() => void handleManualSave()}>
+        <Button type="button" size="sm" variant="outline" data-testid="save-flyer" onClick={() => void handleManualSave()}>
           <Save /> Save
         </Button>
         <Button type="button" size="sm" variant={previewing ? "secondary" : "outline"} onClick={() => setPreviewing((current) => !current)}>
@@ -290,7 +290,7 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
             {exporting?.scope === "whatsapp" ? <Loader2 className="animate-spin" /> : <Download />} WhatsApp <ChevronDown className="size-4" />
           </summary>
           <div className="absolute right-0 z-40 mt-2 grid min-w-32 gap-1 rounded-lg border bg-popover p-1 text-sm shadow-md">
-            <button type="button" data-testid="top-export-whatsapp-png" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => exportImage("png")}>{exportMenuLabel("png", "whatsapp", "PNG")}</button>
+            <button type="button" data-testid="export-png" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => exportImage("png")}>{exportMenuLabel("png", "whatsapp", "PNG")}</button>
             <button type="button" data-testid="top-export-whatsapp-jpg" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => exportImage("jpg")}>{exportMenuLabel("jpg", "whatsapp", "JPG")}</button>
             <button type="button" data-testid="top-export-whatsapp-share" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={shareWhatsApp}>{exportMenuLabel("share", "whatsapp", "Share")}</button>
           </div>
@@ -306,7 +306,7 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
             {exporting?.scope === "print" ? <Loader2 className="animate-spin" /> : <Download />} Print <ChevronDown className="size-4" />
           </summary>
           <div className="absolute right-0 z-40 mt-2 grid min-w-32 gap-1 rounded-lg border bg-popover p-1 text-sm shadow-md">
-            <button type="button" data-testid="top-export-print-pdf" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={downloadPdf}>{exportMenuLabel("pdf", "print", "PDF")}</button>
+            <button type="button" data-testid="export-pdf" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={downloadPdf}>{exportMenuLabel("pdf", "print", "PDF")}</button>
             <button type="button" data-testid="top-export-print-png" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => exportImage("png", "printed")}>{exportMenuLabel("png", "print", "PNG")}</button>
           </div>
         </details>

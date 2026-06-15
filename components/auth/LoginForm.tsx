@@ -87,6 +87,7 @@ export function LoginForm() {
             return (
               <Input
                 id="email"
+                data-testid="login-email"
                 type="email"
                 placeholder="you@yourstore.com"
                 autoComplete="email"
@@ -123,6 +124,7 @@ export function LoginForm() {
               <div className="relative">
                 <Input
                   id="password"
+                  data-testid="login-password"
                   type={showPassword ? "text" : "password"}
                   placeholder="••••••••"
                   autoComplete="current-password"
@@ -153,6 +155,7 @@ export function LoginForm() {
 
       <button
         type="button"
+        data-testid="login-submit"
         onClick={() => void handleSubmit(onSubmit)()}
         className={buttonVariants({ className: "h-12 w-full text-base font-semibold" })}
         disabled={submitting}

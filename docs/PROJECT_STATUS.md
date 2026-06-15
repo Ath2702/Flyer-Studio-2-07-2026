@@ -13,6 +13,21 @@ For every new Codex or Claude session, read these files before changing code or 
 
 `docs/PROJECT_STATUS.md` is the detailed completed-work ledger. `docs/PROGRESS.md` is the shorter rolling summary for current state, latest verification, next work, and handoff notes.
 
+## Inventory-First Price Memory Rule (2026-06-15)
+
+- Store **inventory** is the store-specific price source (sale price, MRP, unit, SKU/barcode, category).
+  The global product library/image-bank is identity only (image, brand, catalog price) and is never
+  mutated by basket/CSV pricing.
+- A valid price entered once in a basket is saved to inventory and auto-fills the next time that product
+  is added to any basket. Inventory price wins over the generic catalog price; manually entered basket
+  values are not overwritten by autofill.
+- All matching/saving is **deterministic — no AI**: name normalization + matching by
+  image_bank_id → barcode → SKU → normalized name (`lib/product-normalize.ts`,
+  `lib/inventory-price-memory.ts`). MVP stores inventory in localStorage; the Supabase `products` table
+  has forward-compat columns (`barcode`, `image_bank_id`, `price_source`, `last_price_updated_at`).
+- Save-back never writes a blank over an existing valid price. New inventory items are created only when
+  a valid sale price (>0) is provided. CSV import merges (update/create/skip-invalid) with a summary.
+
 ## AI Lab Premium Image Rule
 
 - AI Lab premium image generation must produce only standalone 16:9 supermarket flyer hero/header images.
@@ -32,6 +47,58 @@ For every new Codex or Claude session, read these files before changing code or 
 - AI Lab final assembly opens Studio with the selected AI hero visible and no automatic app-rendered headline, subheadline, or date badge on top of the designed hero.
 
 ## Completed And Verified
+
+### AI Lab Basket-Locked Market House Style Prompt: 2026-06-15
+
+Completed and verified.
+
+Product behavior:
+
+- AI Lab now builds premium hero prompts from a structured recipe instead of relying on a single loose prompt string.
+- Selected basket products are the source of truth for hero image category. User prompts now steer mood, theme, style, festival context, lighting, and palette without replacing the basket category.
+- Added structured basket category detection with one dominant category, supporting categories, must-include visual cues, must-avoid categories, default market, and house-style preset.
+- Supported dominant categories include beauty/personal care, soap/shampoo/hygiene, snacks/biscuits, tea/coffee/breakfast, pantry staples, atta/rice/dal, oil/ghee, dairy/breakfast, cleaning/home care, fresh produce, beverages, festival grocery, monsoon essentials, and mixed hypermarket.
+- Default market is India. Hero prompts now explicitly request Indian supermarket/kirana/hypermarket visual language and reject global/foreign supermarket looks, fake chain branding, and branded staff uniforms.
+- Added internal Alphenta house-style presets inspired by the supplied references without copying them: Flash Sale Grocery Energy, Beauty & Hygiene Premium Flash, and Super Savings Ride / Motion Hero.
+- Personal-care baskets use the Beauty & Hygiene Premium Flash preset even when the user asks for seasonal/festival themes. Mixed motion/cart concepts are gated to broad hypermarket baskets.
+- Prompt output now explicitly asks for generic unbranded Indian FMCG-style pack shapes and tells the image model not to render exact real branded packaging, fake logos, invented labels, store branding, prices, phone/address, product grids, or footers.
+- English title handling still allows bold 3D retail typography when selected. Marathi/Hindi image prompts remain minimal/text-free so localized text can be app-rendered later.
+- Cleanup regenerate actions now map to structured reasons and constraints: `basket_strict`, `no_brand_logos`, `products_only`, `less_clutter`, `indian_market_style`, `reference_style`, and `title_safe`.
+- Local generated hero history stores optional cleanup `regenerate_reason` metadata for future training data.
+- Training/fine-tuning remains a roadmap note only. Future data collection should include basket products/categories, market, user prompt, internal prompt, house-style preset, generated image, accepted/rejected status, regenerate reason, and cooked/exported outcome.
+
+Files changed:
+
+- `app/(app)/ai-lab/page.tsx`
+- `app/(app)/ai-lab/page.test.tsx`
+- `app/(app)/ai-lab/api/route.ts`
+- `app/(app)/ai-lab/api/route.test.ts`
+- `lib/ai-lab/prompt-builder.ts`
+- `lib/ai-lab/prompt-builder.test.ts`
+- `lib/ai-lab/hero-history.ts`
+- `lib/ai-lab/hero-history.test.ts`
+- `lib/ai-lab/types.ts`
+- `docs/PROJECT_STATUS.md`
+- `docs/PROGRESS.md`
+- `docs/ALPHENTA_FLYER_STUDIO_SOURCE.md`
+- `docs/CLAUDE_PROJECT_CONTEXT_ALPHENTA_FLYER_STUDIO.md`
+
+Verification:
+
+- Focused AI Lab suite passed: 13 files, 109 tests.
+- `npx tsc --noEmit` passed.
+- `npm run test` passed: 74 files, 483 tests.
+- `npm run build` passed.
+- Dev-preview QA passed at `http://localhost:3004/ai-lab` with deterministic image-provider mocking. QA confirmed BEA personal-care products stayed in the request for `gudi padwa offer`, strict regenerate sent/stored `basket_strict`, biscuit basket stayed snack-focused for `festival offer`, `luxury cinematic premium` kept the snack basket, and Studio opened with the app-rendered grid/footer below the hero.
+
+Artifacts:
+
+- `artifacts/ai-lab-basket-locked-market-house-style/bea-basket-personal-care-generated.png`
+- `artifacts/ai-lab-basket-locked-market-house-style/biscuit-basket-snack-generated.png`
+- `artifacts/ai-lab-basket-locked-market-house-style/regenerate-basket-strict.png`
+- `artifacts/ai-lab-basket-locked-market-house-style/prompt-debug-market-category-style.json`
+- `artifacts/ai-lab-basket-locked-market-house-style/cooked-basket-locked-editor.png`
+- `artifacts/ai-lab-basket-locked-market-house-style/qa-results.json`
 
 ### AI Lab Generated Flyer Palette And Price Color Fix: 2026-06-15
 

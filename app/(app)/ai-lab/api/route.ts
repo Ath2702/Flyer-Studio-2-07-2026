@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import { AI_IMAGE_GENERATION_ERROR, generateFlyerCopy, generateHeroImage, resolveCopyProvider, type AILabTier } from "@/lib/ai-lab/ai-provider"
-import { buildAILabPrompt, buildHeroImagePrompt, detectContextSignals, normalizeImageDirection } from "@/lib/ai-lab/prompt-builder"
+import { buildAILabPrompt, buildHeroImagePrompt, detectContextSignals, normalizeImageDirection, normalizeRegenerateReason } from "@/lib/ai-lab/prompt-builder"
 import { resolveAILabEntitlement } from "@/lib/ai-lab/server-entitlement"
 import {
   AI_LAB_IMAGE_MONTHLY_LIMIT,
@@ -71,6 +71,7 @@ type RequestBody = {
   items?: unknown
   generateImage?: unknown // opt-in: premium only spends a paid AI hero image when true
   imageDirection?: unknown
+  regenerateReason?: unknown
   store?: unknown // honored only under NEXT_PUBLIC_DEV_PREVIEW
   tier?: unknown // honored only under NEXT_PUBLIC_DEV_PREVIEW (for testing the premium path)
 }
@@ -268,7 +269,8 @@ export async function POST(request: Request) {
     basketName: basket.name,
     productNames: basket.items.map((item) => item.product_name),
   })
-  const inputs: AILabInputs = { basket_id: basket.id, language, paper_size: paperSize, image_direction: imageDirection }
+  const regenerateReason = normalizeRegenerateReason(body.regenerateReason)
+  const inputs: AILabInputs = { basket_id: basket.id, language, paper_size: paperSize, image_direction: imageDirection, ...(regenerateReason ? { regenerate_reason: regenerateReason } : {}) }
   const context = detectContextSignals(inputs, basket, store, promptHint)
   let prompt = buildAILabPrompt(context, basket, store)
   if (promptHint) {
@@ -303,7 +305,7 @@ export async function POST(request: Request) {
 
   try {
     const copy = await generateFlyerCopy(prompt, { tier })
-    const imagePrompt = buildHeroImagePrompt(context, copy, promptHint, basket, imageDirection)
+    const imagePrompt = buildHeroImagePrompt(context, copy, promptHint, basket, imageDirection, regenerateReason)
     logImageDiagnostic("prompt sent to image provider", {
       imageOptionChecked: wantImage,
       allowAIImage,

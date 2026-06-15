@@ -27,6 +27,10 @@ export class InventoryPage {
 
   async confirmImport() {
     await this.page.getByTestId("confirm-import").click();
+    // The importer now shows an in-place summary; navigate to the inventory
+    // list via the follow-up button.
+    await expect(this.page.getByTestId("import-summary")).toBeVisible();
+    await this.page.getByRole("button", { name: /view inventory/i }).click();
     await this.page.waitForURL(/\/inventory$/);
   }
 }

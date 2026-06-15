@@ -6,6 +6,7 @@ import {
   buildContextualImproveChips,
   buildHeroImagePrompt,
   defaultImageDirection,
+  detectBasketCategoryRecipe,
   detectContextSignals,
 } from "@/lib/ai-lab/prompt-builder"
 import type { AILabInputs } from "@/lib/ai-lab/types"
@@ -68,6 +69,19 @@ const inputs: AILabInputs = {
   paper_size: "A4",
 }
 
+function basketWithProducts(name: string, productNames: string[]): BasketWithItems {
+  return {
+    ...basket,
+    name,
+    items: productNames.map((productName, index) => ({
+      ...basket.items[index % basket.items.length],
+      id: `recipe-item-${index + 1}`,
+      position: index,
+      product_name: productName,
+    })),
+  }
+}
+
 const heroRule = `Create exactly one standalone 16:9 landscape supermarket flyer hero image.
 
 Resolution target: 3840×2160 or high-resolution 16:9.
@@ -96,6 +110,70 @@ describe("AI Lab prompt builder", () => {
     expect(prompt).toContain("Amul Butter")
     expect(prompt).toContain("Sale Rs199")
     expect(prompt).toContain("MRP Rs249")
+  })
+
+  it("detects a structured beauty/personal-care recipe from selected basket products before a vague festival prompt", () => {
+    const personalCareBasket = basketWithProducts("BEA basket", [
+      "Lux Soap",
+      "Dove Shampoo",
+      "Nivea Cream",
+      "Vaseline Body Lotion",
+    ])
+
+    const recipe = detectBasketCategoryRecipe({
+      basket: personalCareBasket,
+      promptHint: "gudi padwa offer",
+    })
+
+    expect(recipe).toMatchObject({
+      dominantCategory: "beauty_personal_care",
+      market: "India",
+      heroStylePreset: "beauty_hygiene_premium_flash",
+    })
+    expect(recipe.supportingCategories).toContain("soap_shampoo_hygiene")
+    expect(recipe.mustIncludeVisualCues.join(" ")).toContain("soaps")
+    expect(recipe.mustIncludeVisualCues.join(" ")).toContain("shampoo")
+    expect(recipe.mustAvoidCategories).toEqual(expect.arrayContaining(["snacks_biscuits", "fresh_produce", "oil_ghee"]))
+  })
+
+  it("detects snacks/biscuits from the basket even when the user asks for a beauty mood", () => {
+    const snacksBasket = basketWithProducts("Snack basket", [
+      "Parle-G Biscuit",
+      "Good Day Cookies",
+      "Masala Chips",
+      "Aloo Bhujia Namkeen",
+    ])
+
+    const recipe = detectBasketCategoryRecipe({
+      basket: snacksBasket,
+      promptHint: "luxury premium beauty campaign with cinematic lighting",
+    })
+
+    expect(recipe.dominantCategory).toBe("snacks_biscuits")
+    expect(recipe.heroStylePreset).toBe("flash_sale_grocery_energy")
+    expect(recipe.supportingCategories).not.toContain("beauty_personal_care")
+    expect(recipe.mustAvoidCategories).toEqual(expect.arrayContaining(["beauty_personal_care", "cleaning_home_care"]))
+  })
+
+  it("uses mixed hypermarket only for broad baskets and gates the motion preset away from personal care", () => {
+    const mixedBasket = basketWithProducts("Monthly hypermarket basket", [
+      "Aashirvaad Atta",
+      "Amul Butter",
+      "Parle-G Biscuit",
+      "Surf Excel Detergent",
+      "Tata Tea",
+      "Coca Cola",
+    ])
+    const personalCareBasket = basketWithProducts("Personal care basket", [
+      "Dove Soap",
+      "Clinic Plus Shampoo",
+      "Nivea Cream",
+      "Vaseline Lotion",
+    ])
+
+    expect(detectBasketCategoryRecipe({ basket: mixedBasket }).dominantCategory).toBe("mixed_hypermarket")
+    expect(detectBasketCategoryRecipe({ basket: mixedBasket, promptHint: "super savings trolley ride motion hero" }).heroStylePreset).toBe("super_savings_motion_hero")
+    expect(detectBasketCategoryRecipe({ basket: personalCareBasket, promptHint: "super savings trolley ride motion hero" }).heroStylePreset).toBe("beauty_hygiene_premium_flash")
   })
 
   it.each([
@@ -194,8 +272,8 @@ describe("AI Lab prompt builder", () => {
       "premium supermarket look"
     )
 
-    expect(prompt).toContain("supermarket/kirana/grocery focused themes")
-    expect(prompt).toContain("Do not show fashion, electronics, appliances, or non-grocery categories")
+    expect(prompt).toContain("show only Indian supermarket/kirana/grocery products that match the CATEGORY LOCK above")
+    expect(prompt).toContain("Do not show fashion, clothing, electronics, appliances, jewellery")
     expect(prompt).toContain("Do not generate the full flyer")
     expect(prompt).toContain("no blank bottom strip")
     expect(prompt).toContain("multiple products from one or more grocery categories may be featured")
@@ -377,6 +455,98 @@ describe("AI Lab prompt builder", () => {
     expect(prompt).not.toContain("snack-party supermarket hero")
   })
 
+  it("builds a structured India-market Alphenta house-style prompt for a personal-care basket with a festival theme", () => {
+    const personalCareBasket = basketWithProducts("BEA basket", [
+      "Lux Soap",
+      "Dove Soap",
+      "Nivea Cream",
+      "Vaseline Body Lotion",
+      "Clinic Plus Shampoo",
+    ])
+    const context = detectContextSignals(inputs, personalCareBasket, store, "gudi padwa offer")
+    const prompt = buildHeroImagePrompt(
+      context,
+      { offer_headline: "BEAUTY DEALS", primary_color: "#BE185D", accent_color: "#F9E4A8" },
+      "gudi padwa offer",
+      personalCareBasket,
+      {
+        heroStyle: "products-only",
+        vibe: "festival-colorful",
+        textStyle: "bold-3d-retail-title",
+      }
+    )
+
+    expect(prompt).toContain("Prompt priority: 1. selected basket products")
+    expect(prompt).toContain("Market: India")
+    expect(prompt).toContain("Indian supermarket/kirana/hypermarket")
+    expect(prompt).toContain("Alphenta Beauty & Hygiene Premium Flash house style")
+    expect(prompt).toContain("generic unbranded Indian FMCG-style bottles, soaps, cream tubs, shampoo silhouettes")
+    expect(prompt).toContain("User requested visual treatment: gudi padwa offer")
+    expect(prompt).toContain("Use the user request as mood, season, palette, lighting, and creative direction only")
+    expect(prompt).toContain("Do not render exact real branded product packaging or logos")
+    expect(prompt).not.toContain("Super Savings Ride")
+    expect(prompt).not.toContain("snack-party supermarket hero")
+  })
+
+  it("keeps a user-requested luxury cinematic style without replacing a snacks basket category", () => {
+    const snacksBasket = basketWithProducts("Biscuits basket", [
+      "Parle-G Biscuit",
+      "Good Day Cookies",
+      "Masala Chips",
+    ])
+    const context = detectContextSignals(inputs, snacksBasket, store, "luxury cinematic premium")
+    const prompt = buildHeroImagePrompt(
+      context,
+      { offer_headline: "SNACK DEALS", primary_color: "#DC2626", accent_color: "#FACC15" },
+      "luxury cinematic premium",
+      snacksBasket
+    )
+
+    expect(prompt).toContain("Dominant basket category: snacks_biscuits")
+    expect(prompt).toContain("User requested visual treatment: luxury cinematic premium")
+    expect(prompt).toContain("Alphenta Flash Sale Grocery Energy house style")
+    expect(prompt).not.toContain("premium beauty aisle")
+    expect(prompt).not.toContain("skincare product silhouettes")
+  })
+
+  it("adds strict regeneration cleanup constraints as structured prompt flags", () => {
+    const personalCareBasket = basketWithProducts("Personal care basket", [
+      "Dove Soap",
+      "Clinic Plus Shampoo",
+      "Nivea Cream",
+    ])
+    const context = detectContextSignals(inputs, personalCareBasket, store, "festival offer")
+
+    const basketStrictPrompt = buildHeroImagePrompt(
+      context,
+      { offer_headline: "BEAUTY DEALS", primary_color: "#BE185D", accent_color: "#F9E4A8" },
+      "festival offer",
+      personalCareBasket,
+      undefined,
+      "basket_strict"
+    )
+    const marketPrompt = buildHeroImagePrompt(
+      context,
+      { offer_headline: "BEAUTY DEALS", primary_color: "#BE185D", accent_color: "#F9E4A8" },
+      "festival offer",
+      personalCareBasket,
+      undefined,
+      "indian_market_style"
+    )
+    const referencePrompt = buildHeroImagePrompt(
+      context,
+      { offer_headline: "BEAUTY DEALS", primary_color: "#BE185D", accent_color: "#F9E4A8" },
+      "festival offer",
+      personalCareBasket,
+      undefined,
+      "reference_style"
+    )
+
+    expect(basketStrictPrompt).toContain("Only show visual cues from selected basket category and supporting categories. Do not introduce unrelated products.")
+    expect(marketPrompt).toContain("Use Indian supermarket/kirana/hypermarket promotional visual style, not global/foreign supermarket style.")
+    expect(referencePrompt).toContain("Follow the Alphenta house style preset selected for this basket category.")
+  })
+
   it("uses even a single selected basket product over a conflicting short prompt", () => {
     const pantryBasket: BasketWithItems = {
       ...basket,
@@ -470,6 +640,11 @@ describe("AI Lab prompt builder", () => {
   })
 
   it("adds category-specific enrichment for Holi and snacks", () => {
+    const snacksBasket = basketWithProducts("Biscuits and snacks", [
+      "Parle-G Biscuit",
+      "Good Day Cookies",
+      "Masala Chips",
+    ])
     const holi = buildHeroImagePrompt(
       detectContextSignals(inputs, basket, store, "holi offer"),
       { offer_headline: "HOLI OFFER", primary_color: "#E53935", accent_color: "#FFD600" },
@@ -477,10 +652,10 @@ describe("AI Lab prompt builder", () => {
       basket
     )
     const snacks = buildHeroImagePrompt(
-      detectContextSignals(inputs, basket, store, "biscuit weekend offer"),
+      detectContextSignals(inputs, snacksBasket, store, "biscuit weekend offer"),
       { offer_headline: "BISCUIT BLAST", primary_color: "#E53935", accent_color: "#FFD600" },
       "biscuit weekend offer",
-      basket
+      snacksBasket
     )
 
     expect(holi).toContain("Holi grocery promotional hero")

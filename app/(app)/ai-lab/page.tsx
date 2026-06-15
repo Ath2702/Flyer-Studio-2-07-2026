@@ -22,6 +22,7 @@ import {
   type GeneratedHeroPayload,
 } from "@/lib/ai-lab/hero-history"
 import { AI_LAB_LOCAL_BASKET_DRAFT_ID, getLocalBasketDraftWithItems } from "@/lib/ai-lab/local-basket"
+import { HERO_CATEGORY_CHIP_OPTIONS } from "@/lib/ai-lab/hero-category-rules"
 import {
   AI_LAB_HERO_STYLE_OPTIONS,
   AI_LAB_TEXT_STYLE_OPTIONS,
@@ -30,13 +31,14 @@ import {
   defaultImageDirection,
 } from "@/lib/ai-lab/prompt-builder"
 import { createHeroThumbnail, persistAILabLocalDraft, writeAILabStudioHandoff } from "@/lib/ai-lab/studio-handoff"
-import type { AILabGenerationResult, AILabImageDirection, AILabInputs, AILabSession } from "@/lib/ai-lab/types"
+import type { AILabGenerationResult, AILabImageDirection, AILabInputs, AILabRegenerateReason, AILabSession } from "@/lib/ai-lab/types"
 import type { BasketSummary, BasketWithItems } from "@/lib/baskets"
 import { useAILabEntitlement } from "@/lib/billing/entitlements"
 import { getStoreProfile, useStoreProfile } from "@/lib/store-profile"
 
 const SESSIONS_KEY = "alphenta_ai_lab_sessions_v1"
 const AI_IMAGE_GENERATION_ERROR = "AI image could not be generated. Try again or uncheck premium image."
+const HERO_IMAGE_LOAD_ERROR = "Hero image could not be loaded. Generate again or select another saved image."
 const COOK_PROGRESS_STEPS = [
   "Preparing your flyer...",
   "Adding products...",
@@ -46,14 +48,14 @@ const COOK_PROGRESS_STEPS = [
 ]
 const COOK_INTO_ALPHENTA_STUDIO_LABEL = ["Cook into", ["Alphenta", "Flyer", "Studio"].join(" ")].join(" ")
 const CLEAN_REGENERATE_ACTIONS = [
-  "Regenerate cleaner",
-  "Remove people",
-  "Products only",
-  "Make typography stronger",
-  "Match basket category better",
   "Use basket products more strictly",
-  "Less clutter",
   "No brand logos",
+  "Products only",
+  "Less clutter",
+  "Match Indian supermarket style",
+  "Use reference style",
+  "Remove unrelated products",
+  "Make title safer",
 ] as const
 
 const COPY = {
@@ -171,6 +173,7 @@ function saveSession(session: AILabSession, heroPreviewUrl?: string | null) {
 }
 
 type ImageGenerationStatus = "idle" | "generating" | "generated" | "failed"
+type HeroPreviewImageStatus = "idle" | "loading" | "loaded" | "failed"
 type FinalAssemblyStatus = "idle" | "assembling" | "ready" | "failed"
 
 type AILabPreviewState = {
@@ -178,6 +181,8 @@ type AILabPreviewState = {
   result: AILabGenerationResult
   fullBasket: BasketWithItems
   generatedHeroPrompt?: string
+  premiumHeroImage: boolean
+  regenerateReason?: AILabRegenerateReason
 }
 
 type GeneratePreviewOptions = {
@@ -186,6 +191,7 @@ type GeneratePreviewOptions = {
   inputsOverride?: AILabInputs
   aiImageOverride?: boolean
   imageDirectionOverride?: AILabImageDirection
+  regenerateReasonOverride?: AILabRegenerateReason
 }
 
 function basketSummaryFromFullBasket(fullBasket: BasketWithItems): BasketSummary {
@@ -220,6 +226,10 @@ function historyPromptText(prompt: string, fallback: string) {
   return trimmed || fallback || "AI hero image"
 }
 
+function validHeroImageUrl(value: unknown) {
+  return typeof value === "string" && value.trim() ? value.trim() : null
+}
+
 export default function AILabPage() {
   const router = useRouter()
   const entitlement = useAILabEntitlement()
@@ -237,6 +247,7 @@ export default function AILabPage() {
   const [generatedHeroes, setGeneratedHeroes] = useState<GeneratedHeroHistoryItem[]>([])
   const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(null)
   const [imageGenerationStatus, setImageGenerationStatus] = useState<ImageGenerationStatus>("idle")
+  const [heroPreviewImageStatus, setHeroPreviewImageStatus] = useState<HeroPreviewImageStatus>("idle")
   const [acceptedHeroImage, setAcceptedHeroImage] = useState(false)
   const [finalAssemblyStatus, setFinalAssemblyStatus] = useState<FinalAssemblyStatus>("idle")
   const [error, setError] = useState<string | null>(null)
@@ -296,14 +307,25 @@ export default function AILabPage() {
   }, [finalAssemblyStatus])
 
   const ctaDisabled = useMemo(() => loading || !basket || entitlement.generationsRemaining <= 0, [basket, entitlement.generationsRemaining, loading])
-  const canShowCook = Boolean(preview && (!aiImage || acceptedHeroImage))
-  const previewImageUrl = preview?.result.hero_image_url
+  const generatedHeroImageUrl = validHeroImageUrl(preview?.result.hero_image_url)
+  const premiumHeroImageUrl = aiImage && preview?.premiumHeroImage ? generatedHeroImageUrl : null
+  const heroImageLoadFailed = Boolean(aiImage && premiumHeroImageUrl && heroPreviewImageStatus === "failed")
+  const previewImageUrl = heroImageLoadFailed ? null : premiumHeroImageUrl
+  const hasGeneratedHeroImage = Boolean(premiumHeroImageUrl && !heroImageLoadFailed)
+  const hasAcceptedValidPremiumHero = Boolean(
+    aiImage &&
+    acceptedHeroImage &&
+    premiumHeroImageUrl &&
+    heroPreviewImageStatus === "loaded"
+  )
+  const canShowCook = Boolean(preview && ((!aiImage && !preview.premiumHeroImage) || hasAcceptedValidPremiumHero))
   const hasMultipleHeroVersions = heroHistory.length > 1
-  const generateButtonLabel = loading
-    ? "Generating Hero Image..."
-    : previewImageUrl
-      ? "Generate Another Version"
-      : "Generate Hero Image"
+  const generateButtonLabel = (() => {
+    if (!aiImage) return loading ? "Generating Preview..." : text.generate
+    if (loading) return "Generating Hero Image..."
+    if (imageGenerationStatus === "failed" || heroImageLoadFailed) return "Generate Hero Image"
+    return hasGeneratedHeroImage ? "Generate Another Version" : "Generate Hero Image"
+  })()
   const contextualSuggestionChips = useMemo(() => buildContextualImproveChips({
     promptHint,
     basketName: preview?.fullBasket.name ?? basket?.name,
@@ -333,7 +355,10 @@ export default function AILabPage() {
     setAcceptedHeroImage(false)
     setFinalAssemblyStatus("idle")
     setImageGenerationStatus("idle")
+    setHeroPreviewImageStatus("idle")
     setSelectedHistoryId(null)
+    setGenerationStartedAt(null)
+    setGenerationElapsedSeconds(0)
   }
 
   function handleBasketSelect(nextBasket: BasketSummary) {
@@ -380,25 +405,61 @@ export default function AILabPage() {
     setFinalAssemblyStatus("idle")
   }
 
-  function regenerateActionConfig(action: (typeof CLEAN_REGENERATE_ACTIONS)[number]): { prompt: string; direction: Partial<AILabImageDirection> } {
+  function regenerateActionConfig(action: (typeof CLEAN_REGENERATE_ACTIONS)[number]): {
+    prompt: string
+    direction: Partial<AILabImageDirection>
+    reason: AILabRegenerateReason
+  } {
     switch (action) {
-      case "Remove people":
-        return { prompt: "Remove people. Use plain products and store shelves only.", direction: { heroStyle: "products-only" } }
-      case "Products only":
-        return { prompt: "Products only. No people, no uniforms, no staff, no faces.", direction: { heroStyle: "products-only" } }
-      case "Make typography stronger":
-        return { prompt: "Make typography stronger with bold premium retail title treatment where language allows.", direction: { textStyle: language === "hi" || language === "mr" ? "minimal-no-text" : "bold-3d-retail-title" } }
-      case "Match basket category better":
-        return { prompt: "Match basket category better. Do not introduce unrelated product categories.", direction: {} }
       case "Use basket products more strictly":
-        return { prompt: "Use basket products more strictly. Base visuals only on selected basket product names and dominant category.", direction: { heroStyle: "products-only" } }
-      case "Less clutter":
-        return { prompt: "Less clutter. Cleaner center-safe hero area with fewer duplicated packs.", direction: {} }
+        return {
+          prompt: "Only show visual cues from selected basket category and supporting categories. Do not introduce unrelated products.",
+          direction: { heroStyle: "products-only" },
+          reason: "basket_strict",
+        }
       case "No brand logos":
-        return { prompt: "No brand logos. No supermarket chain branding, fake logos, uniforms, readable pack labels, or store identity.", direction: { heroStyle: "products-only" } }
-      case "Regenerate cleaner":
+        return {
+          prompt: "No brand logos, no fake logos, no readable fake pack labels, no chain branding, no staff uniform marks, and no invented product labels.",
+          direction: { heroStyle: "products-only" },
+          reason: "no_brand_logos",
+        }
+      case "Products only":
+        return {
+          prompt: "Products only. Focus on category-appropriate generic product packs and silhouettes. No people, staff, uniforms, or faces.",
+          direction: { heroStyle: "products-only" },
+          reason: "products_only",
+        }
+      case "Less clutter":
+        return {
+          prompt: "Less clutter. Cleaner center-safe hero area with fewer duplicated packs and a more reusable header composition.",
+          direction: {},
+          reason: "less_clutter",
+        }
+      case "Match Indian supermarket style":
+        return {
+          prompt: "Use Indian supermarket/kirana/hypermarket promotional visual style, not global or foreign supermarket style.",
+          direction: {},
+          reason: "indian_market_style",
+        }
+      case "Use reference style":
+        return {
+          prompt: "Follow the Alphenta house style preset selected for this basket category without copying the reference image exactly.",
+          direction: {},
+          reason: "reference_style",
+        }
+      case "Remove unrelated products":
+        return {
+          prompt: "Remove unrelated products. Only selected basket category and supporting categories may appear.",
+          direction: { heroStyle: "products-only" },
+          reason: "basket_strict",
+        }
+      case "Make title safer":
       default:
-        return { prompt: "Regenerate cleaner. More premium supermarket hero, less clutter, no logos, no footer, no prices.", direction: {} }
+        return {
+          prompt: "Make title safer. Keep the headline/title area centered, readable, uncrowded, and inside the center-safe area. No tiny subtitles or random slogans.",
+          direction: { textStyle: language === "hi" || language === "mr" ? "minimal-no-text" : imageDirection.textStyle },
+          reason: "title_safe",
+        }
     }
   }
 
@@ -427,20 +488,25 @@ export default function AILabPage() {
       inputsOverride: preview?.inputs,
       aiImageOverride: true,
       imageDirectionOverride: nextDirection,
+      regenerateReasonOverride: config.reason,
     })
   }
 
   async function persistGeneratedHero(previewState: AILabPreviewState, prompt: string) {
+    const heroImageUrl = validHeroImageUrl(previewState.result.hero_image_url)
+    if (!heroImageUrl) return
+
     const id = randomId()
-    const thumbnailUrl = await createHeroThumbnail(previewState.result.hero_image_url)
+    const thumbnailUrl = await createHeroThumbnail(heroImageUrl)
     const displayUrl =
       thumbnailUrl ??
-      (previewState.result.hero_image_url.length < 500_000 ? previewState.result.hero_image_url : "")
+      (heroImageUrl.length < 500_000 ? heroImageUrl : "")
     const payload: GeneratedHeroPayload = {
       inputs: previewState.inputs,
       result: previewState.result,
       fullBasket: previewState.fullBasket,
       generatedHeroPrompt: previewState.generatedHeroPrompt,
+      regenerateReason: previewState.regenerateReason,
     }
     await writeGeneratedHeroPayload(id, payload)
     const next = upsertGeneratedHeroHistoryItem({
@@ -449,6 +515,7 @@ export default function AILabPage() {
       language: previewState.inputs.language,
       image_url: displayUrl,
       palette_json: previewState.result.palette ?? null,
+      regenerate_reason: previewState.regenerateReason,
       status: "generated",
       used_flyer_id: null,
       created_at: new Date().toISOString(),
@@ -501,6 +568,7 @@ export default function AILabPage() {
       const inputs: AILabInputs = {
         ...baseInputs,
         image_direction: requestImageDirection,
+        ...(options.regenerateReasonOverride ? { regenerate_reason: options.regenerateReasonOverride } : {}),
       }
       // Always send the items we already have; the server prefers its own authenticated
       // copy for saved baskets but falls back to these so a valid basket never fails.
@@ -514,30 +582,39 @@ export default function AILabPage() {
           promptHint: effectivePrompt || undefined,
           generateImage: effectiveAiImage,
           imageDirection: requestImageDirection,
+          regenerateReason: options.regenerateReasonOverride,
           items: fullBasket.items,
         }),
       })
       const data = await response.json().catch(() => null)
       if (!response.ok) throw new Error(data?.error ?? "Generation failed")
-      if (effectiveAiImage && !data?.heroImageUrl) throw new Error(AI_IMAGE_GENERATION_ERROR)
+      const heroImageUrl = validHeroImageUrl(data?.heroImageUrl) ?? ""
+      if (effectiveAiImage && !heroImageUrl) throw new Error(AI_IMAGE_GENERATION_ERROR)
 
       const result: AILabGenerationResult = {
         ...data.copy,
         palette: data.copy?.palette ?? data.palette,
-        hero_image_url: data.heroImageUrl,
+        hero_image_url: heroImageUrl,
       }
       const nextPreview: AILabPreviewState = {
         inputs,
         result,
         fullBasket,
         generatedHeroPrompt: typeof data.heroImagePrompt === "string" ? data.heroImagePrompt : undefined,
+        premiumHeroImage: effectiveAiImage,
+        regenerateReason: options.regenerateReasonOverride,
       }
+      setHeroPreviewImageStatus(effectiveAiImage && heroImageUrl ? "loading" : "idle")
       setPreview(nextPreview)
       setImageDirection(requestImageDirection)
-      setHeroHistory((current) => [nextPreview, ...current].slice(0, 5))
+      if (effectiveAiImage) {
+        setHeroHistory((current) => [nextPreview, ...current].slice(0, 5))
+      }
       setImageGenerationStatus("generated")
-      setAcceptedHeroImage(!effectiveAiImage)
-      await persistGeneratedHero(nextPreview, effectivePrompt)
+      setAcceptedHeroImage(false)
+      if (effectiveAiImage) {
+        await persistGeneratedHero(nextPreview, effectivePrompt)
+      }
     } catch (cause) {
       console.error(cause)
       setImageGenerationStatus("failed")
@@ -546,15 +623,32 @@ export default function AILabPage() {
   }
 
   function acceptHeroImage() {
-    if (!preview?.result.hero_image_url) return
+    if (!aiImage || !preview?.premiumHeroImage || !validHeroImageUrl(preview.result.hero_image_url) || heroPreviewImageStatus === "failed") return
     setAcceptedHeroImage(true)
-    setFinalAssemblyStatus("ready")
+    setFinalAssemblyStatus(heroPreviewImageStatus === "loaded" ? "ready" : "idle")
     setError(null)
+  }
+
+  function handleHeroPreviewLoad() {
+    setHeroPreviewImageStatus("loaded")
+    if (acceptedHeroImage) {
+      setFinalAssemblyStatus("ready")
+    }
+    setError((current) => (current === HERO_IMAGE_LOAD_ERROR ? null : current))
+  }
+
+  function handleHeroPreviewError() {
+    setHeroPreviewImageStatus("failed")
+    setImageGenerationStatus("failed")
+    setAcceptedHeroImage(false)
+    setFinalAssemblyStatus("idle")
+    setError(HERO_IMAGE_LOAD_ERROR)
   }
 
   async function selectGeneratedHero(item: GeneratedHeroHistoryItem) {
     const payload = await readGeneratedHeroPayload(item.id)
-    if (!payload) {
+    const heroImageUrl = validHeroImageUrl(payload?.result.hero_image_url)
+    if (!payload || !heroImageUrl) {
       setError("This generated image could not be loaded. Please regenerate it.")
       return
     }
@@ -570,11 +664,12 @@ export default function AILabPage() {
       imageDirection: payload.inputs.image_direction,
     }))
     setDirectionTouched(Boolean(payload.inputs.image_direction))
-    setPreview(payload)
+    setPreview({ ...payload, premiumHeroImage: true })
     setAiImage(true)
     setAcceptedHeroImage(true)
-    setFinalAssemblyStatus("ready")
+    setFinalAssemblyStatus("idle")
     setImageGenerationStatus("generated")
+    setHeroPreviewImageStatus("loading")
     setSelectedHistoryId(item.id)
     setError(null)
   }
@@ -621,8 +716,12 @@ export default function AILabPage() {
       setError(text.error)
       return
     }
-    if (aiImage && (!preview.result.hero_image_url || !acceptedHeroImage)) {
+    if (aiImage && !hasAcceptedValidPremiumHero) {
       setError("Use this image before opening Flyer Studio.")
+      return
+    }
+    if (!aiImage && preview.premiumHeroImage) {
+      setError("Generate a free preview before opening Flyer Studio.")
       return
     }
 
@@ -745,7 +844,37 @@ export default function AILabPage() {
               className="min-h-[104px] flex-1 resize-none rounded-[8px] border border-input bg-background p-3 text-base shadow-sm focus-visible:border-[#ED1648] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/30"
               data-testid="ai-lab-prompt"
             />
+            <p className="mt-3 rounded-[8px] border border-[#E5E7EB] bg-[#F9FAFB] p-2.5 text-xs font-medium text-[#4B5563]" data-testid="ai-lab-hero-helper">
+              AI creates the hero background. Product names, prices, language, and basket products are controlled by your flyer.
+            </p>
             <div className="mt-4 grid gap-3" data-testid="ai-lab-direction-questions">
+              <fieldset data-testid="ai-lab-category-lock">
+                <legend className="mb-1.5 text-xs font-black uppercase tracking-wide text-[#6B7280]">Category (locks the hero)</legend>
+                <div className="flex flex-wrap gap-2">
+                  {HERO_CATEGORY_CHIP_OPTIONS.map((option) => {
+                    const active = imageDirection.category_lock === option.value
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={active}
+                        data-testid={`ai-lab-category-${option.value}`}
+                        onClick={() => updateImageDirection({ category_lock: active ? null : option.value })}
+                        className={
+                          active
+                            ? "rounded-[8px] border border-[#ED1648] bg-[#FFF1F3] px-3 py-1.5 text-xs font-black text-[#C8103A]"
+                            : "rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-bold text-[#374151] hover:border-[#ED1648]/50"
+                        }
+                      >
+                        {option.label}
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="mt-1.5 text-[11px] font-medium text-muted-foreground">
+                  Auto-detected from your basket. Pick a category to override unclear descriptions.
+                </p>
+              </fieldset>
               <fieldset>
                 <legend className="mb-1.5 text-xs font-black uppercase tracking-wide text-[#6B7280]">Hero style</legend>
                 <div className="flex flex-wrap gap-2">
@@ -834,16 +963,18 @@ export default function AILabPage() {
                     src={previewImageUrl}
                     alt="Generated supermarket flyer hero preview"
                     data-testid="ai-lab-generated-hero-preview"
+                    onLoad={handleHeroPreviewLoad}
+                    onError={handleHeroPreviewError}
                     className="h-full w-full object-cover transition duration-500"
                   />
-                  {acceptedHeroImage && !loading ? (
+                  {hasAcceptedValidPremiumHero && !loading ? (
                     <div className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-black text-white shadow-sm">
                       <CheckCircle2 className="size-3.5" aria-hidden /> Accepted
                     </div>
                   ) : null}
                 </>
               ) : null}
-              {imageGenerationStatus === "generating" ? (
+              {aiImage && imageGenerationStatus === "generating" ? (
                 <div data-testid="ai-lab-hero-generating" className="absolute inset-0 z-20 grid place-items-center bg-[#FFF7F7]/90 p-4 text-center backdrop-blur-[2px]">
                   <div data-testid="ai-lab-reveal-skeleton" className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.92)_0%,rgba(237,22,72,0.14)_45%,rgba(255,255,255,0.82)_100%)] opacity-95 animate-pulse" />
                   <div className="relative z-10 rounded-[8px] bg-white/80 px-4 py-3 shadow-sm">
@@ -853,7 +984,7 @@ export default function AILabPage() {
                     <div className="mt-1 text-xs font-semibold text-muted-foreground">{text.loading[loadingIndex]}</div>
                   </div>
                 </div>
-              ) : imageGenerationStatus === "failed" ? (
+              ) : aiImage && imageGenerationStatus === "failed" ? (
                 <div data-testid="ai-lab-hero-error" className="absolute inset-0 z-20 grid place-items-center bg-red-50 p-4 text-center text-sm font-bold text-red-800">
                   {error ?? AI_IMAGE_GENERATION_ERROR}
                 </div>
@@ -866,7 +997,7 @@ export default function AILabPage() {
             <Button
               type="button"
               size="lg"
-              data-testid="ai-lab-generate"
+              data-testid="generate-ai-hero"
               onClick={() => void generatePreview()}
               disabled={ctaDisabled}
               className="h-12 w-full bg-[#ED1648] px-5 text-base font-black text-white hover:bg-[#C8103A]"
@@ -877,11 +1008,11 @@ export default function AILabPage() {
             {preview || imageGenerationStatus === "failed" ? (
               <div className="grid gap-3">
                 <div className="flex flex-wrap gap-2">
-                  {previewImageUrl && !acceptedHeroImage ? (
+                  {hasGeneratedHeroImage && !acceptedHeroImage ? (
                     <Button
                       type="button"
                       size="sm"
-                      data-testid="ai-lab-use-hero-image"
+                      data-testid="use-ai-image"
                       onClick={acceptHeroImage}
                       className="bg-[#111827] text-white hover:bg-[#2D3340]"
                     >
@@ -890,12 +1021,22 @@ export default function AILabPage() {
                   ) : null}
                   {hasMultipleHeroVersions ? <span className="inline-flex items-center rounded-full bg-[#F3F4F6] px-2.5 text-xs font-bold text-[#4B5563]">{heroHistory.length} versions</span> : null}
                 </div>
-                {previewImageUrl ? (
+                {hasGeneratedHeroImage ? (
                   <div className="rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
                     Before using, check: no store logo, no prices, no footer, category looks right, products match your basket.
+                    <ul data-testid="ai-lab-preview-checklist" className="mt-1.5 grid list-disc gap-0.5 pl-4 font-medium">
+                      <li>Correct supermarket category</li>
+                      <li>No wrong-category products</li>
+                      <li>No fake product names</li>
+                      <li>No regional-language labels unless selected</li>
+                      <li>No store logo</li>
+                      <li>No prices</li>
+                      <li>No footer</li>
+                      <li>No product grid</li>
+                    </ul>
                   </div>
                 ) : null}
-                {previewImageUrl ? (
+                {hasGeneratedHeroImage ? (
                   <div>
                     <div className="mb-2 text-xs font-black uppercase tracking-wide text-[#6B7280]">Regenerate cleaner</div>
                     <div data-testid="ai-lab-contextual-regenerate-actions" className="flex flex-wrap gap-2">

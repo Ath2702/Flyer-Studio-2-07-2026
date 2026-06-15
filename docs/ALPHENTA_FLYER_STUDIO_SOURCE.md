@@ -2,6 +2,19 @@
 
 This repository contains the `shelfsnap` Next.js app for Flyer Studio, a template-based supermarket and kirana flyer builder.
 
+## Inventory-First Price Memory (deterministic, no AI)
+
+- Store inventory is the price source. Prices entered once auto-fill next time; CSV import updates/creates
+  inventory items. Key files: `lib/product-normalize.ts` (normalization + `namesMatch`),
+  `lib/inventory-price-memory.ts` (`findInventoryMatch`/`lookupInventoryPrice`/`rememberInventoryPrice`),
+  `lib/inventory-csv-import.ts` + `lib/inventory-csv-helpers.ts` (`buildImportPlan`, aliases, sample CSV).
+- `components/baskets/BasketEditor.tsx` auto-fills on add and saves edits back on blur/save.
+  `components/inventory/CsvImporter.tsx` merges against stored inventory and shows an import summary.
+- Inventory persistence is localStorage (`lib/inventory-store.ts`,
+  `shelfsnap_inventory_products_v1`); the Supabase `products` table carries forward-compat columns
+  (`barcode`, `image_bank_id`, `price_source`, `last_price_updated_at`). Do NOT call AI for normal
+  pricing, autofill, mapping, or matching. Never mutate global product-library/catalog prices.
+
 ## Product Direction
 
 - Keep the editor a fast template-based flyer machine.
@@ -55,9 +68,15 @@ This repository contains the `shelfsnap` Next.js app for Flyer Studio, a templat
 - It must not generate the full flyer.
 - Product grid and footer are rendered separately by the app.
 - AI Lab hero prompts must use selected basket products as the primary source of truth before basket category/name and before the short user prompt.
+- AI Lab hero prompts are built from a structured recipe: market instruction, basket category instruction, Alphenta house-style preset, user theme instruction, composition instruction, typography instruction, palette instruction, cleanup constraints, negative constraints, and the fixed 16:9 hero-only rule.
+- AI Lab basket category detection must choose one dominant segment from selected products first: beauty/personal care, soap/shampoo/hygiene, snacks/biscuits, tea/coffee/breakfast, pantry staples, atta/rice/dal, oil/ghee, dairy/breakfast, cleaning/home care, fresh produce, beverages, festival grocery, monsoon essentials, or mixed hypermarket.
+- AI Lab default market is India. Prompts should use Indian supermarket/kirana/hypermarket visual language and reject global/foreign supermarket looks, fake chain logos, and branded staff uniforms.
+- AI Lab house-style presets are internal defaults inspired by the supplied Alphenta reference heroes: Flash Sale Grocery Energy, Beauty & Hygiene Premium Flash, and Super Savings Ride / Motion Hero. Presets guide quality and composition without locking out user-requested themes such as festive, luxury, cinematic, neon, minimal, seasonal, or premium retail.
 - AI Lab hero prompts must stay category-consistent. Do not introduce unrelated supermarket categories unless the basket is truly mixed.
 - AI Lab generated product visuals should use safe generic Indian FMCG pack/shelf/counter cues. Do not ask the image model to invent readable real/fake FMCG labels.
 - AI Lab hero prompts must forbid third-party supermarket branding, store chain names, staff uniform logos, name tags, fake FMCG logos, prices, phone/address, QR codes, product grids, footers, watermarks, side borders, blank strips, duplicated products, unrelated categories, unreadable small text, and bad Devanagari text.
+- AI Lab cleanup regeneration actions should pass structured reasons such as `basket_strict`, `no_brand_logos`, `products_only`, `less_clutter`, `indian_market_style`, `reference_style`, and `title_safe`, and store those reasons in local generated hero history.
+- Future model-training data collection should retain selected basket products/categories, market, user prompt, internal prompt, house-style preset, generated image, accepted/rejected status, regenerate reason, and final cooked/exported outcome. Do not fine-tune in the app until that data pipeline is intentionally designed.
 - If people are explicitly selected, they must wear plain unbranded clothing or aprons with no logos, no badges, and no store identity.
 - Marathi/Hindi AI heroes should be text-free or minimal-text with a title-safe area; localized typography should be app-rendered later with real fonts.
 - AI Lab generated heroes and all `hero_mode = "designed_image"` templates must default app-rendered headline, subheadline, and date-badge overlays off. The designed hero image may already contain title text; users can manually enable editable overlays later from the editor.

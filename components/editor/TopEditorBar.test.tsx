@@ -188,13 +188,13 @@ describe("TopEditorBar", () => {
 
     render(<TopEditorBar title="Weekend Big Deals" onTitleChange={() => undefined} />)
 
-    fireEvent.click(screen.getByTestId("top-export-whatsapp-png"))
+    fireEvent.click(screen.getByTestId("export-png"))
 
     expect(screen.getByText("Preparing PNG...")).toBeInTheDocument()
     expect(document.body).not.toHaveClass("flyer-previewing")
     expect(exportMocks.exportFlyerAsPng).toHaveBeenCalledTimes(1)
 
-    fireEvent.click(screen.getByTestId("top-export-whatsapp-png"))
+    fireEvent.click(screen.getByTestId("export-png"))
     expect(exportMocks.exportFlyerAsPng).toHaveBeenCalledTimes(1)
 
     await act(async () => {
@@ -206,7 +206,7 @@ describe("TopEditorBar", () => {
   it("records top Print PDF as printed metadata after export", async () => {
     render(<TopEditorBar title="Weekend Big Deals" onTitleChange={() => undefined} />)
 
-    fireEvent.click(screen.getByTestId("top-export-print-pdf"))
+    fireEvent.click(screen.getByTestId("export-pdf"))
 
     await waitFor(() => expect(exportMocks.exportFlyerAsPdf).toHaveBeenCalled())
     expect(exportMocks.recordFlyerExportMetadata).toHaveBeenCalledWith("leave-guard-test", expect.objectContaining({

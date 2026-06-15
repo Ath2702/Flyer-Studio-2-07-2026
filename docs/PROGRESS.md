@@ -2,6 +2,89 @@
 
 Last updated: 2026-06-15
 
+## AI Hero Category + Language Lock - 2026-06-15
+
+What Was Done:
+
+- Fixed wrong-category / wrong-language AI hero generation (e.g. "weekend offer on daily staple" had
+  produced cosmetics in a jewellery/beauty-mall background with Devanagari pack text).
+- Raw user text no longer drives the image prompt. A canonical supermarket category + flyer language
+  are derived deterministically (no AI) and injected as positive + negative prompt blocks.
+- Category lock: `lib/ai-lab/hero-category-rules.ts` — 7 categories with trigger/allowed/blocked visuals;
+  `deriveHeroCategory` priority basket > chip > product names > description; `GLOBAL_HERO_NEGATIVE`
+  blocks cosmetics/jewellery/mall/salon/fashion/electronics on every hero.
+- Language lock: `lib/ai-lab/hero-language-rules.ts` — English default; English negatives include
+  "No Hindi text / No Marathi text / No Devanagari script / No Gujarati script"; Marathi only when
+  `flyer.language === "mr"`.
+- Wired into `buildHeroImagePrompt`; removed the old positive enumeration of "beauty/personal care"
+  so non-personal-care heroes never name those outside negatives.
+- UI: AI Lab category chips (locks the hero), helper text, and an 8-point preview checklist. Category
+  strictness is always ON via the lock.
+
+Verified:
+
+- `npx tsc --noEmit` passed.
+- `npm run test` passed: 80 files, 536 tests (22 new), covering all 10 required behaviors.
+- `npm run build` passed.
+
+Remaining: prompt-level lock only (image model can still drift; app renders title/products/footer);
+Hindi flyers use the English text-free image branch; live provider QA not run (no keys here).
+
+## Inventory-First Price Memory + CSV Import - 2026-06-15
+
+What Was Done:
+
+- Inventory is now the store-specific price source. A sale price/MRP/unit entered once in a basket is
+  remembered on the store inventory and auto-fills the next time that product is added to any basket.
+- Deterministic only — no AI. Product-name normalization (`lib/product-normalize.ts`) + matching by
+  image_bank_id → barcode → SKU → normalized name (`lib/inventory-price-memory.ts`).
+- Save-back rules: never overwrite a valid inventory price with a blank; only valid sale price (>0)/
+  MRP (>0)/unit are written; `price_source` + `last_price_updated_at` are stamped; a "Price saved to
+  inventory for next time." toast confirms. Global product library prices are never mutated.
+- CSV import rewritten to MERGE against stored inventory: update matches, create new, skip invalid rows
+  with reasons, and show a summary (processed/created/updated/skipped/needs-review) + "Download sample CSV".
+- Schema forward-compat: `2026_06_inventory_price_memory.sql` adds `barcode`, `image_bank_id`,
+  `price_source`, `last_price_updated_at` to `products` (MVP remembers prices client-side).
+
+Verified:
+
+- `npx tsc --noEmit` passed.
+- `npm run test` passed: 77 files, 514 tests (36 new).
+- `npm run build` passed.
+- E2E (desktop-chrome, dev-preview): inventory-import, inventory, and new inventory-price-memory specs
+  pass; screenshots + `qa-results.json` saved under
+  `artifacts/inventory-first-price-memory-csv-import/`.
+
+## AI Lab Basket-Locked Market House Style Prompt - 2026-06-15
+
+What Was Done:
+
+- Added structured AI Lab hero prompt recipes so basket products/category control the generated hero before market, style controls, user prompt, and seasonal context.
+- Added dominant basket category detection for beauty/personal care, soap/shampoo/hygiene, snacks/biscuits, tea/coffee/breakfast, pantry staples, atta/rice/dal, oil/ghee, dairy/breakfast, cleaning/home care, fresh produce, beverages, festival grocery, monsoon essentials, and mixed hypermarket.
+- Defaulted the image prompt market to India and added explicit Indian supermarket/kirana/hypermarket localization while rejecting global/foreign supermarket looks and fake chain/staff branding.
+- Added internal Alphenta house-style presets: Flash Sale Grocery Energy, Beauty & Hygiene Premium Flash, and Super Savings Ride / Motion Hero. Presets guide quality/composition but user-requested styles still influence mood, palette, lighting, and creative treatment.
+- Strengthened fake-brand safety: generic unbranded Indian FMCG-style pack shapes only, no exact real branded packaging, no fake logos, no invented labels, no store branding.
+- Replaced cleanup regeneration actions with the strict requested set and mapped them to structured reasons: `basket_strict`, `no_brand_logos`, `products_only`, `less_clutter`, `indian_market_style`, `reference_style`, and `title_safe`.
+- Stored cleanup regenerate reason metadata in local generated hero history.
+- Added the future training/fine-tuning roadmap note only; no fine-tuning or training system was built.
+
+Verified:
+
+- Focused AI Lab suite passed: 13 files, 109 tests.
+- `npx tsc --noEmit` passed.
+- `npm run test` passed: 74 files, 483 tests.
+- `npm run build` passed.
+- Dev-preview QA passed at `http://localhost:3004/ai-lab` with deterministic image-provider mocking and prompt-debug output from the real prompt builder.
+
+Artifacts:
+
+- `artifacts/ai-lab-basket-locked-market-house-style/bea-basket-personal-care-generated.png`
+- `artifacts/ai-lab-basket-locked-market-house-style/biscuit-basket-snack-generated.png`
+- `artifacts/ai-lab-basket-locked-market-house-style/regenerate-basket-strict.png`
+- `artifacts/ai-lab-basket-locked-market-house-style/prompt-debug-market-category-style.json`
+- `artifacts/ai-lab-basket-locked-market-house-style/cooked-basket-locked-editor.png`
+- `artifacts/ai-lab-basket-locked-market-house-style/qa-results.json`
+
 ## AI Lab Generated Flyer Palette And Price Color Fix - 2026-06-15
 
 What Was Done:
@@ -411,3 +494,69 @@ Remaining risks:
 ## Next Recommended Task
 
 - Run one final visible-browser MVP pass across Templates, Grid, Products, Text/Date, Store, and Export with a real saved basket before shipping/demo sign-off.
+
+## Latest Update - Playwright + Supabase E2E Harness
+
+- Added Playwright E2E harness under `tests/e2e/` with Supabase DB assertions and Chromium-only project config.
+- Updated `playwright.config.ts` to load `.env.test`, use `NEXT_PUBLIC_APP_URL` with default `http://localhost:3010`, start the dev server through `npm run dev -- -p {port}`, reuse existing servers, and retain screenshots/video/trace on failure.
+- Added required scripts:
+  - `npm run test:e2e`
+  - `npm run test:e2e:headed`
+  - `npm run test:e2e:ui`
+  - `npm run test:e2e:debug`
+  - `npm run test:e2e:report`
+- Added `tests/helpers/supabase-test-client.ts`:
+  - Loads `.env.test`.
+  - Creates service-role admin client.
+  - Refuses to run without `SUPABASE_SERVICE_ROLE_KEY`.
+  - Refuses to run without `E2E_DATABASE_SAFETY_ACK=test-only`.
+  - Refuses explicit production-looking Supabase URLs.
+  - Provides table reads, prefix reads, storage URL checks, auth user creation, inventory seeding, usage log reads, and E2E prefix cleanup.
+- Added `tests/helpers/test-data.ts` with `E2E_ALPHENTA_${Date.now()}` data generation for unique emails, stores, products, baskets, and flyers.
+- Added `.env.test.example` and ignored `.env.test`, Playwright auth/session state, reports, traces, and generated test artifacts.
+- Added stable selectors for auth, nav, store save/fields, basket fields/prices/save, AI Lab generate/use-image, top editor save/export aliases, and basket creation links.
+
+E2E flows covered:
+
+- Auth/login with confirmed test user and `stores.owner_id` DB assertion.
+- Store setup UI with Supabase `stores` row assertions.
+- Inventory backend product creation through authenticated inventory API with `products` row assertions.
+- Basket creation UI with `baskets` and `basket_items` assertions.
+- Basket price reuse source check, with current manual-typed-row UI gap annotated.
+- AI Lab hero generation with mocked provider by default, request body basket/category assertion, and real-provider usage-log smoke gated by `E2E_REAL_AI=true`.
+- Flyer creation from template plus basket auto-load into Studio, then save with `flyers.product_states` assertion.
+- PNG/PDF export download path with flyer export metadata assertion and annotations for missing persisted storage URLs/usage logs.
+- Billing demo plan UI plus backend `/api/credits/use` credit increment assertion.
+- RLS/security check using anon-authenticated user B against user A product/flyer rows.
+- Main module navigation smoke across AI Lab, Templates, Baskets, Inventory, Library, Flyers, Store, Billing.
+- Prompt-builder regression for DAILY_STAPLES category/language lock.
+
+Commands:
+
+- Headed Chrome: `npm run test:e2e:headed`
+- UI mode: `npm run test:e2e:ui`
+- Debug mode: `npm run test:e2e:debug`
+- Report: `npm run test:e2e:report`
+- Real AI smoke: set `E2E_REAL_AI=true` in `.env.test`, then run `npm run test:e2e -- --project=chromium --grep "real AI"`
+
+Mocked vs real:
+
+- Normal E2E uses a mocked AI provider route for AI Lab image generation so tests do not spend provider credits.
+- Supabase auth, route handlers, DB rows, RLS, baskets, flyers, store updates, credits, and exports are real against the configured test Supabase project.
+- Real AI provider smoke is opt-in only with `E2E_REAL_AI=true`.
+
+Verification:
+
+- `npm run test -- tests/helpers` passed: 2 files / 6 tests.
+- `npx tsc --noEmit` passed.
+- `npm run test` passed: 82 files / 542 tests.
+- `npx playwright install chromium` completed successfully.
+- `npm run test:e2e -- --project=chromium` refused to run because `.env.test` is missing, with the expected safety error: `E2E tests require a test Supabase project. Refusing to run on production.`
+- `npm run build` passed.
+
+Remaining untested or partially asserted flows:
+
+- A real `.env.test` local/test Supabase project is still needed to execute the full E2E suite.
+- Inventory manual product creation UI is not fully backend-backed yet; current E2E verifies the authenticated backend import path and DB row.
+- Export does not currently persist `png_url`/`pdf_url` storage URLs or `usage_log` download rows; E2E annotates these gaps while asserting flyer export metadata.
+- Basket price reuse is currently strongest for catalog/library picked products, not manually typed custom rows.

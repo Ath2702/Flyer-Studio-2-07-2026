@@ -406,6 +406,11 @@ function remoteRowToListItem(row: FlyerListRow, local?: FlyerListItem): FlyerLis
   }
 }
 
+// Cap the My Flyers list so a store with a large history never loads an unbounded payload
+// (each row carries heavy zones/product_states JSONB). Most-recent first. Full "Load more"
+// pagination is a follow-up; this bounds the worst case for scale.
+const FLYER_LIST_LIMIT = 200
+
 export async function listUserFlyers(): Promise<FlyerListItem[]> {
   const localDrafts = listLocalFlyerDrafts()
   const supabase = getBrowserSupabase()
@@ -418,6 +423,7 @@ export async function listUserFlyers(): Promise<FlyerListItem[]> {
     .from("flyers")
     .select("id, title, status, created_at, updated_at, template_id, language, header_image_url, png_url, pdf_url, product_states, last_exported_at, last_downloaded_at, last_shared_at, last_printed_at, last_export_format, export_count, zones, templates(name, slug, preview_image_url)")
     .eq("store_id", storeId)
+    .limit(FLYER_LIST_LIMIT)
     .order("updated_at", { ascending: false })
 
   let data: unknown = fullResult.data
@@ -428,6 +434,7 @@ export async function listUserFlyers(): Promise<FlyerListItem[]> {
       .from("flyers")
       .select("id, title, status, created_at, updated_at, template_id, language, header_image_url, png_url, pdf_url, zones, templates(name, slug, preview_image_url)")
       .eq("store_id", storeId)
+      .limit(FLYER_LIST_LIMIT)
       .order("updated_at", { ascending: false })
     data = fallbackResult.data
     error = fallbackResult.error

@@ -85,6 +85,7 @@ describe("flyer database and local history helpers", () => {
     const flyersQuery = {
       select: vi.fn(() => flyersQuery),
       eq: vi.fn(() => flyersQuery),
+      limit: vi.fn(() => flyersQuery),
       order: vi.fn(async () => ({
         data: [
           {
@@ -131,11 +132,13 @@ describe("flyer database and local history helpers", () => {
     const fullQuery = {
       select: vi.fn(() => fullQuery),
       eq: vi.fn(() => fullQuery),
+      limit: vi.fn(() => fullQuery),
       order: vi.fn(async () => ({ data: null, error: { message: "column last_exported_at does not exist" } })),
     }
     const fallbackQuery = {
       select: vi.fn(() => fallbackQuery),
       eq: vi.fn(() => fallbackQuery),
+      limit: vi.fn(() => fallbackQuery),
       order: vi.fn(async () => ({
         data: [
           {
@@ -417,6 +420,7 @@ describe("flyer database and local history helpers", () => {
     const flyersQuery = {
       select: vi.fn(() => flyersQuery),
       eq: vi.fn(() => flyersQuery),
+      limit: vi.fn(() => flyersQuery),
       order: vi.fn(async () => ({
         data: [
           {

@@ -25,7 +25,7 @@ export async function GET(request: Request) {
 
   let query = supabase
     .from("image_bank")
-    .select("id, created_at, canonical_name, display_name, brand, category, image_url, aliases, variants", { count: "exact" })
+    .select("id, created_at, canonical_name, display_name, brand, category, image_url, aliases, variants")
     .order("display_name", { ascending: true })
 
   if (category) query = query.eq("category", category)
@@ -63,12 +63,11 @@ export async function GET(request: Request) {
           .join(",")
       )
     }
-    query = query.limit(MAX_SEARCH_CANDIDATES)
   }
 
   query = query.limit(MAX_SEARCH_CANDIDATES)
 
-  const { data, count, error } = await query
+  const { data, error } = await query
   if (error) {
     // PostgREST returns "range not satisfiable" when offset passes the last
     // row (e.g. Load More raced a narrower filter) — treat as an empty page.
@@ -78,20 +77,17 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
-  const rankedResults = rawQuery
-    ? searchImageBankItems(
-        (data ?? []).map((row) => ({ ...row, source: "system" as const })),
-        { query: rawQuery, category, brand, source: "system", brandPriority: "branded-first" }
-      ).slice(offset, offset + limit)
-    : sortImageBankResults(
-        (data ?? []).map((row) => ({ ...row, source: "system" as const })),
-        "",
-        { category, brand, source: "system", brandPriority: "branded-first" }
-      ).slice(offset, offset + limit)
+  // Rank/sort once over the fetched candidates, then paginate in memory. `count` is the number
+  // of ranked matches (what the client paginates over) — so we no longer need a separate
+  // `count: "exact"` DB scan on every search, which is wasted work at scale.
+  const rows = (data ?? []).map((row) => ({ ...row, source: "system" as const }))
+  const ranked = rawQuery
+    ? searchImageBankItems(rows, { query: rawQuery, category, brand, source: "system", brandPriority: "branded-first" })
+    : sortImageBankResults(rows, "", { category, brand, source: "system", brandPriority: "branded-first" })
 
   return NextResponse.json({
-    results: rankedResults,
-    count: count ?? data?.length ?? 0,
+    results: ranked.slice(offset, offset + limit),
+    count: ranked.length,
     offset,
     limit,
   })

@@ -2,9 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { createClient } from "@supabase/supabase-js"
 import { POST } from "@/app/api/remove-bg/route"
+import { getServerSupabase } from "@/lib/supabase/server"
 
 vi.mock("@supabase/supabase-js", () => ({
   createClient: vi.fn(),
+}))
+vi.mock("@/lib/supabase/server", () => ({
+  getServerSupabase: vi.fn(),
 }))
 
 describe("remove-bg route", () => {
@@ -21,12 +25,25 @@ describe("remove-bg route", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
     process.env.REMOVE_BG_API_KEY = originalRemoveBgKey
     process.env.NEXT_PUBLIC_SUPABASE_URL = originalSupabaseUrl
     process.env.SUPABASE_SERVICE_ROLE_KEY = originalServiceRoleKey
   })
 
+  it("rejects unauthenticated callers with 401", async () => {
+    vi.mocked(getServerSupabase).mockReturnValue({
+      auth: { getUser: async () => ({ data: { user: null } }) },
+    } as never)
+
+    const response = await POST({ formData: async () => new FormData() } as Request)
+
+    expect(response.status).toBe(401)
+  })
+
   it("uploads the remove.bg PNG result to Supabase storage and returns its public URL", async () => {
+    // Dev-preview bypass lets the test exercise the happy path without a real session.
+    vi.stubEnv("NEXT_PUBLIC_DEV_PREVIEW", "1")
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({

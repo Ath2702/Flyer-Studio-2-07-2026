@@ -1,9 +1,10 @@
 "use client"
 
-import { useEffect, useState, type MouseEvent } from "react"
-import { ArrowLeft, ChevronDown, Download, Eye, Redo2, Save, Settings, Undo2 } from "lucide-react"
+import { useCallback, useEffect, useState, type MouseEvent } from "react"
+import { ArrowLeft, ChevronDown, Download, Eye, Loader2, Redo2, Save, Settings, Undo2 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 
 import { LanguageSwitcher } from "@/components/editor/LanguageSwitcher"
 import { RightPanel } from "@/components/editor/RightPanel"
@@ -11,60 +12,78 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { APP_BRAND } from "@/lib/brand"
-import { captureFlyerCanvas } from "@/lib/canvas-export"
+import { exportFlyerAsJpg, exportFlyerAsPdf, exportFlyerAsPng, exportPreparingMessage, shareFlyerToWhatsApp, type ExportPreparingKind } from "@/lib/canvas-export"
 import { useEditorStore } from "@/lib/editor-store"
-import { getPaperDimensions } from "@/lib/flyer"
+import { recordFlyerExportMetadata, type FlyerExportAction, type FlyerExportFormat } from "@/lib/flyer-db"
 import { exportFilename, useLang } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
+import { toast } from "sonner"
 
 interface TopEditorBarProps {
   title: string
   onTitleChange: (title: string) => void
 }
 
-function downloadDataUrl(dataUrl: string, filename: string) {
-  const anchor = document.createElement("a")
-  anchor.href = dataUrl
-  anchor.download = filename
-  anchor.click()
-}
+type ExportShortcutScope = "whatsapp" | "print"
+type ActiveExport = { kind: ExportPreparingKind; scope: ExportShortcutScope }
 
 export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
+  const router = useRouter()
   const [previewing, setPreviewing] = useState(false)
   const [leaveGuardOpen, setLeaveGuardOpen] = useState(false)
+  const [exporting, setExporting] = useState<ActiveExport | null>(null)
   const undo = useEditorStore((state) => state.undo)
   const redo = useEditorStore((state) => state.redo)
   const save = useEditorStore((state) => state.save)
+  const setStoreTitle = useEditorStore((state) => state.setTitle)
+  const flyerId = useEditorStore((state) => state.flyerId)
+  const zones = useEditorStore((state) => state.zones)
+  const productStates = useEditorStore((state) => state.productStates)
   const undoCount = useEditorStore((state) => state.undoStack.length)
   const redoCount = useEditorStore((state) => state.redoStack.length)
   const isDirty = useEditorStore((state) => state.isDirty)
+  const saveStatus = useEditorStore((state) => state.saveStatus)
   const paperSize = useEditorStore((state) => state.paperSize)
   const lang = useLang()
+  const needsLeaveGuard = isDirty
 
   function navigateToTemplates() {
-    window.location.href = "/templates"
+    router.push("/templates")
   }
 
   function requestLeave(event?: MouseEvent) {
     event?.preventDefault()
-    if (isDirty) {
+    if (needsLeaveGuard) {
       setLeaveGuardOpen(true)
       return
     }
     navigateToTemplates()
   }
 
-  function saveAndLeave() {
-    save()
+  async function saveAndLeave() {
+    const saved = await save({ createVersion: true, reason: "manual" })
+    if (!saved) {
+      toast.error("Saved locally. Server save failed.")
+      return
+    }
     setLeaveGuardOpen(false)
     navigateToTemplates()
   }
 
   function leaveWithoutSaving() {
-    useEditorStore.setState({ isDirty: false })
+    useEditorStore.setState({ isDirty: false, saveStatus: "saved" })
     setLeaveGuardOpen(false)
     navigateToTemplates()
   }
+
+  const handleManualSave = useCallback(async () => {
+    const saved = await save({ createVersion: true, reason: "manual" })
+    if (saved) {
+      toast.success("Flyer saved.")
+      return
+    }
+    toast.error("Saved locally. Server save failed.")
+  }, [save])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -73,7 +92,7 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
 
       if (event.key.toLowerCase() === "s") {
         event.preventDefault()
-        save()
+        void handleManualSave()
       }
       if (event.key.toLowerCase() === "z" && event.shiftKey) {
         event.preventDefault()
@@ -86,21 +105,21 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
 
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [redo, save, undo])
+  }, [handleManualSave, redo, undo])
 
   useEffect(() => {
     function onBeforeUnload(event: BeforeUnloadEvent) {
-      if (!isDirty) return
+      if (!needsLeaveGuard) return
       event.preventDefault()
       event.returnValue = ""
     }
 
     window.addEventListener("beforeunload", onBeforeUnload)
     return () => window.removeEventListener("beforeunload", onBeforeUnload)
-  }, [isDirty])
+  }, [needsLeaveGuard])
 
   useEffect(() => {
-    if (!isDirty) return
+    if (!needsLeaveGuard) return
 
     window.history.pushState({ studioLeaveGuard: true }, "", window.location.href)
     function onPopState() {
@@ -110,30 +129,90 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
 
     window.addEventListener("popstate", onPopState)
     return () => window.removeEventListener("popstate", onPopState)
-  }, [isDirty])
+  }, [needsLeaveGuard])
 
   useEffect(() => {
-    document.body.classList.toggle("export-rendering", previewing)
-    return () => document.body.classList.remove("export-rendering")
+    document.body.classList.toggle("flyer-previewing", previewing)
+    if (previewing) {
+      window.dispatchEvent(new Event("shelfsnap:canvas-fit-page"))
+    }
+    return () => document.body.classList.remove("flyer-previewing")
   }, [previewing])
 
-  async function exportImage(format: "png" | "jpg") {
-    const dataUrl = await captureFlyerCanvas(format)
-    if (dataUrl) downloadDataUrl(dataUrl, exportFilename(title || "alphenta-flyer", lang, format))
+  function currentSnapshot() {
+    return zones ? { zones, productStates } : undefined
   }
 
-  async function exportPdf() {
-    const dataUrl = await captureFlyerCanvas("png")
-    if (!dataUrl) return
+  async function recordExport(action: FlyerExportAction, format: FlyerExportFormat) {
+    const recorded = await recordFlyerExportMetadata(flyerId, { action, format, snapshot: currentSnapshot() })
+    if (!recorded) {
+      toast.error("Downloaded, but could not update My Flyers status. Please save again.")
+      return false
+    }
+    const label = action === "shared" ? "Shared" : action === "printed" ? "Print export ready" : `${format.toUpperCase()} downloaded`
+    toast.success(`${label}. Saved to My Flyers.`)
+    return true
+  }
 
-    const dimensions = getPaperDimensions(paperSize)
-    const { jsPDF } = await import("jspdf")
-    const pdf = new jsPDF({ format: [dimensions.width, dimensions.height], unit: "px", hotfixes: ["px_scaling"] })
-    pdf.addImage(dataUrl, "PNG", 0, 0, dimensions.width, dimensions.height)
-    pdf.save(exportFilename(title || "alphenta-flyer", lang, "pdf"))
+  async function exportImage(format: "png" | "jpg", action: FlyerExportAction = "downloaded") {
+    if (exporting) return
+    setExporting({ kind: format, scope: action === "printed" ? "print" : "whatsapp" })
+    try {
+      const filename = exportFilename(title || "alphenta-flyer", lang, format)
+      const success = format === "png"
+        ? await exportFlyerAsPng({ filename })
+        : await exportFlyerAsJpg({ filename })
+      if (success) await recordExport(action, format)
+    } catch {
+      toast.error("Export failed. Please try again.")
+    } finally {
+      setExporting(null)
+    }
+  }
+
+  async function downloadPdf() {
+    if (exporting) return
+    setExporting({ kind: "pdf", scope: "print" })
+    try {
+      const success = await exportFlyerAsPdf({ filename: exportFilename(title || "alphenta-flyer", lang, "pdf"), paperSize })
+      if (success) await recordExport("printed", "pdf")
+    } catch {
+      toast.error("Export failed. Please try again.")
+    } finally {
+      setExporting(null)
+    }
+  }
+
+  async function shareWhatsApp() {
+    if (exporting) return
+    setExporting({ kind: "share", scope: "whatsapp" })
+    try {
+      const result = await shareFlyerToWhatsApp({ filename: exportFilename(title || "alphenta-flyer", lang, "jpg"), title: title || "Flyer Studio flyer" })
+      if (result) {
+        await recordExport(result === "shared" ? "shared" : "downloaded", "jpg")
+      }
+    } catch {
+      toast.error("Share failed. Please try again.")
+    } finally {
+      setExporting(null)
+    }
+  }
+
+  function exportMenuLabel(kind: ExportPreparingKind, scope: ExportShortcutScope, label: string) {
+    return exporting?.kind === kind && exporting.scope === scope ? exportPreparingMessage(kind) : label
   }
 
   return (
+    <>
+    {previewing ? (
+      <button
+        type="button"
+        className="fixed right-4 top-4 z-50 rounded-lg bg-zinc-950 px-3 py-2 text-sm font-semibold text-white shadow-lg hover:bg-zinc-800"
+        onClick={() => setPreviewing(false)}
+      >
+        Close preview
+      </button>
+    ) : null}
     <header className="editor-chrome flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white px-3 py-2 lg:flex-nowrap">
       <div className="flex min-w-0 items-center gap-2.5">
         <button type="button" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-muted" aria-label="Back to templates" onClick={requestLeave}>
@@ -145,9 +224,29 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
           </div>
           <span className="hidden text-xs font-bold text-zinc-900 2xl:inline">{APP_BRAND.shortName}</span>
         </div>
-        <input className="min-w-0 bg-transparent text-sm font-semibold text-zinc-900 outline-none sm:w-44 lg:w-48 xl:w-52" value={title} onChange={(event) => onTitleChange(event.target.value)} aria-label="Flyer title" />
-        <span className={isDirty ? "rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" : "rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700"}>
-          {isDirty ? "Editing" : "Saved"}
+        <input
+          className="min-w-0 bg-transparent text-sm font-semibold text-zinc-900 outline-none sm:w-44 lg:w-48 xl:w-52"
+          value={title}
+          onChange={(event) => {
+            onTitleChange(event.target.value)
+            setStoreTitle(event.target.value)
+          }}
+          aria-label="Flyer title"
+        />
+        <span
+          className={
+            saveStatus === "failed"
+              ? "rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700"
+              : saveStatus === "saving"
+                ? "rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800"
+              : saveStatus === "saved-local"
+                ? "rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700"
+                : isDirty
+                  ? "rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800"
+                  : "rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700"
+          }
+        >
+          {saveStatus === "failed" ? "Save failed" : saveStatus === "saving" ? "Saving..." : saveStatus === "saved-local" ? "Saved locally" : isDirty ? "Unsaved changes" : "Saved"}
         </span>
         <LanguageSwitcher className="shrink-0 [&_button]:px-2 [&_button]:text-xs" />
       </div>
@@ -174,32 +273,41 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
         <Button type="button" size="icon-sm" variant="outline" disabled={redoCount === 0} onClick={redo} title="Redo">
           <Redo2 />
         </Button>
-        <Button type="button" size="sm" variant="outline" onClick={save}>
+        <Button type="button" size="sm" variant="outline" onClick={() => void handleManualSave()}>
           <Save /> Save
         </Button>
         <Button type="button" size="sm" variant={previewing ? "secondary" : "outline"} onClick={() => setPreviewing((current) => !current)}>
           <Eye /> Preview
         </Button>
-        <details className="relative">
-          <summary className="list-none">
-            <Button type="button" size="sm" className="bg-green-600 hover:bg-green-700">
-              <Download /> WhatsApp <ChevronDown className="size-4" />
-            </Button>
+        <details className="relative" data-testid="top-whatsapp-menu">
+          <summary
+            className={cn(buttonVariants({ size: "sm" }), "list-none bg-green-600 text-white hover:bg-green-700", exporting && "pointer-events-none opacity-50")}
+            aria-disabled={Boolean(exporting)}
+            onClick={(event) => {
+              if (exporting) event.preventDefault()
+            }}
+          >
+            {exporting?.scope === "whatsapp" ? <Loader2 className="animate-spin" /> : <Download />} WhatsApp <ChevronDown className="size-4" />
           </summary>
           <div className="absolute right-0 z-40 mt-2 grid min-w-32 gap-1 rounded-lg border bg-popover p-1 text-sm shadow-md">
-            <button type="button" data-testid="top-export-whatsapp-png" className="rounded-md px-3 py-2 text-left hover:bg-accent" onClick={() => exportImage("png")}>PNG</button>
-            <button type="button" data-testid="top-export-whatsapp-jpg" className="rounded-md px-3 py-2 text-left hover:bg-accent" onClick={() => exportImage("jpg")}>JPG</button>
+            <button type="button" data-testid="top-export-whatsapp-png" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => exportImage("png")}>{exportMenuLabel("png", "whatsapp", "PNG")}</button>
+            <button type="button" data-testid="top-export-whatsapp-jpg" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => exportImage("jpg")}>{exportMenuLabel("jpg", "whatsapp", "JPG")}</button>
+            <button type="button" data-testid="top-export-whatsapp-share" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={shareWhatsApp}>{exportMenuLabel("share", "whatsapp", "Share")}</button>
           </div>
         </details>
-        <details className="relative">
-          <summary className="list-none">
-            <Button type="button" size="sm" className="bg-black hover:bg-black/85">
-              <Download /> Print <ChevronDown className="size-4" />
-            </Button>
+        <details className="relative" data-testid="top-print-menu">
+          <summary
+            className={cn(buttonVariants({ size: "sm" }), "list-none bg-black text-white hover:bg-black/85", exporting && "pointer-events-none opacity-50")}
+            aria-disabled={Boolean(exporting)}
+            onClick={(event) => {
+              if (exporting) event.preventDefault()
+            }}
+          >
+            {exporting?.scope === "print" ? <Loader2 className="animate-spin" /> : <Download />} Print <ChevronDown className="size-4" />
           </summary>
           <div className="absolute right-0 z-40 mt-2 grid min-w-32 gap-1 rounded-lg border bg-popover p-1 text-sm shadow-md">
-            <button type="button" data-testid="top-export-print-pdf" className="rounded-md px-3 py-2 text-left hover:bg-accent" onClick={exportPdf}>PDF</button>
-            <button type="button" data-testid="top-export-print-png" className="rounded-md px-3 py-2 text-left hover:bg-accent" onClick={() => exportImage("png")}>PNG</button>
+            <button type="button" data-testid="top-export-print-pdf" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={downloadPdf}>{exportMenuLabel("pdf", "print", "PDF")}</button>
+            <button type="button" data-testid="top-export-print-png" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => exportImage("png", "printed")}>{exportMenuLabel("png", "print", "PNG")}</button>
           </div>
         </details>
         <Link href="/billing" className={cn(buttonVariants({ size: "sm" }), "bg-[#ED1648] text-white hover:bg-[#c70f39]")}>
@@ -217,12 +325,13 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setLeaveGuardOpen(false)}>Cancel</Button>
             <Button type="button" variant="outline" onClick={leaveWithoutSaving}>Don&apos;t save</Button>
-            <Button type="button" onClick={saveAndLeave}>
+            <Button type="button" onClick={() => void saveAndLeave()}>
               <Save /> Save flyer
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </header>
+    </>
   )
 }

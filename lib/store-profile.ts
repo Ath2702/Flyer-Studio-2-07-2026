@@ -2,9 +2,10 @@
 
 import React from "react"
 
+import { getCurrencySymbol } from "@/lib/currency"
 import type { Lang } from "@/lib/types"
 
-export type StoreCurrency = "INR" | "USD" | "AED" | "GBP"
+export type StoreCurrency = "INR" | "USD" | "AED" | "GBP" | "EUR"
 
 export interface StoreProfile {
   name: string
@@ -19,12 +20,14 @@ export interface StoreProfile {
   address_mr?: string
   city?: string
   pincode?: string
+  country_code: string
   primary_color: string
   accent_color: string
   default_paper_size: "A5" | "A4" | "A3"
   default_language: Lang
   price_code: string
   currency: StoreCurrency
+  currency_symbol: string
   disclaimer: string
 }
 
@@ -34,12 +37,14 @@ export const DEFAULT_PROFILE: StoreProfile = {
   name: "My Store",
   whatsapp_number: "+91 ",
   address: "",
+  country_code: "IN",
   primary_color: "#ED1648",
   accent_color: "#FFD700",
   default_paper_size: "A4",
   default_language: "en",
   price_code: "MRP",
   currency: "INR",
+  currency_symbol: "₹",
   disclaimer:
     "Offers valid during the specified dates. Prices subject to change. While stocks last. Images for illustration only.",
 }
@@ -55,7 +60,9 @@ function getBrowserStorage() {
 }
 
 function normalizeProfile(profile: Partial<StoreProfile>): StoreProfile {
-  const defaultLanguage: Lang = profile.default_language === "mr" ? "mr" : "en"
+  const defaultLanguage: Lang = profile.default_language === "mr" || profile.default_language === "hi" ? profile.default_language : "en"
+  const currency = profile.currency ?? DEFAULT_PROFILE.currency
+  const countryCode = profile.country_code?.trim().toUpperCase() || (currency === "INR" ? "IN" : DEFAULT_PROFILE.country_code)
 
   return {
     ...DEFAULT_PROFILE,
@@ -66,8 +73,11 @@ function normalizeProfile(profile: Partial<StoreProfile>): StoreProfile {
     tagline_mr: profile.tagline_mr?.slice(0, 100),
     address: profile.address?.slice(0, 250) ?? DEFAULT_PROFILE.address,
     address_mr: profile.address_mr?.slice(0, 250),
+    country_code: countryCode.slice(0, 2),
     default_language: defaultLanguage,
     price_code: (profile.price_code || DEFAULT_PROFILE.price_code).slice(0, 4),
+    currency,
+    currency_symbol: (profile.currency_symbol || getCurrencySymbol(currency)).slice(0, 8),
     disclaimer: (profile.disclaimer || DEFAULT_PROFILE.disclaimer).slice(0, 300),
   }
 }

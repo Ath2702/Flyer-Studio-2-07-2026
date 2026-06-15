@@ -9,10 +9,10 @@ import { cn } from "@/lib/utils"
 const tools: Array<{ tool: ActiveTool; label: string; Icon: typeof ShoppingBag }> = [
   { tool: "templates", label: "Templates", Icon: LayoutGrid },
   { tool: "products", label: "Products", Icon: ShoppingBag },
+  { tool: "grid", label: "Grid", Icon: Grid3X3 },
   { tool: "images", label: "Images", Icon: ImageIcon },
   { tool: "text", label: "Text", Icon: Type },
   { tool: "colors", label: "Colors", Icon: Palette },
-  { tool: "grid", label: "Grid", Icon: Grid3X3 },
   { tool: "store", label: "Store", Icon: Store },
   { tool: "export", label: "Export", Icon: Download },
 ]

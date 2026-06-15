@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { Loader2, Search, Sparkles } from "lucide-react"
 import { toast } from "sonner"
 
-import { CategoryFilter } from "@/components/templates-browser/CategoryFilter"
+import { CompactTemplateFilters } from "@/components/templates-browser/CategoryFilter"
 import { TemplateCard } from "@/components/templates-browser/TemplateCard"
 import { TabsHeader, type TemplatesTab } from "@/components/templates-browser/TabsHeader"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -14,21 +14,32 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { isStoreProfileComplete } from "@/lib/is-store-profile-complete"
+import { useLocalEntitlements } from "@/lib/billing/entitlements"
 import { sampleFlyers } from "@/lib/sample-data"
-import { AI_TEMPLATES_KEY, getAllTemplates } from "@/lib/sample-templates"
+import { AI_TEMPLATES_KEY, getTemplates, getTemplateVisibilityDiagnostics, type TemplateLanguageFilter } from "@/lib/sample-templates"
+import { fetchSupabaseTemplates } from "@/lib/supabase-templates"
 import { useStoreProfile } from "@/lib/store-profile"
+import { PRODUCT_CATEGORIES, QUICK_TEMPLATE_FILTERS } from "@/lib/template-taxonomy"
 
 const ENABLE_AI_TEMPLATE_GENERATOR = false
-
-const categoryMap: Record<string, string> = {
-  New: "new",
-  "Best Picks": "best-picks",
-  Festival: "festival",
-  "Weekend Offer": "weekend-offer",
-  "Combo Offer": "combo-offer",
-  "Limited Time": "limited-time",
-  Trending: "trending",
-}
+const VISIBLE_CAMPAIGN_FILTERS = [
+  { value: "weekend-offer", label: "Weekend" },
+  { value: "daily-offer", label: "Daily" },
+  { value: "festival-offer", label: "Festival" },
+  { value: "flash-sale", label: "Flash Sale" },
+  { value: "special-offer", label: "Special" },
+] as const
+const MORE_CAMPAIGN_FILTERS = [
+  { value: "sunday-offer", label: "Sunday Offer" },
+  { value: "weekly-offer", label: "Weekly Offer" },
+  { value: "monthly-stock-up", label: "Monthly Stock-Up" },
+  { value: "seasonal-offer", label: "Seasonal Offer" },
+  { value: "special-day-offer", label: "Special Day Offer" },
+] as const
+const PRODUCT_FILTERS = PRODUCT_CATEGORIES.filter((category) => category.value !== "general-grocery").map((category) => ({
+  value: category.value,
+  label: category.shortLabel,
+}))
 
 function normalizeTab(value: string | null): TemplatesTab {
   if (value === "flyers") return "flyers"
@@ -119,8 +130,13 @@ function AiTemplateGenerator() {
 function StoreSetupBanner() {
   const router = useRouter()
   const profile = useStoreProfile()
+  const [ready, setReady] = useState(false)
 
-  if (isStoreProfileComplete(profile)) return null
+  useEffect(() => {
+    setReady(true)
+  }, [])
+
+  if (!ready || isStoreProfileComplete(profile)) return null
 
   return (
     <Alert className="mb-5 border-yellow-200 bg-yellow-50 text-yellow-950">
@@ -136,18 +152,30 @@ function StoreSetupBanner() {
 
 export function TemplatesBrowser() {
   const router = useRouter()
+  const { state: entitlementState } = useLocalEntitlements()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const [query, setQuery] = useState("")
-  const [category, setCategory] = useState("All")
-  const [languageFilter, setLanguageFilter] = useState<"all" | "en" | "mr">("all")
-  const [templates, setTemplates] = useState(() => getAllTemplates())
+  const [campaignType, setCampaignType] = useState<string | null>(null)
+  const [productCategory, setProductCategory] = useState<string | null>(null)
+  const [quickFilter, setQuickFilter] = useState<string | null>(null)
+  const [languageFilter, setLanguageFilter] = useState<TemplateLanguageFilter>("en")
+  // Bumped on AI-template / storage events so the memoized list re-reads localStorage.
+  const [refreshKey, setRefreshKey] = useState(0)
+  // `hydrated` stays false through the server render AND the first client render, so both
+  // produce the same (localStorage-free) list and there is no hydration mismatch. After
+  // mount it flips true, enabling the Supabase/AI (localStorage) sources.
+  const [hydrated, setHydrated] = useState(false)
   const activeTab = normalizeTab(searchParams.get("tab"))
 
   useEffect(() => {
-    const refreshTemplates = () => setTemplates(getAllTemplates())
+    const refreshTemplates = () => setRefreshKey((key) => key + 1)
 
-    refreshTemplates()
+    setHydrated(true)
+    // Supabase templates are the source of truth when available; fetchSupabaseTemplates
+    // caches them and fires "templates-changed", which re-reads the list.
+    void fetchSupabaseTemplates()
+
     window.addEventListener("templates-changed", refreshTemplates)
     window.addEventListener("storage", refreshTemplates)
     return () => {
@@ -157,15 +185,37 @@ export function TemplatesBrowser() {
   }, [])
 
   const filtered = useMemo(() => {
-    return templates.filter((template) => {
-      const categoryKey = categoryMap[category]
-      const matchesCategory = category === "All" || category === "Supermarket" || template.category === categoryKey || template.tags.includes(categoryKey)
-      const matchesQuery = `${template.name} ${template.description} ${template.tags.join(" ")}`.toLowerCase().includes(query.toLowerCase())
-      const supportedLanguages = template.supportedLanguages ?? ["en"]
-      const matchesLanguage = languageFilter === "all" || supportedLanguages.includes(languageFilter)
-      return matchesCategory && matchesQuery && matchesLanguage
+    return getTemplates({
+      language: languageFilter,
+      campaignType: campaignType ?? undefined,
+      productCategory: productCategory ?? undefined,
+      quickFilter: quickFilter ?? undefined,
+      search: query,
+      dynamic: hydrated,
     })
-  }, [category, languageFilter, query, templates])
+    // refreshKey intentionally re-runs the read when AI/Supabase templates change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campaignType, productCategory, quickFilter, languageFilter, query, refreshKey, hydrated])
+
+  const diagnostics = useMemo(() => {
+    return getTemplateVisibilityDiagnostics({
+      language: languageFilter,
+      campaignType: campaignType ?? undefined,
+      productCategory: productCategory ?? undefined,
+      quickFilter: quickFilter ?? undefined,
+      search: query,
+      dynamic: hydrated,
+    })
+    // refreshKey intentionally re-runs the read when AI/Supabase templates change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campaignType, productCategory, quickFilter, languageFilter, query, refreshKey, hydrated])
+
+  useEffect(() => {
+    const isLocalPreview = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+    if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_DEV_PREVIEW !== "1" && !isLocalPreview) return
+    ;(window as typeof window & { __templateVisibilityDiagnostics?: typeof diagnostics }).__templateVisibilityDiagnostics = diagnostics
+    console.info("Template visibility diagnostics", diagnostics)
+  }, [diagnostics])
 
   function setTab(tab: TemplatesTab) {
     const params = new URLSearchParams(searchParams.toString())
@@ -181,28 +231,38 @@ export function TemplatesBrowser() {
         <>
           <StoreSetupBanner />
           {ENABLE_AI_TEMPLATE_GENERATOR ? <AiTemplateGenerator /> : null}
-          <div className="mx-auto mb-5 flex max-w-xl items-center gap-2 rounded-[8px] border bg-background px-3">
+          {entitlementState.plan === "pro" ? (
+            <div className="mb-5 flex items-center justify-between gap-3 rounded-[8px] border border-[#FCA5A5] bg-[#FFF1F3] p-4">
+              <div className="min-w-0">
+                <div className="text-sm font-black text-[#9F1239]">AI Lab</div>
+                <div className="text-xs font-semibold text-[#9F1239]/75">Create a flyer from a saved basket in one flow.</div>
+              </div>
+              <Button type="button" onClick={() => router.push("/ai-lab")} className="bg-[#ED1648] text-white hover:bg-[#C8103A]">
+                <Sparkles className="size-4" aria-hidden /> Open AI Lab
+              </Button>
+            </div>
+          ) : null}
+          <div className="mx-auto mb-3 flex h-9 max-w-xl items-center gap-2 rounded-[8px] border border-[#E5E7EB] bg-white px-3">
             <Search className="size-4 text-muted-foreground" />
             <Input className="border-0 shadow-none focus-visible:ring-0" placeholder="Search templates..." value={query} onChange={(event) => setQuery(event.target.value)} />
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <CategoryFilter active={category} onChange={setCategory} />
-            <label className="flex items-center gap-2 text-sm font-semibold">
-              Language
-              <select
-                className="h-9 rounded-[8px] border bg-background px-3 text-sm"
-                value={languageFilter}
-                onChange={(event) => setLanguageFilter(event.target.value as "all" | "en" | "mr")}
-              >
-                <option value="all">All</option>
-                <option value="en">English</option>
-                <option value="mr">Marathi</option>
-              </select>
-            </label>
-          </div>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {filtered.map((template) => (
-              <TemplateCard key={template.slug} template={template} />
+          <CompactTemplateFilters
+            visibleCampaigns={VISIBLE_CAMPAIGN_FILTERS}
+            moreCampaigns={MORE_CAMPAIGN_FILTERS}
+            productCategories={PRODUCT_FILTERS}
+            quickFilters={QUICK_TEMPLATE_FILTERS}
+            campaignType={campaignType}
+            productCategory={productCategory}
+            quickFilter={quickFilter}
+            languageFilter={languageFilter}
+            onCampaignChange={setCampaignType}
+            onProductCategoryChange={setProductCategory}
+            onQuickFilterChange={setQuickFilter}
+            onLanguageChange={(value) => setLanguageFilter(value as TemplateLanguageFilter)}
+          />
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {filtered.map((template, index) => (
+              <TemplateCard key={template.slug} template={template} priority={index < 4} />
             ))}
           </div>
         </>

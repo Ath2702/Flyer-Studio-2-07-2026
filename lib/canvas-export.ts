@@ -2,105 +2,381 @@
 
 import { toast } from "sonner"
 
-import { PLAN_LIMITS, type Plan } from "@/lib/plan"
+import {
+  CLEAN_EXPORT_STARTER_MESSAGE,
+  GROWTH_CLEAN_LIMIT_MESSAGE,
+  getEntitlements,
+  incrementExportUsage,
+  readLocalEntitlementState,
+  type ExportUsageKind,
+} from "@/lib/billing/entitlements"
+import { getPaperDimensions } from "@/lib/flyer"
+import type { PaperSize } from "@/lib/types"
 
-export async function waitForCanvasImages(node: HTMLElement) {
+type WatermarkMode = "auto" | "clean"
+type ExportImageFormat = "png" | "jpg"
+export type ExportPreparingKind = ExportImageFormat | "pdf" | "share"
+
+type ExportUsageResolution = {
+  usageKind: ExportUsageKind
+  forceWatermark: boolean
+}
+
+type ExportModeState = {
+  wasExportRendering: boolean
+  injectedWatermark?: HTMLElement
+  overlay?: HTMLElement
+}
+
+const EXPORT_WATERMARK_TEXT = "CREATED WITH FLYER STUDIO"
+const EXPORT_PREPARING_OVERLAY_ID = "shelfsnap-export-preparing-overlay"
+
+export function exportPreparingMessage(kind: ExportPreparingKind) {
+  if (kind === "share") return "Preparing WhatsApp share..."
+  return `Preparing ${kind.toUpperCase()}...`
+}
+
+function waitWithTimeout<T>(promise: Promise<T>, timeoutMs: number) {
+  return Promise.race([
+    promise,
+    new Promise<T>((resolve) => {
+      window.setTimeout(() => resolve(undefined as T), timeoutMs)
+    }),
+  ])
+}
+
+async function waitForFonts(timeoutMs = 3000) {
+  const fonts = document.fonts
+  if (!fonts?.ready) return
+  await waitWithTimeout(fonts.ready, timeoutMs)
+}
+
+export async function waitForCanvasImages(node: HTMLElement, timeoutMs = 5000) {
   const images = Array.from(node.querySelectorAll("img"))
   await Promise.all(
     images.map((image) => {
-      if (image.complete) return Promise.resolve()
-      return new Promise<void>((resolve) => {
-        image.addEventListener("load", () => resolve(), { once: true })
-        image.addEventListener("error", () => resolve(), { once: true })
-      })
+      const waitForLoad = image.complete
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+            image.addEventListener("load", () => resolve(), { once: true })
+            image.addEventListener("error", () => resolve(), { once: true })
+          })
+
+      const waitForDecode = typeof image.decode === "function"
+        ? image.decode().catch(() => undefined)
+        : waitForLoad
+
+      return waitWithTimeout(Promise.all([waitForLoad, waitForDecode]).then(() => undefined), timeoutMs)
     })
   )
 }
 
-interface UseCreditResponse {
-  success?: boolean
-  watermark?: boolean
-  error?: string
-}
+function resolveExportUsage(format: ExportImageFormat, watermarkMode: WatermarkMode): ExportUsageResolution | null {
+  const entitlements = getEntitlements(readLocalEntitlementState())
+  const canExportClean = format === "png" ? entitlements.can_export_clean_png : entitlements.can_export_clean_png
 
-async function reserveExportCredit(): Promise<{ proceed: boolean; watermark: boolean }> {
-  try {
-    const response = await fetch("/api/credits/use", { method: "POST" })
+  if (watermarkMode === "clean") {
+    if (canExportClean) return { usageKind: "clean", forceWatermark: false }
 
-    if (response.status === 403) {
-      const limit = PLAN_LIMITS.growth.creditsPerMonth
-      toast.error(`You've used all ${limit} flyers this month. Upgrade to Pro for unlimited.`)
-      return { proceed: false, watermark: false }
-    }
-
-    if (!response.ok) {
-      // Auth / config errors — let the user export without watermark rather than break the editor.
-      return { proceed: true, watermark: false }
-    }
-
-    const body = (await response.json()) as UseCreditResponse
-    return { proceed: true, watermark: Boolean(body.watermark) }
-  } catch {
-    return { proceed: true, watermark: false }
+    toast.error(entitlements.plan === "starter" ? CLEAN_EXPORT_STARTER_MESSAGE : entitlements.export_limit_message ?? GROWTH_CLEAN_LIMIT_MESSAGE)
+    return null
   }
+
+  if (entitlements.watermark_required_on_export) {
+    if (entitlements.can_export_watermarked) return { usageKind: "watermarked", forceWatermark: true }
+
+    toast.error(entitlements.export_limit_message ?? "Free exports include a Flyer Studio watermark.")
+    return null
+  }
+
+  if (canExportClean) return { usageKind: "clean", forceWatermark: false }
+
+  if (entitlements.can_export_watermarked) return { usageKind: "watermarked", forceWatermark: true }
+
+  toast.error(entitlements.export_limit_message ?? GROWTH_CLEAN_LIMIT_MESSAGE)
+  return null
 }
 
-function addWatermarkOverlay(node: HTMLElement) {
+function createExportWatermark() {
   const watermark = document.createElement("div")
-  watermark.textContent = "Made with Flyer Studio"
-  watermark.setAttribute("data-export-watermark", "true")
-  watermark.style.cssText = [
-    "position: absolute",
-    "left: 0",
-    "right: 0",
-    "bottom: 12px",
-    "text-align: center",
-    "color: rgba(255, 255, 255, 0.7)",
-    "font-family: system-ui, sans-serif",
-    "font-size: 14px",
-    "font-weight: 700",
-    "letter-spacing: 0.05em",
-    "text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55)",
-    "pointer-events: none",
-    "z-index: 2147483647",
-  ].join("; ")
+  watermark.dataset.testid = "flyer-watermark"
+  watermark.setAttribute("aria-hidden", "true")
+  Object.assign(watermark.style, {
+    pointerEvents: "none",
+    position: "absolute",
+    inset: "0",
+    zIndex: "45",
+    userSelect: "none",
+    overflow: "hidden",
+  })
 
-  const computedPosition = window.getComputedStyle(node).position
-  const previousInlinePosition = node.style.position
-  if (computedPosition === "static") {
-    node.style.position = "relative"
+  const pattern = document.createElement("div")
+  Object.assign(pattern.style, {
+    position: "absolute",
+    left: "50%",
+    top: "50%",
+    display: "grid",
+    gridTemplateColumns: "repeat(3, minmax(360px, 1fr))",
+    gridAutoRows: "170px",
+    width: "170%",
+    minHeight: "142%",
+    transform: "translate(-50%, -50%) rotate(-26deg)",
+    columnGap: "54px",
+    rowGap: "30px",
+  })
+
+  for (let index = 0; index < 30; index += 1) {
+    const text = document.createElement("span")
+    text.textContent = EXPORT_WATERMARK_TEXT
+    Object.assign(text.style, {
+      color: "rgba(45, 51, 64, 0.24)",
+      fontSize: "26px",
+      fontWeight: "900",
+      letterSpacing: "0.11em",
+      lineHeight: "1.1",
+      textAlign: "center",
+      textTransform: "uppercase",
+      whiteSpace: "nowrap",
+      textShadow: "0 1px 0 rgba(255, 255, 255, 0.72), 0 -1px 0 rgba(255, 255, 255, 0.5)",
+      WebkitTextStroke: "0.35px rgba(255, 255, 255, 0.45)",
+    })
+    pattern.appendChild(text)
   }
-  node.appendChild(watermark)
 
-  return () => {
-    if (watermark.parentNode === node) node.removeChild(watermark)
-    if (computedPosition === "static") {
-      node.style.position = previousInlinePosition
+  watermark.appendChild(pattern)
+  return watermark
+}
+
+function showExportPreparingOverlay(message: string) {
+  const existing = document.getElementById(EXPORT_PREPARING_OVERLAY_ID)
+  if (existing) {
+    const label = existing.querySelector<HTMLElement>("[data-export-preparing-label]")
+    if (label) label.textContent = message
+    return existing
+  }
+
+  const overlay = document.createElement("div")
+  overlay.id = EXPORT_PREPARING_OVERLAY_ID
+  overlay.dataset.testid = "export-preparing-overlay"
+  overlay.setAttribute("role", "status")
+  overlay.setAttribute("aria-live", "polite")
+  Object.assign(overlay.style, {
+    position: "fixed",
+    inset: "0",
+    zIndex: "2147483647",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    background: "rgba(248, 250, 252, 0.94)",
+    color: "#18181b",
+    pointerEvents: "auto",
+  })
+
+  const panel = document.createElement("div")
+  Object.assign(panel.style, {
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+    border: "1px solid rgba(237, 22, 72, 0.18)",
+    borderRadius: "12px",
+    background: "#ffffff",
+    boxShadow: "0 24px 70px rgba(15, 23, 42, 0.18)",
+    padding: "14px 18px",
+    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    fontSize: "15px",
+    fontWeight: "800",
+  })
+
+  const spinner = document.createElement("span")
+  spinner.setAttribute("aria-hidden", "true")
+  Object.assign(spinner.style, {
+    width: "18px",
+    height: "18px",
+    borderRadius: "9999px",
+    border: "3px solid rgba(237, 22, 72, 0.18)",
+    borderTopColor: "#ED1648",
+    animation: "spin 850ms linear infinite",
+  })
+
+  const label = document.createElement("span")
+  label.dataset.exportPreparingLabel = "true"
+  label.textContent = message
+
+  panel.append(spinner, label)
+  overlay.appendChild(panel)
+  document.body.appendChild(overlay)
+  return overlay
+}
+
+export function prepareExportMode(options: { forceWatermark?: boolean; preparingKind?: ExportPreparingKind; preparingMessage?: string; showOverlay?: boolean } = {}): ExportModeState {
+  const wasExportRendering = document.body.classList.contains("export-rendering")
+  const overlay = options.showOverlay === false
+    ? undefined
+    : showExportPreparingOverlay(options.preparingMessage ?? exportPreparingMessage(options.preparingKind ?? "png"))
+  document.body.classList.add("export-rendering")
+
+  let injectedWatermark: HTMLElement | undefined
+  if (options.forceWatermark && !document.querySelector('[data-testid="flyer-watermark"]')) {
+    const grid = document.querySelector<HTMLElement>('[data-testid="zone-grid"]')
+    if (grid) {
+      injectedWatermark = createExportWatermark()
+      grid.appendChild(injectedWatermark)
     }
   }
+
+  return { wasExportRendering, injectedWatermark, overlay }
 }
 
-export async function captureFlyerCanvas(format: "png" | "jpg", pixelRatio = 3) {
+export function cleanupExportMode(state: ExportModeState) {
+  state.injectedWatermark?.remove()
+  state.overlay?.remove()
+  document.body.classList.toggle("export-rendering", state.wasExportRendering)
+}
+
+export async function captureFlyerCanvas(
+  format: ExportImageFormat,
+  pixelRatio = 3,
+  options: { watermarkMode?: WatermarkMode; countUsage?: boolean; preparingKind?: ExportPreparingKind } = {}
+) {
   const node = document.getElementById("flyer-canvas")
-  if (!node) return null
+  if (!node) {
+    toast.error("Could not find the flyer canvas. Reload and try again.")
+    return null
+  }
 
-  const { proceed, watermark } = await reserveExportCredit()
-  if (!proceed) return null
+  const usage = resolveExportUsage(format, options.watermarkMode ?? "auto")
+  if (!usage) return null
 
-  const removeWatermark = watermark ? addWatermarkOverlay(node) : null
-
-  document.body.classList.add("export-rendering")
-  await document.fonts.ready
-  await waitForCanvasImages(node)
-  await new Promise((resolve) => setTimeout(resolve, 100))
+  const exportMode = prepareExportMode({ forceWatermark: usage.forceWatermark, preparingKind: options.preparingKind ?? format })
 
   try {
+    await waitForFonts()
+    await waitForCanvasImages(node)
+    await new Promise((resolve) => setTimeout(resolve, 100))
     const { toJpeg, toPng } = await import("html-to-image")
-    return format === "png" ? await toPng(node, { pixelRatio, cacheBust: true }) : await toJpeg(node, { pixelRatio, cacheBust: true, quality: 0.95 })
+    const dataUrl = format === "png"
+      ? await toPng(node, { pixelRatio, cacheBust: true })
+      : await toJpeg(node, { pixelRatio, cacheBust: true, quality: 0.92, backgroundColor: "#ffffff" })
+    if (options.countUsage !== false) {
+      incrementExportUsage(usage.usageKind)
+    }
+    return dataUrl
+  } catch (error) {
+    if (process.env.NODE_ENV !== "production") {
+      console.error("Flyer export failed", error)
+    }
+    toast.error("Export failed because some images could not load. Please retry.")
+    return null
   } finally {
-    document.body.classList.remove("export-rendering")
-    removeWatermark?.()
+    cleanupExportMode(exportMode)
   }
 }
 
-export type { Plan }
+export function downloadDataUrl(dataUrl: string, filename: string) {
+  const anchor = document.createElement("a")
+  anchor.href = dataUrl
+  anchor.download = filename
+  anchor.click()
+}
+
+export async function exportFlyerImage({
+  format,
+  filename,
+  pixelRatio = 3,
+}: {
+  format: "png" | "jpg"
+  filename: string
+  pixelRatio?: number
+}) {
+  const dataUrl = await captureFlyerCanvas(format, pixelRatio, { preparingKind: format })
+  if (!dataUrl) return false
+  downloadDataUrl(dataUrl, filename)
+  return true
+}
+
+export async function exportFlyerAsPng({ filename, pixelRatio = 3 }: { filename: string; pixelRatio?: number }) {
+  return exportFlyerImage({ format: "png", filename, pixelRatio })
+}
+
+export async function exportFlyerAsJpg({ filename, pixelRatio = 3 }: { filename: string; pixelRatio?: number }) {
+  return exportFlyerImage({ format: "jpg", filename, pixelRatio })
+}
+
+export async function exportFlyerPdf({
+  filename,
+  paperSize,
+  pixelRatio = 3,
+}: {
+  filename: string
+  paperSize: PaperSize
+  pixelRatio?: number
+}) {
+  const dataUrl = await captureFlyerCanvas("png", pixelRatio, { preparingKind: "pdf" })
+  if (!dataUrl) return false
+
+  try {
+    const dimensions = getPaperDimensions(paperSize)
+    const { jsPDF } = await import("jspdf")
+    const pdf = new jsPDF({ format: [dimensions.width, dimensions.height], unit: "px", hotfixes: ["px_scaling"] })
+    pdf.addImage(dataUrl, "PNG", 0, 0, dimensions.width, dimensions.height)
+    pdf.save(filename)
+    return true
+  } catch (error) {
+    if (process.env.NODE_ENV !== "production") {
+      console.error("PDF export failed", error)
+    }
+    toast.error("Could not export PDF. Try PNG export or reload and try again.")
+    return false
+  }
+}
+
+export async function exportFlyerAsPdf({ filename, paperSize, pixelRatio = 3 }: { filename: string; paperSize: PaperSize; pixelRatio?: number }) {
+  return exportFlyerPdf({ filename, paperSize, pixelRatio })
+}
+
+function dataUrlToFile(dataUrl: string, filename: string) {
+  const [metadata, base64] = dataUrl.split(",")
+  const mimeType = metadata.match(/data:(.*?);base64/)?.[1] ?? "image/jpeg"
+  const binary = window.atob(base64 ?? "")
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index)
+  }
+  return new File([bytes], filename, { type: mimeType })
+}
+
+export async function shareFlyerToWhatsApp({
+  filename,
+  title,
+  pixelRatio = 2,
+}: {
+  filename: string
+  title: string
+  pixelRatio?: number
+}) {
+  const dataUrl = await captureFlyerCanvas("jpg", pixelRatio, { preparingKind: "share" })
+  if (!dataUrl) return null
+
+  const file = dataUrlToFile(dataUrl, filename)
+  const shareData = {
+    title,
+    text: `${title} flyer`,
+    files: [file],
+  }
+
+  if (navigator.canShare?.(shareData) && navigator.share) {
+    try {
+      await navigator.share(shareData)
+      toast.success("Flyer ready to share on WhatsApp.")
+      return "shared" as const
+    } catch (error) {
+      if (process.env.NODE_ENV !== "production") {
+        console.warn("Native share failed; falling back to download.", error)
+      }
+    }
+  }
+
+  downloadDataUrl(dataUrl, filename)
+  toast.success("Image downloaded. You can now share it on WhatsApp.")
+  return "downloaded" as const
+}

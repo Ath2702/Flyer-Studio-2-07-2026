@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { calculateCanvasFit, CanvasViewport } from "@/components/editor/CanvasViewport"
@@ -111,8 +111,29 @@ describe("CanvasViewport", () => {
       bottomReservedSpace: 80,
     })
 
-    expect(fit.scale).toBeCloseTo(588 / 1123, 4)
-    expect(fit.displayHeight).toBeCloseTo(588, 4)
+    expect(fit.scale).toBeCloseTo(668 / 1123, 4)
+    expect(fit.displayHeight).toBeCloseTo(668, 4)
+  })
+
+  it("uses bottom chrome space as scroll clearance instead of shrinking the flyer", () => {
+    const fitWithoutChrome = calculateCanvasFit({
+      viewportWidth: 900,
+      viewportHeight: 700,
+      canvasWidth: 794,
+      canvasHeight: 1123,
+      padding: 16,
+    })
+    const fitWithChrome = calculateCanvasFit({
+      viewportWidth: 900,
+      viewportHeight: 700,
+      canvasWidth: 794,
+      canvasHeight: 1123,
+      padding: 16,
+      bottomReservedSpace: 80,
+    })
+
+    expect(fitWithChrome.scale).toBeCloseTo(fitWithoutChrome.scale, 4)
+    expect(fitWithChrome.displayHeight).toBeCloseTo(fitWithoutChrome.displayHeight, 4)
   })
 
   it("keeps zoom controls pointer-safe outside the scrollable flyer hit area", () => {
@@ -131,5 +152,27 @@ describe("CanvasViewport", () => {
     expect(chrome.parentElement).toHaveClass("pointer-events-none", "z-30")
     expect(chrome).toHaveClass("pointer-events-auto")
     expect(chrome).not.toHaveClass("z-40")
+    expect(screen.getByTestId("canvas-fit-width")).toHaveClass("2xl:inline-flex")
+    expect(screen.getByTestId("canvas-actual-size")).toHaveClass("2xl:inline-flex")
+  })
+
+  it("updates visual zoom smoothly without changing the export canvas dimensions", () => {
+    render(
+      <div className="h-[700px] w-[900px]">
+        <CanvasViewport canvasWidth={794} canvasHeight={1123} padding={16}>
+          <div id="flyer-canvas" data-testid="mock-flyer-canvas" style={{ width: 794, height: 1123 }} />
+        </CanvasViewport>
+      </div>
+    )
+
+    const scaledLayer = screen.getByTestId("mock-flyer-canvas").parentElement!
+
+    fireEvent.click(screen.getByTestId("canvas-zoom-in"))
+
+    expect(scaledLayer).toHaveAttribute("data-canvas-scale")
+    expect(Number(scaledLayer.dataset.canvasScale)).toBeGreaterThan(0)
+    expect(scaledLayer).toHaveClass("transition-transform")
+    expect(scaledLayer).toHaveStyle({ width: "794px", height: "1123px", transformOrigin: "top left" })
+    expect(screen.getByTestId("mock-flyer-canvas")).toHaveStyle({ width: "794px", height: "1123px" })
   })
 })

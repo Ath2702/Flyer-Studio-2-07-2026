@@ -3,7 +3,17 @@
 import { create } from "zustand"
 
 import { legacyPriceBadgeStyle, normalizePricingSettings } from "./discount"
+import { writeLocalFlyerDraftMetadata, type FlyerSaveOptions } from "./flyer-db"
 import { makeDefaultProductState } from "./flyer"
+import {
+  DEFAULT_QUICK_GRID_LAYOUT_ID,
+  getQuickGridLayout,
+  isQuickGridLayoutId,
+  normalizeQuickLayoutToGridZone,
+  validateGridLayout,
+  type FlyerGridLayout,
+} from "./grid-layouts"
+import { isMixedLayout } from "./grid-presets"
 import { normalizeDateContainerSettings } from "./hero-date"
 import { getStoreProfile } from "./store-profile"
 import type { Lang, PaperSize } from "./types"
@@ -28,8 +38,13 @@ export type SelectedElement =
   | { type: "text"; elementId: string }
   | { type: "image"; elementId: string }
 
+export type EditorSaveStatus = "unsaved" | "saving" | "saved" | "saved-local" | "failed"
+
+type EditorSaveRequest = FlyerSaveOptions
+
 interface EditorState {
   flyerId: string | null
+  title: string
   zones: FlyerZones | null
   currentLanguage: Lang
   paperSize: PaperSize
@@ -39,9 +54,11 @@ interface EditorState {
   products: Product[]
   productStates: ProductState[]
   isDirty: boolean
+  saveStatus: EditorSaveStatus
   undoStack: FlyerZones[]
   redoStack: FlyerZones[]
-  init: (flyerId: string, zones: FlyerZones, productStates?: ProductState[]) => void
+  init: (flyerId: string, zones: FlyerZones, productStates?: ProductState[], title?: string | null) => void
+  setTitle: (title: string) => void
   setLanguage: (lang: Lang) => void
   setPaperSize: (paperSize: PaperSize) => void
   setGridEditing: (isGridEditing: boolean) => void
@@ -49,12 +66,100 @@ interface EditorState {
   selectElement: (sel: SelectedElement) => void
   setProducts: (products: Product[]) => void
   setProductStates: (productStates: ProductState[]) => void
-  updateProduct: (productId: string, patch: Partial<Product>) => void
+  updateProduct: (productId: string, patch: ProductEditPatch) => void
   updateProductState: (productId: string, updater: (state: ProductState) => ProductState) => void
-  updateZones: (updater: (z: FlyerZones) => FlyerZones) => void
+  updateZonesPreview: (updater: (z: FlyerZones) => FlyerZones) => void
+  updateZones: (updater: (z: FlyerZones) => FlyerZones, options?: { undoFrom?: FlyerZones | null }) => void
   undo: () => void
   redo: () => void
-  save: () => void
+  save: (options?: EditorSaveRequest) => Promise<boolean>
+}
+
+type ProductEditPatch = Partial<Omit<Product, "sale_price" | "regular_price" | "unit">> & {
+  sale_price?: number | null
+  regular_price?: number | null
+  unit?: string | null
+}
+
+function flyerZonesStorageKey(flyerId: string) {
+  return `shelfsnap_flyer_zones_v1:${flyerId}`
+}
+
+function flyerProductStatesStorageKey(flyerId: string) {
+  return `shelfsnap_flyer_product_states_v1:${flyerId}`
+}
+
+let autosaveTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearAutosaveTimer() {
+  if (!autosaveTimer) return
+  clearTimeout(autosaveTimer)
+  autosaveTimer = null
+}
+
+function persistLocalFlyerDraft({
+  currentLanguage,
+  flyerId,
+  productStates,
+  title,
+  zones,
+}: {
+  currentLanguage: Lang
+  flyerId: string | null
+  productStates: ProductState[]
+  title: string
+  zones: FlyerZones | null
+}) {
+  if (typeof window === "undefined" || !flyerId || !zones) return false
+
+  try {
+    const nextZones = normalizeZones({ ...zones, language: currentLanguage })
+    localStorage.setItem(flyerZonesStorageKey(flyerId), JSON.stringify(nextZones))
+    localStorage.setItem(flyerProductStatesStorageKey(flyerId), JSON.stringify(productStates))
+    writeLocalFlyerDraftMetadata(flyerId, nextZones, "unfinished", title)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function productGridSlotCount(productGrid: FlyerZones["productGrid"]) {
+  return productGrid.productIds.length || productGrid.productCount || 0
+}
+
+function hasCompleteCells(layout: FlyerGridLayout, slotCount: number) {
+  return slotCount === 0 || layout.cells.length >= slotCount
+}
+
+function shouldKeepExplicitTemplateGrid(productGrid: FlyerZones["productGrid"]) {
+  return productGrid.gridLayoutType === "uniform_4x3" || isMixedLayout(productGrid.gridLayoutType)
+}
+
+function normalizeProductGridLayout(productGrid: FlyerZones["productGrid"]) {
+  const slotCount = productGridSlotCount(productGrid)
+  const layout = productGrid.grid_layout
+
+  if (layout) {
+    if (layout.mode === "freeform") {
+      const validation = validateGridLayout(layout)
+      if (validation.valid && hasCompleteCells(layout, slotCount)) return layout
+      return getQuickGridLayout(DEFAULT_QUICK_GRID_LAYOUT_ID, slotCount)
+    }
+
+    if (isQuickGridLayoutId(layout.layout_id)) {
+      const normalized = normalizeQuickLayoutToGridZone(layout, slotCount)
+      const validation = validateGridLayout(normalized)
+      if (validation.valid && hasCompleteCells(normalized, slotCount)) return normalized
+      return getQuickGridLayout(DEFAULT_QUICK_GRID_LAYOUT_ID, slotCount)
+    }
+
+    const validation = validateGridLayout(layout)
+    if (validation.valid && hasCompleteCells(layout, slotCount)) return layout
+    return getQuickGridLayout(DEFAULT_QUICK_GRID_LAYOUT_ID, slotCount)
+  }
+
+  if (shouldKeepExplicitTemplateGrid(productGrid)) return productGrid.grid_layout
+  return getQuickGridLayout(DEFAULT_QUICK_GRID_LAYOUT_ID, slotCount)
 }
 
 function normalizeZones(zones: FlyerZones): FlyerZones {
@@ -88,12 +193,41 @@ function normalizeZones(zones: FlyerZones): FlyerZones {
       discountBadgeBg: pricingSettings.offer_badge_color,
       priceBadgeSize: pricingSettings.price_badge_size,
       cardHeightScale: zones.productGrid.cardHeightScale ?? 1,
+      grid_layout: normalizeProductGridLayout(zones.productGrid),
     },
   }
 }
 
+function snapshotKey(zones: FlyerZones | null, productStates: ProductState[], title: string) {
+  return JSON.stringify({
+    title,
+    zones,
+    productStates,
+  })
+}
+
+function markServerDirty(
+  set: (patch: Partial<EditorState>) => void,
+  get: () => EditorState,
+  patch: Partial<EditorState>
+) {
+  set({ ...patch, isDirty: true })
+  const localSaved = persistLocalFlyerDraft(get())
+  set({ saveStatus: localSaved ? "unsaved" : "failed" })
+  scheduleAutosave(get)
+}
+
+function scheduleAutosave(get: () => EditorState) {
+  clearAutosaveTimer()
+  autosaveTimer = setTimeout(() => {
+    autosaveTimer = null
+    void get().save({ reason: "autosave" })
+  }, 800)
+}
+
 export const useEditorStore = create<EditorState>((set, get) => ({
   flyerId: null,
+  title: "Untitled flyer",
   zones: null,
   currentLanguage: "en",
   paperSize: "A4",
@@ -103,28 +237,40 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   products: [],
   productStates: [],
   isDirty: false,
+  saveStatus: "saved",
   undoStack: [],
   redoStack: [],
 
-  init: (flyerId, zones, productStates = []) => {
+  init: (flyerId, zones, productStates = [], title = null) => {
+    clearAutosaveTimer()
     const normalizedZones = normalizeZones(zones)
     set({
       flyerId,
+      title: title?.trim() || normalizedZones.hero.headline || "Untitled flyer",
       zones: normalizedZones,
       currentLanguage: normalizedZones.language,
       paperSize: "A4",
       isGridEditing: false,
       productStates,
       isDirty: false,
+      saveStatus: "saved",
       undoStack: [],
       redoStack: [],
       selectedElement: { type: "none" },
     })
   },
 
-  setLanguage: (lang) => set({ currentLanguage: lang }),
+  setTitle: (title) => {
+    markServerDirty(set, get, { title })
+  },
 
-  setPaperSize: (paperSize) => set({ paperSize, isDirty: true }),
+  setLanguage: (lang) => {
+    markServerDirty(set, get, { currentLanguage: lang })
+  },
+
+  setPaperSize: (paperSize) => {
+    markServerDirty(set, get, { paperSize })
+  },
 
   setGridEditing: (isGridEditing) => set({ isGridEditing }),
 
@@ -151,16 +297,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setProducts: (products) => set({ products }),
 
-  setProductStates: (productStates) => set({ productStates, isDirty: true }),
+  setProductStates: (productStates) => {
+    markServerDirty(set, get, { productStates })
+  },
 
   updateProductState: (productId, updater) => {
     const current = get().productStates
     const existing = current.find((state) => state.productId === productId) ?? makeDefaultProductState(productId, current.length)
     const nextState = updater(existing)
     const found = current.some((state) => state.productId === productId)
-    set({
+    markServerDirty(set, get, {
       productStates: found ? current.map((state) => (state.productId === productId ? nextState : state)) : [...current, nextState],
-      isDirty: true,
     })
   },
 
@@ -170,7 +317,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
       if ("name" in patch) override.name = patch.name
       if ("sale_price" in patch) override.sale_price = patch.sale_price
-      if ("regular_price" in patch) override.regular_price = patch.regular_price ?? undefined
+      if ("regular_price" in patch) override.regular_price = patch.regular_price
       if ("unit" in patch) override.unit = patch.unit ?? undefined
       if ("image_url" in patch) override.image_url = patch.image_url ?? undefined
 
@@ -178,15 +325,21 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     })
   },
 
-  updateZones: (updater) => {
+  updateZonesPreview: (updater) => {
+    const cur = get().zones
+    if (!cur) return
+
+    set({ zones: normalizeZones(updater(cur)) })
+  },
+
+  updateZones: (updater, options) => {
     const cur = get().zones
     if (!cur) return
 
     const next = normalizeZones(updater(cur))
-    set({
+    markServerDirty(set, get, {
       zones: next,
-      isDirty: true,
-      undoStack: [...get().undoStack, cur].slice(-50),
+      undoStack: [...get().undoStack, options?.undoFrom ?? cur].slice(-50),
       redoStack: [],
     })
   },
@@ -196,11 +349,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (undoStack.length === 0 || !zones) return
 
     const prev = undoStack[undoStack.length - 1]
-    set({
+    markServerDirty(set, get, {
       zones: prev,
       undoStack: undoStack.slice(0, -1),
       redoStack: [...get().redoStack, zones],
-      isDirty: true,
     })
   },
 
@@ -209,25 +361,49 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (redoStack.length === 0 || !zones) return
 
     const next = redoStack[redoStack.length - 1]
-    set({
+    markServerDirty(set, get, {
       zones: next,
       redoStack: redoStack.slice(0, -1),
       undoStack: [...get().undoStack, zones],
-      isDirty: true,
     })
   },
 
-  save: () => {
-    const { currentLanguage, flyerId, productStates, zones } = get()
-    if (!flyerId || !zones) return
+  save: async (options = {}) => {
+    clearAutosaveTimer()
+    const { currentLanguage, flyerId, productStates, title, zones } = get()
+    if (!flyerId || !zones) return false
 
     const nextZones = normalizeZones({ ...zones, language: currentLanguage })
-    localStorage.setItem(`shelfsnap_flyer_zones_v1:${flyerId}`, JSON.stringify(nextZones))
-    localStorage.setItem(`shelfsnap_flyer_product_states_v1:${flyerId}`, JSON.stringify(productStates))
-    set({ zones: nextZones, isDirty: false })
+    const savedSnapshotKey = snapshotKey(nextZones, productStates, title)
+    set({ saveStatus: "saving" })
+    try {
+      localStorage.setItem(flyerZonesStorageKey(flyerId), JSON.stringify(nextZones))
+      localStorage.setItem(flyerProductStatesStorageKey(flyerId), JSON.stringify(productStates))
+      writeLocalFlyerDraftMetadata(flyerId, nextZones, "unfinished", title)
+      set({ zones: nextZones })
+    } catch {
+      set({ isDirty: true, saveStatus: "failed" })
+      return false
+    }
 
-    void import("./flyer-db").then(({ saveFlyerToSupabase }) =>
-      saveFlyerToSupabase(flyerId, nextZones, productStates)
-    ).catch(() => {})
+    try {
+      const { saveFlyerToSupabase } = await import("./flyer-db")
+      const remoteSaved = await saveFlyerToSupabase(flyerId, nextZones, productStates, {
+        ...options,
+        title,
+        reason: options.reason ?? "manual",
+      })
+      const current = get()
+      if (current.flyerId === flyerId && snapshotKey(current.zones, current.productStates, current.title) === savedSnapshotKey) {
+        set(remoteSaved ? { isDirty: false, saveStatus: "saved" } : { isDirty: true, saveStatus: "saved-local" })
+      }
+      return remoteSaved
+    } catch {
+      const current = get()
+      if (current.flyerId === flyerId) {
+        set({ isDirty: true, saveStatus: "saved-local" })
+      }
+      return false
+    }
   },
 }))

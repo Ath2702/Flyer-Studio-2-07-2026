@@ -5,6 +5,7 @@ import { Trash2, Upload } from "lucide-react"
 import { toast } from "sonner"
 
 import { LogoBadge } from "@/components/editor/canvas/LogoBadge"
+import { LogoPositionControl, nearestLegacyLogoPosition } from "@/components/editor/controls/LogoPositionControl"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
 import { Button } from "@/components/ui/button"
@@ -56,7 +57,7 @@ export function StoreEditor() {
       </header>
       <Card className="gap-4 rounded-lg p-4">
         <div className="grid gap-3">
-          <div className="text-sm font-medium">Store logo</div>
+          <div className="text-sm font-medium">Your Store Logo</div>
           <div className="flex items-center gap-3">
             <LogoBadge logo_url={draft.logo_url} variant="footer" size="small" show_placeholder />
             <div className="grid min-w-0 flex-1 gap-2">
@@ -88,7 +89,7 @@ export function StoreEditor() {
         </label>
       </Card>
       <Card className="gap-3 rounded-lg p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Logo placement</div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Your Store Logo Placement</div>
         <Toggle
           label="Show logo on hero"
           checked={Boolean(zones?.hero.show_logo_placeholder ?? zones?.hero.logoVisible)}
@@ -104,15 +105,23 @@ export function StoreEditor() {
           checked={Boolean(zones?.footer.logoVisible)}
           onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, logoVisible: checked } }))}
         />
-        <SegmentedToggle
-          label="Logo position"
-          value={zones?.hero.logo_position ?? zones?.hero.logoPosition ?? "top-left"}
-          options={[
-            { label: "Left", value: "top-left" },
-            { label: "Center", value: "top-center" },
-            { label: "Right", value: "top-right" },
-          ]}
-          onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, logo_position: value, logoPosition: value } }))}
+        <LogoPositionControl
+          value={zones?.hero.logo_position_xy}
+          fallbackPosition={zones?.hero.logo_position ?? zones?.hero.logoPosition ?? "top-left"}
+          onChange={(value) =>
+            updateZones((oldZones) => {
+              const legacyPosition = nearestLegacyLogoPosition(value)
+              return {
+                ...oldZones,
+                hero: {
+                  ...oldZones.hero,
+                  logo_position_xy: value,
+                  logo_position: legacyPosition,
+                  logoPosition: legacyPosition,
+                },
+              }
+            })
+          }
         />
         <SegmentedToggle
           label="Logo size"

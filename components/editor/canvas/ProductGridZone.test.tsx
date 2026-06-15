@@ -1,8 +1,10 @@
-import { render } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ProductGridZone } from "@/components/editor/canvas/ProductGridZone"
 import { useEditorStore } from "@/lib/editor-store"
+import { getQuickGridLayout } from "@/lib/grid-layouts"
+import { applyProductImageOverride } from "@/lib/normalize-product-state"
 import { sampleProducts } from "@/lib/sample-data"
 import { sampleTemplates } from "@/lib/sample-templates"
 
@@ -32,19 +34,80 @@ describe("ProductGridZone", () => {
     vi.unstubAllGlobals()
   })
 
-  it("constrains normal product rows so the third row stays inside the grid zone", () => {
-    const { container } = render(<ProductGridZone />)
-    const slotsGrid = container.querySelector<HTMLElement>('[style*="grid-template-columns"]')
+  it("renders a 15-product normal flyer with the default Uniform Grid quick layout", () => {
+    render(<ProductGridZone />)
 
-    expect(slotsGrid).not.toBeNull()
-    expect(slotsGrid).toHaveStyle({
-      gridTemplateRows: "repeat(3, minmax(0, 1fr))",
-      gridAutoRows: "minmax(0, 1fr)",
+    const gridLayout = useEditorStore.getState().zones?.productGrid.grid_layout
+    const expectedLayout = getQuickGridLayout("uniform-grid", 15)
+
+    expect(gridLayout?.layout_id).toBe("uniform-grid")
+    expect(gridLayout?.cells).toHaveLength(15)
+
+    const productSlots = screen.getAllByTestId(/^quick-layout-slot-/)
+    expect(productSlots).toHaveLength(15)
+    expectedLayout.cells.forEach((cell) => {
+      expect(screen.getByTestId(`quick-layout-slot-${cell.slot_index}`)).toHaveStyle({
+        left: `${cell.x * 100}%`,
+        top: `${cell.y * 100}%`,
+        width: `${cell.w * 100}%`,
+        height: `${cell.h * 100}%`,
+      })
+    })
+  }, 15000)
+
+  it("uses compact product area padding so normal flyer grids stay dense", () => {
+    render(<ProductGridZone />)
+
+    expect(screen.getByTestId("zone-grid")).toHaveClass("p-3")
+  })
+
+  it("renders the Starter watermark inside the product grid only when requested", () => {
+    render(<ProductGridZone showWatermark />)
+
+    const watermark = screen.getByTestId("flyer-watermark")
+
+    expect(watermark.closest('[data-testid="zone-grid"]')).toBe(screen.getByTestId("zone-grid"))
+    expect(watermark).toHaveClass("pointer-events-none")
+    expect(screen.getAllByText("CREATED WITH FLYER STUDIO").length).toBeGreaterThanOrEqual(24)
+  })
+
+  it("keeps the product-grid watermark visible during export while add slots stay export-hidden", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.productCount = 1
+    zones.productGrid.productIds = [sampleProducts[0].id]
+    useEditorStore.getState().init("export-watermark-add-slot-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+    document.body.classList.add("export-rendering")
+
+    render(<ProductGridZone showWatermark />)
+
+    act(() => {
+      useEditorStore.getState().updateProductState(sampleProducts[0].id, (state) => ({
+        ...state,
+        removed_from_flyer: true,
+        slot_index: 0,
+        positionIndex: 0,
+      }))
     })
 
-    const productSlots = Array.from(slotsGrid!.children)
-    expect(productSlots).toHaveLength(15)
-    expect(productSlots.every((slot) => slot.classList.contains("min-h-0"))).toBe(true)
+    const watermark = screen.getByTestId("flyer-watermark")
+
+    expect(watermark).toBeInTheDocument()
+    expect(watermark).not.toHaveClass("editor-chrome")
+    expect(watermark).not.toHaveClass("selection-chrome")
+    expect(watermark).not.toHaveClass("add-product-slot")
+    expect(screen.getByTestId("add-product-slot-0")).toHaveClass("add-product-slot")
+
+    document.body.classList.remove("export-rendering")
+  })
+
+  it("keeps the hover edit veil from blocking product card hit testing", () => {
+    render(<ProductGridZone />)
+
+    fireEvent.mouseEnter(screen.getByTestId("product-card-0").parentElement!)
+
+    expect(screen.getByTestId("product-edit-overlay-0")).toHaveClass("pointer-events-none")
+    expect(screen.getByTestId("product-edit-overlay-button-0")).toHaveClass("pointer-events-auto")
   })
 
   it("applies flyer-level MRP and offer badge visibility to every product", () => {
@@ -65,6 +128,7 @@ describe("ProductGridZone", () => {
       price_badge_size: 0,
       mrp_badge_size: 0,
       offer_badge_size: 0,
+      price_block_position: { x: 0, y: 0 },
     }
     useEditorStore.getState().init("global-pricing-grid-test", zones)
     useEditorStore.getState().setProducts(sampleProducts)
@@ -73,5 +137,288 @@ describe("ProductGridZone", () => {
 
     expect(queryByText("MRP")).toBeNull()
     expect(queryByText("Save")).toBeNull()
+  })
+
+  it("renders product area, grid border, and badge colors from flyer zones", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.productAreaBackground = "#ECFDF5"
+    zones.productGrid.gridBorderColor = "#84CC16"
+    zones.pricing_settings = {
+      ...zones.pricing_settings!,
+      show_price: true,
+      show_mrp: true,
+      show_offer_badge: true,
+      price_badge_color: "#EA580C",
+      mrp_badge_color: "#F59E0B",
+      offer_badge_color: "#166534",
+      price_tag_style: "mrp_sale_save",
+    }
+    useEditorStore.getState().init("grid-color-render-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    expect(screen.getByTestId("zone-grid")).toHaveStyle({
+      background: "#ECFDF5",
+      borderColor: "#84CC16",
+    })
+    expect(screen.getAllByTestId("price")[0].parentElement).toHaveStyle({ background: "#EA580C" })
+    expect(screen.getAllByText("MRP")[0].parentElement).toHaveStyle({ background: "#F59E0B" })
+    expect(screen.getAllByTestId("offer-badge")[0]).toHaveStyle({ background: "#166534" })
+  })
+
+  it("applies global badge type changes to all basket-loaded product cards", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.pricing_settings = {
+      ...zones.pricing_settings,
+      show_price: true,
+      show_mrp: true,
+      show_offer_badge: true,
+      offer_badge_type: "custom",
+      custom_offer_text: "",
+    }
+    useEditorStore.getState().init("global-badge-type-grid-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    const { rerender } = render(<ProductGridZone />)
+
+    expect(screen.getAllByText("OFFER").length).toBeGreaterThanOrEqual(15)
+
+    act(() => {
+      useEditorStore.getState().updateZones((current) => ({
+        ...current,
+        pricing_settings: {
+          ...current.pricing_settings!,
+          offer_badge_type: "none",
+          show_offer_badge: false,
+        },
+      }))
+    })
+    rerender(<ProductGridZone />)
+
+    expect(screen.queryByText("OFFER")).not.toBeInTheDocument()
+  })
+
+  it("updates the rendered canvas image immediately from flyer product state", () => {
+    const productId = sampleProducts[0].id
+    render(<ProductGridZone />)
+
+    const card = screen.getByTestId("product-card-0")
+    expect(card.querySelector("img")).toHaveAttribute("src", sampleProducts[0].image_url)
+
+    act(() => {
+      useEditorStore.getState().updateProductState(productId, (state) => applyProductImageOverride(state, "flyer-specific-image"))
+    })
+
+    expect(screen.getByTestId("product-card-0").querySelector("img")).toHaveAttribute("src", "flyer-specific-image")
+  })
+
+  it("updates the rendered canvas image immediately when ProductSelectorModal inserts an inventory product", async () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.productCount = 1
+    zones.productGrid.productIds = [""]
+    useEditorStore.getState().init("product-selector-image-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    fireEvent.click(screen.getByTestId("add-product-slot-0"))
+    const modal = await screen.findByTestId("product-selector-modal", {}, { timeout: 5000 })
+    const addButtons = within(modal).getAllByRole("button", { name: "Add" })
+    fireEvent.click(addButtons[0])
+
+    expect(screen.getByTestId("product-card-0").querySelector("img")).toHaveAttribute("src", sampleProducts[0].image_url)
+  })
+
+  it("applies Card Background (All) to every normal grid product card", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.globalCardBackground = "#B03636"
+    useEditorStore.getState().init("normal-card-background-all-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    for (let index = 0; index < 15; index += 1) {
+      expect(screen.getByTestId(`product-card-${index}`)).toHaveStyle({ background: "#B03636" })
+    }
+  })
+
+  it("applies Card Background (All) to every quick-layout product card", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.globalCardBackground = "#B03636"
+    zones.productGrid.grid_layout = getQuickGridLayout("banner-breaker", 15)
+    useEditorStore.getState().init("quick-layout-card-background-all-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    for (let index = 0; index < 15; index += 1) {
+      expect(screen.getByTestId(`product-card-${index}`)).toHaveStyle({ background: "#B03636" })
+    }
+  })
+
+  it("applies Card Background (All) to featured and spanned quick-layout cards", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.globalCardBackground = "#60A5FA"
+    zones.productGrid.grid_layout = getQuickGridLayout("center-stage", 15)
+    useEditorStore.getState().init("featured-card-background-all-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    expect(screen.getByTestId("quick-layout-slot-0")).toHaveStyle({
+      width: "33.33333333333333%",
+      height: "66.66666666666666%",
+    })
+    expect(screen.getByTestId("product-card-0")).toHaveStyle({ background: "#60A5FA" })
+    expect(screen.getByTestId("product-card-14")).toHaveStyle({ background: "#60A5FA" })
+  })
+
+  it("lets an explicit product card background override beat Card Background (All)", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.globalCardBackground = "#B03636"
+    zones.productGrid.grid_layout = getQuickGridLayout("mosaic", 15)
+    useEditorStore.getState().init("product-card-background-override-test", zones, [
+      {
+        ...useEditorStore.getState().productStates[0],
+        productId: sampleProducts[0].id,
+        product_id: sampleProducts[0].id,
+        positionIndex: 0,
+        slot_index: 0,
+        card_background_color: "#22C55E",
+        card_background_color_override: true,
+      },
+    ])
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    expect(screen.getByTestId("product-card-0")).toHaveStyle({ background: "#22C55E" })
+    expect(screen.getByTestId("product-card-1")).toHaveStyle({ background: "#B03636" })
+  })
+
+  it("uses the template card background when no product or flyer/global override exists", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.cardBackground = "#FDE68A"
+    zones.productGrid.globalCardBackground = undefined
+    useEditorStore.getState().init("template-card-background-test", zones, [
+      {
+        ...useEditorStore.getState().productStates[0],
+        productId: sampleProducts[0].id,
+        product_id: sampleProducts[0].id,
+        positionIndex: 0,
+        slot_index: 0,
+        card_background_color: "#FFFFFF",
+      },
+    ])
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    expect(screen.getByTestId("product-card-0")).toHaveStyle({ background: "#FDE68A" })
+    expect(screen.getByTestId("product-card-1")).toHaveStyle({ background: "#FDE68A" })
+  })
+
+  it("updates memoized ProductCard output when Card Background (All) changes", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.globalCardBackground = "#B03636"
+    useEditorStore.getState().init("memoized-card-background-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    expect(screen.getByTestId("product-card-0")).toHaveStyle({ background: "#B03636" })
+
+    act(() => {
+      useEditorStore.getState().updateZonesPreview((current) => ({
+        ...current,
+        productGrid: {
+          ...current.productGrid,
+          globalCardBackground: "#60A5FA",
+        },
+      }))
+    })
+
+    expect(screen.getByTestId("product-card-0")).toHaveStyle({ background: "#60A5FA" })
+    expect(screen.getByTestId("product-card-14")).toHaveStyle({ background: "#60A5FA" })
+  })
+
+  it("keeps export-rendering ProductGridZone cards on the same resolved background as preview", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.globalCardBackground = "#B03636"
+    zones.productGrid.grid_layout = getQuickGridLayout("footer-feature", 15)
+    useEditorStore.getState().init("export-card-background-all-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+    document.body.classList.add("export-rendering")
+
+    render(<ProductGridZone />)
+
+    expect(screen.getByTestId("product-card-0")).toHaveStyle({ background: "#B03636" })
+    expect(screen.getByTestId("product-card-14")).toHaveStyle({ background: "#B03636" })
+
+    document.body.classList.remove("export-rendering")
+  })
+
+  it("marking a product removed leaves an add-product slot in the same position", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.productCount = 2
+    zones.productGrid.productIds = sampleProducts.slice(0, 2).map((product) => product.id)
+    useEditorStore.getState().init("remove-product-slot-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    act(() => {
+      useEditorStore.getState().updateProductState(sampleProducts[0].id, (state) => ({
+        ...state,
+        removed_from_flyer: true,
+        slot_index: 0,
+        positionIndex: 0,
+      }))
+    })
+
+    expect(screen.getByTestId("add-product-slot-0")).toBeInTheDocument()
+    expect(screen.getByTestId("product-card-1")).toHaveAttribute("data-product-id", sampleProducts[1].id)
+  })
+
+  it("renders quick layout cells as absolute ProductGridZone-relative positions", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.grid_layout = getQuickGridLayout("hero-top-left", 15)
+    useEditorStore.getState().init("quick-layout-render-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    const heroSlot = screen.getByTestId("quick-layout-slot-0")
+    const normalSlot = screen.getByTestId("quick-layout-slot-1")
+
+    expect(heroSlot).toHaveStyle({
+      left: "0%",
+      top: "0%",
+      width: "33.33333333333333%",
+      height: "66.66666666666666%",
+    })
+    expect(normalSlot).toHaveStyle({
+      left: "33.33333333333333%",
+      top: "0%",
+    })
+    expect(screen.getByTestId("product-card-0")).toHaveAttribute("data-product-id", sampleProducts[0].id)
+  })
+
+  it("the remove toolbar action only removes the current flyer slot", async () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.productCount = 2
+    zones.productGrid.productIds = sampleProducts.slice(0, 2).map((product) => product.id)
+    useEditorStore.getState().init("toolbar-remove-product-slot-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove from flyer" })[0])
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }))
+
+    expect(screen.getByTestId("add-product-slot-0")).toBeInTheDocument()
+    expect(screen.getByTestId("product-card-1")).toHaveAttribute("data-product-id", sampleProducts[1].id)
+    expect(useEditorStore.getState().products.some((product) => product.id === sampleProducts[0].id)).toBe(true)
   })
 })

@@ -1,11 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Image as ImageIcon, Search, Trash2, Upload, X } from "lucide-react"
+import { ChevronDown, Image as ImageIcon, Search, Trash2, Upload, X } from "lucide-react"
 import { toast } from "sonner"
 
-import { AddToBasketMenu } from "@/components/library/AddToBasketMenu"
 import { SafeProductImage } from "@/components/common/SafeProductImage"
+import { AddToBasketMenu } from "@/components/library/AddToBasketMenu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -17,13 +17,19 @@ import {
   searchImageBank,
   type ImageBankRow,
 } from "@/lib/image-bank-api"
+import { getImageBankPriorityMeta, isGenericImage, sortImageBankResults, type BrandPriorityFilter } from "@/lib/image-bank-priority"
 import {
-  FMCG_CATEGORIES,
+  buildPopularImageBank,
+  getSuggestedImageBankQueries,
+  normalizeImageBankQuery,
+  searchImageBankItems,
+  type SearchableImageBankItem,
+} from "@/lib/image-bank-search"
+import {
   deleteLocalImage,
   saveLocalImage,
   updateLocalImage,
   useLocalImages,
-  type FmcgCategory,
   type LocalImage,
   type LocalImageSource,
 } from "@/lib/image-storage"
@@ -32,46 +38,73 @@ import { cn } from "@/lib/utils"
 const ALL = "__all__"
 const PAGE_SIZE = IMAGE_BANK_PAGE_SIZE
 
-type LibraryTab = "all" | "system" | "uploads" | "needs_details"
-type ViewMode = "grid" | "category" | "brand" | "product"
+type LibraryTab = "popular" | "all" | "system" | "uploads" | "needs_details"
+type SourceFilter = "all" | "system" | "upload" | "needs_details"
+type DisplayMode = "compact" | "comfortable"
 
 const TABS: Array<{ id: LibraryTab; label: string }> = [
+  { id: "popular", label: "Popular" },
   { id: "all", label: "All Images" },
   { id: "system", label: "System Bank" },
   { id: "uploads", label: "My Uploads" },
   { id: "needs_details", label: "Needs Details" },
 ]
 
-interface LibraryItem {
-  id: string
-  name: string
-  image_url: string
-  category: string | null
-  brand: string | null
+const PRIMARY_CATEGORIES: Array<{ label: string; terms: string[] }> = [
+  { label: "Atta/Rice/Dal", terms: ["atta", "flour", "rice", "grain", "dal", "pulse"] },
+  { label: "Oil & Ghee", terms: ["oil", "ghee"] },
+  { label: "Tea & Coffee", terms: ["tea", "coffee"] },
+  { label: "Biscuits", terms: ["biscuit", "cookie"] },
+  { label: "Snacks", terms: ["snack", "namkeen", "chips", "noodle"] },
+  { label: "Dairy", terms: ["dairy", "milk", "butter", "cheese"] },
+  { label: "Beverages", terms: ["beverage", "drink", "juice", "cola"] },
+  { label: "Masala", terms: ["masala", "spice"] },
+  { label: "Cleaning", terms: ["cleaning", "detergent", "dishwash"] },
+  { label: "Personal Care", terms: ["personal", "shampoo", "soap", "toothpaste"] },
+]
+
+const MORE_CATEGORY_LABELS = [
+  "Baby Care",
+  "Frozen",
+  "Pickles",
+  "Sauces",
+  "Shampoo",
+  "Soap",
+  "Toothpaste",
+  "Ready To Eat",
+  "Other",
+]
+
+interface LibraryItem extends SearchableImageBankItem {
   source: "system" | "upload"
-  created_at: string | null
   local?: LocalImage
 }
 
 function bankRowToItem(row: ImageBankRow): LibraryItem {
   return {
     id: `bank-${row.id}`,
-    name: row.display_name,
+    canonical_name: row.canonical_name,
+    display_name: row.display_name,
     image_url: row.image_url,
     category: row.category,
     brand: row.brand,
+    aliases: row.aliases ?? [],
+    variants: row.variants,
     source: "system",
-    created_at: null,
+    created_at: row.created_at ?? null,
   }
 }
 
 function localToItem(image: LocalImage): LibraryItem {
   return {
     id: `local-${image.id}`,
-    name: image.display_name,
+    canonical_name: image.display_name,
+    display_name: image.display_name,
     image_url: image.image_url,
     category: image.category ?? image.fmcg_category ?? null,
     brand: image.brand ?? null,
+    aliases: image.aliases ?? [],
+    is_popular_fmcg: image.is_popular_fmcg ?? false,
     source: "upload",
     created_at: image.created_at,
     local: image,
@@ -79,14 +112,22 @@ function localToItem(image: LocalImage): LibraryItem {
 }
 
 function needsDetails(image: LocalImage) {
-  return !image.category?.trim() && !image.fmcg_category
+  return !image.brand?.trim() || (!image.category?.trim() && !image.fmcg_category) || !(image.aliases?.length)
+}
+
+function matchesCategoryOption(option: string, terms: string[]) {
+  const normalized = normalizeImageBankQuery([option, categoryLabel(option)].join(" "))
+  return terms.some((term) => normalized.includes(term))
 }
 
 export default function LibraryPage() {
   const uploads = useLocalImages()
   const inputRef = useRef<HTMLInputElement>(null)
-  const [tab, setTab] = useState<LibraryTab>("all")
-  const [view, setView] = useState<ViewMode>("category")
+  const dragDepth = useRef(0)
+  const [tab, setTab] = useState<LibraryTab>("popular")
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all")
+  const [displayMode, setDisplayMode] = useState<DisplayMode>("compact")
+  const [brandPriority, setBrandPriority] = useState<BrandPriorityFilter>("branded-first")
   const [search, setSearch] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<string>(ALL)
@@ -99,6 +140,8 @@ export default function LibraryPage() {
   const [bankLoading, setBankLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [bankError, setBankError] = useState<string | null>(null)
+  const [uploadOpen, setUploadOpen] = useState(false)
+  const [dragging, setDragging] = useState(false)
 
   const handleFiles = useCallback(async (files: FileList | null, source: LocalImageSource = "library-upload") => {
     if (!files) return
@@ -109,28 +152,26 @@ export default function LibraryPage() {
       count++
     }
     if (count) {
-      toast.success(`Added ${count} image${count > 1 ? "s" : ""}. Add category & brand so they are easy to find.`)
+      toast.success(`Added ${count} image${count > 1 ? "s" : ""}. Add brand, category, and aliases so it is easy to find.`)
       setTab("uploads")
+      setSourceFilter("upload")
+      setUploadOpen(false)
     }
   }, [])
 
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
-      if (event.clipboardData?.files.length) {
-        void handleFiles(event.clipboardData.files, "pasted")
-      }
+      if (event.clipboardData?.files.length) void handleFiles(event.clipboardData.files, "pasted")
     }
     document.addEventListener("paste", onPaste)
     return () => document.removeEventListener("paste", onPaste)
   }, [handleFiles])
 
   useEffect(() => {
-    const handle = setTimeout(() => setDebouncedSearch(search), 300)
+    const handle = setTimeout(() => setDebouncedSearch(search), 250)
     return () => clearTimeout(handle)
   }, [search])
 
-  // Filter dropdowns come from the whole image_bank table, never from the
-  // currently loaded page.
   useEffect(() => {
     const controller = new AbortController()
     fetchImageBankFacets(controller.signal)
@@ -145,10 +186,16 @@ export default function LibraryPage() {
     return () => controller.abort()
   }, [])
 
-  // First page for the current search/filters. Search and filters are applied
-  // by Supabase across the full table — never by filtering loaded rows.
   useEffect(() => {
     const controller = new AbortController()
+    const effectiveSource = tab === "uploads" || sourceFilter === "upload" ? "upload" : tab === "needs_details" ? "needs_details" : sourceFilter
+    if (effectiveSource === "upload" || effectiveSource === "needs_details") {
+      setBankLoading(false)
+      setBankRows([])
+      setBankCount(0)
+      return () => controller.abort()
+    }
+
     setBankLoading(true)
     setBankError(null)
     searchImageBank(
@@ -173,7 +220,7 @@ export default function LibraryPage() {
       })
       .finally(() => setBankLoading(false))
     return () => controller.abort()
-  }, [debouncedSearch, categoryFilter, brandFilter])
+  }, [debouncedSearch, categoryFilter, brandFilter, tab, sourceFilter])
 
   async function loadMore() {
     setLoadingMore(true)
@@ -213,133 +260,161 @@ export default function LibraryPage() {
     }
   }, [bankCategories, bankBrands, uploadItems])
 
-  // Bank rows are already server-filtered; only the localStorage uploads need
-  // client-side filtering.
-  const filteredUploads = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase()
-    return uploadItems.filter((item) => {
-      if (tab === "system") return false
-      if (tab === "needs_details" && !(item.local && needsDetails(item.local))) return false
-      if (categoryFilter !== ALL && (item.category ?? "").toLowerCase() !== categoryFilter.toLowerCase()) return false
-      if (brandFilter !== ALL && (item.brand ?? "").toLowerCase() !== brandFilter.toLowerCase()) return false
-      if (q) {
-        const haystack = [item.name, item.brand ?? "", item.category ?? ""].join(" ").toLowerCase()
-        if (!haystack.includes(q)) return false
-      }
-      return true
-    }).sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))
-  }, [uploadItems, tab, categoryFilter, brandFilter, debouncedSearch])
+  const moreCategoryOptions = useMemo(() => {
+    const primaryMatches = new Set(
+      PRIMARY_CATEGORIES.flatMap((group) => categoryOptions.filter((option) => matchesCategoryOption(option, group.terms)))
+    )
+    const preferredMore = MORE_CATEGORY_LABELS.flatMap((label) =>
+      categoryOptions.filter((option) => matchesCategoryOption(option, normalizeImageBankQuery(label).split(" ")))
+    )
+    return Array.from(new Set([...preferredMore, ...categoryOptions.filter((option) => !primaryMatches.has(option))]))
+  }, [categoryOptions])
+
+  const effectiveSource: SourceFilter =
+    tab === "system" ? "system" : tab === "uploads" ? "upload" : tab === "needs_details" ? "needs_details" : sourceFilter
 
   const visibleItems = useMemo(() => {
-    if (tab === "uploads" || tab === "needs_details") return filteredUploads
-    if (tab === "system") return bankItems
-    return [...filteredUploads, ...bankItems]
-  }, [tab, filteredUploads, bankItems])
+    let items: LibraryItem[] = effectiveSource === "system" ? bankItems : effectiveSource === "upload" || effectiveSource === "needs_details" ? uploadItems : [...uploadItems, ...bankItems]
+    if (effectiveSource === "needs_details") items = items.filter((item) => item.local && needsDetails(item.local))
 
-  const groups = useMemo(() => {
-    if (view === "grid") return null
-    const keyFor = (item: LibraryItem) => {
-      if (view === "category") return categoryLabel(item.category)
-      if (view === "brand") return item.brand?.trim() || "Other"
-      return /^[a-z]/i.test(item.name) ? item.name[0].toUpperCase() : "#"
+    if (tab === "popular" && !debouncedSearch.trim() && categoryFilter === ALL && brandFilter === ALL) {
+      return buildPopularImageBank(items).flatMap((group) => group.items)
     }
-    const map = new Map<string, LibraryItem[]>()
-    for (const item of visibleItems) {
-      const key = keyFor(item)
-      const list = map.get(key)
-      if (list) list.push(item)
-      else map.set(key, [item])
-    }
-    return Array.from(map.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([label, items]) => ({
-        label,
-        items,
-        // Category view gets brand sub-headers like the reference layout.
-        brandGroups:
-          view === "category"
-            ? Array.from(
-                items.reduce((acc, item) => {
-                  const brand = item.brand?.trim() || "Other"
-                  const list = acc.get(brand)
-                  if (list) list.push(item)
-                  else acc.set(brand, [item])
-                  return acc
-                }, new Map<string, LibraryItem[]>())
-              )
-                .sort(([a], [b]) => a.localeCompare(b))
-                .map(([brand, brandItems]) => ({ brand, items: brandItems }))
-            : null,
-      }))
-  }, [view, visibleItems])
 
-  const uploadsNeedingDetails = useMemo(() => uploads.filter(needsDetails).length, [uploads])
-  const activeFilters = (categoryFilter !== ALL ? 1 : 0) + (brandFilter !== ALL ? 1 : 0)
-  const bankFiltered = Boolean(debouncedSearch.trim()) || activeFilters > 0
-  const showBankSection = tab === "all" || tab === "system"
-  const canLoadMore = showBankSection && bankRows.length < bankCount
+    if (debouncedSearch.trim() && (effectiveSource === "all" || effectiveSource === "system")) {
+      const rankedBankItems = brandPriority === "generic-only" ? bankItems.filter(isGenericImage) : bankItems
+      if (effectiveSource === "system") return rankedBankItems
+      const uploadMatches = searchImageBankItems(uploadItems, {
+        query: debouncedSearch,
+        category: categoryFilter === ALL ? "" : categoryFilter,
+        brand: brandFilter === ALL ? "" : brandFilter,
+        source: "upload",
+        brandPriority,
+      })
+      return [...rankedBankItems, ...uploadMatches]
+    }
+
+    return searchImageBankItems(items, {
+      query: debouncedSearch,
+      category: categoryFilter === ALL ? "" : categoryFilter,
+      brand: brandFilter === ALL ? "" : brandFilter,
+      source: effectiveSource === "all" || effectiveSource === "needs_details" ? "all" : effectiveSource,
+      brandPriority,
+    })
+  }, [bankItems, uploadItems, effectiveSource, tab, debouncedSearch, categoryFilter, brandFilter, brandPriority])
+
+  const popularGroups = useMemo(() => {
+    if (tab !== "popular" || debouncedSearch.trim() || categoryFilter !== ALL || brandFilter !== ALL) return []
+    const items: LibraryItem[] = effectiveSource === "system" ? bankItems : effectiveSource === "upload" ? uploadItems : [...uploadItems, ...bankItems]
+    return buildPopularImageBank(items)
+  }, [tab, debouncedSearch, categoryFilter, brandFilter, effectiveSource, bankItems, uploadItems])
+
+  const needsDetailsItems = useMemo(
+    () => sortImageBankResults(uploadItems.filter((item) => item.local && needsDetails(item.local)), debouncedSearch, { brandPriority }),
+    [uploadItems, debouncedSearch, brandPriority]
+  )
+  const uploadsNeedingDetails = needsDetailsItems.length
+  const bankFiltered = Boolean(debouncedSearch.trim()) || categoryFilter !== ALL || brandFilter !== ALL
+  const canLoadMore = (effectiveSource === "all" || effectiveSource === "system") && bankRows.length < bankCount
+  const showUploadTarget = uploadOpen || dragging
+  const suggestions = getSuggestedImageBankQueries(debouncedSearch)
 
   function clearFilters() {
     setSearch("")
     setCategoryFilter(ALL)
     setBrandFilter(ALL)
+    setSourceFilter("all")
+    setBrandPriority("branded-first")
   }
 
   function tabCount(id: LibraryTab) {
+    if (id === "popular") return visibleItems.length
     if (id === "all") return uploads.length + (bankFiltered ? bankCount : bankTotal || bankCount)
     if (id === "system") return bankFiltered ? bankCount : bankTotal || bankCount
     if (id === "uploads") return uploads.length
     return uploadsNeedingDetails
   }
 
-  const showUploadsEmptyState = tab === "uploads" && uploads.length === 0
-  const showOrganizedState = tab === "needs_details" && uploadsNeedingDetails === 0
-  const showAllEmptyState = visibleItems.length === 0 && !showUploadsEmptyState && !showOrganizedState && !bankLoading
-
-  function renderItem(item: LibraryItem) {
-    return item.local ? <UploadCard key={item.id} image={item.local} /> : <SystemCard key={item.id} item={item} />
+  function choosePrimaryCategory(group: (typeof PRIMARY_CATEGORIES)[number]) {
+    const match = categoryOptions.find((option) => matchesCategoryOption(option, group.terms))
+    if (match) setCategoryFilter(match)
   }
 
+  const gridClass =
+    displayMode === "compact"
+      ? "grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10"
+      : "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div
+      className="space-y-4 overflow-x-hidden"
+      onDragEnter={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return
+        dragDepth.current += 1
+        setDragging(true)
+      }}
+      onDragLeave={() => {
+        dragDepth.current = Math.max(0, dragDepth.current - 1)
+        if (dragDepth.current === 0) setDragging(false)
+      }}
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes("Files")) event.preventDefault()
+      }}
+      onDrop={(event) => {
+        if (!event.dataTransfer.files.length) return
+        event.preventDefault()
+        dragDepth.current = 0
+        setDragging(false)
+        void handleFiles(event.dataTransfer.files)
+      }}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black">Your Image Library</h1>
-          <p className="text-muted-foreground">Find, upload, and organize product images for your flyers.</p>
+          <h1 className="text-3xl font-black tracking-normal text-[#2D3340]">Image Library</h1>
+          <p className="text-sm text-muted-foreground">Search ready-to-use FMCG product images for flyers.</p>
         </div>
-        <Button onClick={() => inputRef.current?.click()}>
-          <Upload className="mr-2 h-4 w-4" aria-hidden /> Upload Product Image
-        </Button>
-        <input
-          ref={inputRef}
-          data-testid="library-upload-button"
-          type="file"
-          accept="image/*"
-          multiple
-          className="hidden"
-          onChange={(event) => {
-            void handleFiles(event.target.files)
-            event.target.value = ""
-          }}
-        />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setUploadOpen((value) => !value)}
+            className="text-xs font-semibold text-[#2D3340] underline-offset-4 hover:underline"
+          >
+            Drop or paste images here
+          </button>
+          <Button type="button" onClick={() => inputRef.current?.click()} className="bg-[#ED1648] hover:bg-[#d81240]">
+            <Upload className="mr-2 h-4 w-4" aria-hidden /> Upload Product Image
+          </Button>
+          <input
+            ref={inputRef}
+            data-testid="library-upload-button"
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={(event) => {
+              void handleFiles(event.target.files)
+              event.target.value = ""
+            }}
+          />
+        </div>
       </div>
 
-      <div className="grid gap-3 rounded-[8px] border bg-muted/30 p-3">
+      <div className="sticky top-0 z-20 -mx-2 grid gap-2 border-y bg-background/95 px-2 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/85">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-[8px] border bg-background px-2">
+          <div className="flex min-w-[260px] flex-1 items-center gap-2 rounded-[8px] border bg-white px-3 shadow-sm">
             <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <Input
-              placeholder="Search product, brand, category..."
+              placeholder="Search biscuits, Tata Tea, surf, atta 5kg..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              className="h-9 border-0 px-0 shadow-none focus-visible:ring-0"
+              className="h-10 border-0 px-0 shadow-none focus-visible:ring-0"
             />
           </div>
           <select
             value={brandFilter}
             onChange={(event) => setBrandFilter(event.target.value)}
-            className="h-9 max-w-[180px] rounded-[8px] border bg-background px-2 text-sm"
-            aria-label="Filter by brand"
+            className="h-10 max-w-[170px] rounded-[8px] border bg-white px-2 text-sm text-[#2D3340]"
+            aria-label="Brand"
           >
             <option value={ALL}>All brands</option>
             {brandOptions.map((brand) => (
@@ -347,174 +422,205 @@ export default function LibraryPage() {
             ))}
           </select>
           <select
-            value={view}
-            onChange={(event) => setView(event.target.value as ViewMode)}
-            className="h-9 rounded-[8px] border bg-background px-2 text-sm"
-            aria-label="View by"
-            data-testid="library-view-by"
+            value={categoryFilter}
+            onChange={(event) => setCategoryFilter(event.target.value)}
+            className="h-10 max-w-[180px] rounded-[8px] border bg-white px-2 text-sm text-[#2D3340]"
+            aria-label="Category"
           >
-            <option value="grid">View: Grid</option>
-            <option value="category">View: Category</option>
-            <option value="brand">View: Brand</option>
-            <option value="product">View: Product</option>
+            <option value={ALL}>All categories</option>
+            {categoryOptions.map((category) => (
+              <option key={category} value={category}>{categoryLabel(category)}</option>
+            ))}
           </select>
-          {activeFilters > 0 || search ? (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="inline-flex items-center gap-1 rounded-full bg-background px-2 py-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
-            >
-              <X className="size-3" /> Clear
-            </button>
-          ) : null}
-        </div>
-
-        {categoryOptions.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setCategoryFilter(ALL)}
-              className={cn(
-                "rounded-full border px-2.5 py-1 text-xs font-semibold transition",
-                categoryFilter === ALL ? "border-[#ED1648] bg-[#ED1648] text-white" : "bg-background text-muted-foreground hover:text-foreground"
-              )}
-            >
-              All
-            </button>
-            {categoryOptions.map((cat) => (
+          <select
+            value={sourceFilter}
+            onChange={(event) => {
+              const next = event.target.value as SourceFilter
+              setSourceFilter(next)
+              if (next === "upload") setTab("uploads")
+              else if (next === "system") setTab("system")
+              else if (next === "needs_details") setTab("needs_details")
+            }}
+            className="h-10 rounded-[8px] border bg-white px-2 text-sm text-[#2D3340]"
+            aria-label="Source"
+          >
+            <option value="all">All</option>
+            <option value="system">System Bank</option>
+            <option value="upload">My Uploads</option>
+            <option value="needs_details">Needs Details</option>
+          </select>
+          <select
+            value={brandPriority}
+            onChange={(event) => setBrandPriority(event.target.value as BrandPriorityFilter)}
+            className="h-10 rounded-[8px] border bg-white px-2 text-sm text-[#2D3340]"
+            aria-label="Brand priority"
+          >
+            <option value="branded-first">Branded First</option>
+            <option value="all">All Images</option>
+            <option value="generic-only">Generic Only</option>
+          </select>
+          <div className="inline-flex h-10 rounded-[8px] border bg-white p-1">
+            {(["compact", "comfortable"] as const).map((mode) => (
               <button
-                key={cat}
+                key={mode}
                 type="button"
-                onClick={() => setCategoryFilter(categoryFilter === cat ? ALL : cat)}
+                onClick={() => setDisplayMode(mode)}
                 className={cn(
-                  "rounded-full border px-2.5 py-1 text-xs font-semibold transition",
-                  categoryFilter === cat ? "border-[#ED1648] bg-[#ED1648] text-white" : "bg-background text-muted-foreground hover:text-foreground"
+                  "rounded-[6px] px-2.5 text-xs font-bold capitalize transition",
+                  displayMode === mode ? "bg-[#2D3340] text-white" : "text-muted-foreground hover:text-[#2D3340]"
                 )}
               >
-                {categoryLabel(cat)}
+                {mode}
               </button>
             ))}
           </div>
-        ) : null}
+          <Button type="button" variant="ghost" size="sm" onClick={clearFilters} className="h-10 text-[#2D3340]">
+            <X className="size-4" aria-hidden /> Clear
+          </Button>
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => {
+              setTab("popular")
+              setCategoryFilter(ALL)
+            }}
+            className={cn(
+              "shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition",
+              tab === "popular" && categoryFilter === ALL
+                ? "border-[#ED1648] bg-[#ED1648] text-white"
+                : "bg-white text-[#2D3340] hover:border-[#ED1648]"
+            )}
+          >
+            Popular
+          </button>
+          {PRIMARY_CATEGORIES.map((group) => {
+            const active = categoryFilter !== ALL && matchesCategoryOption(categoryFilter, group.terms)
+            return (
+              <button
+                key={group.label}
+                type="button"
+                onClick={() => choosePrimaryCategory(group)}
+                className={cn(
+                  "shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition",
+                  active ? "border-[#ED1648] bg-[#ED1648] text-white" : "bg-white text-[#2D3340] hover:border-[#ED1648]"
+                )}
+              >
+                {group.label}
+              </button>
+            )
+          })}
+          {moreCategoryOptions.length ? (
+            <label className="relative shrink-0">
+              <span className="sr-only">More Categories</span>
+              <select
+                value={moreCategoryOptions.includes(categoryFilter) ? categoryFilter : ""}
+                onChange={(event) => setCategoryFilter(event.target.value || ALL)}
+                className="h-7 appearance-none rounded-full border bg-white pl-3 pr-7 text-xs font-bold text-[#2D3340]"
+              >
+                <option value="">More Categories</option>
+                {moreCategoryOptions.map((category) => (
+                  <option key={category} value={category}>{categoryLabel(category)}</option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2 top-1.5 size-4 text-muted-foreground" aria-hidden />
+            </label>
+          ) : null}
+        </div>
       </div>
+
+      {showUploadTarget ? (
+        <Card
+          className="border-2 border-dashed border-[#ED1648]/60 bg-red-50/60 p-4 text-center"
+          onClick={() => inputRef.current?.click()}
+        >
+          <Upload className="mx-auto mb-1 h-6 w-6 text-[#ED1648]" aria-hidden />
+          <p className="text-sm font-bold text-[#2D3340]">Drop product photos here or paste with Ctrl+V</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">PNG / JPG images are saved locally until you use them.</p>
+        </Card>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-1 border-b">
         {TABS.map((item) => (
           <button
             key={item.id}
             type="button"
-            onClick={() => setTab(item.id)}
+            onClick={() => {
+              setTab(item.id)
+              if (item.id === "popular" || item.id === "all") setSourceFilter("all")
+              if (item.id === "system") setSourceFilter("system")
+              if (item.id === "uploads") setSourceFilter("upload")
+              if (item.id === "needs_details") setSourceFilter("needs_details")
+            }}
             className={cn(
               "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-semibold transition",
-              tab === item.id
-                ? "border-[#ED1648] text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
+              tab === item.id ? "border-[#ED1648] text-[#2D3340]" : "border-transparent text-muted-foreground hover:text-[#2D3340]"
             )}
           >
             {item.label}
-            <span className="rounded-full bg-muted px-1.5 text-[10px] font-bold text-muted-foreground">
-              {tabCount(item.id)}
-            </span>
+            <span className="rounded-full bg-muted px-1.5 text-[10px] font-bold text-muted-foreground">{tabCount(item.id)}</span>
           </button>
         ))}
       </div>
 
-      {tab === "uploads" || tab === "all" ? (
-        <Card
-          className="cursor-pointer border-2 border-dashed p-4 text-center transition hover:border-primary hover:bg-primary/5"
-          onClick={() => inputRef.current?.click()}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
-            event.preventDefault()
-            void handleFiles(event.dataTransfer.files)
-          }}
-        >
-          <Upload className="mx-auto mb-1 h-6 w-6 text-muted-foreground" aria-hidden />
-          <p className="text-sm font-semibold">Drop product photos here — or paste with Ctrl+V</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">PNG / JPG up to 5MB each</p>
-        </Card>
-      ) : null}
-
-      {bankError && showBankSection ? (
+      {bankError && (effectiveSource === "all" || effectiveSource === "system") ? (
         <p className="rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{bankError}</p>
       ) : null}
 
-      {showBankSection && !bankLoading ? (
-        <p className="text-sm font-semibold text-muted-foreground" data-testid="library-showing-count">
-          Showing {bankRows.length} of {bankCount} image{bankCount === 1 ? "" : "s"}
+      {effectiveSource !== "upload" && effectiveSource !== "needs_details" && !bankLoading ? (
+        <p className="text-xs font-semibold text-muted-foreground" data-testid="library-showing-count">
+          Showing {bankRows.length} of {bankCount} system image{bankCount === 1 ? "" : "s"}
           {bankFiltered && bankTotal ? ` (${bankTotal} in the full bank)` : ""}
-          {filteredUploads.length && tab === "all" ? ` + ${filteredUploads.length} of your uploads` : ""}
+          {effectiveSource === "all" && uploadItems.length ? ` + ${uploadItems.length} upload${uploadItems.length === 1 ? "" : "s"}` : ""}
         </p>
       ) : null}
 
-      {showOrganizedState ? (
-        <div className="py-12 text-center text-muted-foreground">
-          <ImageIcon className="mx-auto mb-3 h-16 w-16 opacity-40" aria-hidden />
-          <p className="font-medium">All images are organized.</p>
-          <p className="text-sm">New uploads missing a category will appear here.</p>
-        </div>
-      ) : showUploadsEmptyState ? (
-        <div className="py-12 text-center text-muted-foreground">
-          <ImageIcon className="mx-auto mb-3 h-16 w-16 opacity-40" aria-hidden />
-          <p className="font-medium">No uploaded images yet</p>
-          <p className="text-sm">Upload your store product photos.</p>
-        </div>
+      {tab === "needs_details" ? (
+        <NeedsDetailsList items={needsDetailsItems} />
       ) : bankLoading && visibleItems.length === 0 ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {Array.from({ length: 10 }).map((_, idx) => (
-            <div key={idx} className="rounded-xl border p-2">
-              <div className="aspect-square w-full animate-pulse rounded-lg bg-muted" />
+        <div className={gridClass}>
+          {Array.from({ length: displayMode === "compact" ? 24 : 12 }).map((_, idx) => (
+            <div key={idx} className="rounded-[8px] border bg-white p-2">
+              <div className={cn("w-full animate-pulse rounded-[6px] bg-muted", displayMode === "compact" ? "h-32" : "h-44")} />
               <div className="mt-2 h-3 w-3/4 animate-pulse rounded bg-muted" />
             </div>
           ))}
         </div>
-      ) : showAllEmptyState ? (
-        <div className="py-12 text-center text-muted-foreground">
-          <ImageIcon className="mx-auto mb-3 h-16 w-16 opacity-40" aria-hidden />
-          <p className="font-medium">No matches</p>
-          <p className="text-sm">Try a different search or clear some filters.</p>
-        </div>
-      ) : groups ? (
-        <div className="space-y-6">
-          {groups.map((group) => (
+      ) : popularGroups.length ? (
+        <div className="space-y-5">
+          {popularGroups.map((group) => (
             <section key={group.label}>
-              <h2 className="mb-2 border-b pb-1 text-lg font-black" data-testid="library-group-header">
+              <h2 className="mb-2 text-sm font-black text-[#2D3340]">
                 {group.label} <span className="text-xs font-semibold text-muted-foreground">({group.items.length})</span>
               </h2>
-              {group.brandGroups ? (
-                <div className="space-y-4">
-                  {group.brandGroups.map(({ brand, items }) => (
-                    <div key={brand}>
-                      <h3 className="mb-1.5 text-sm font-bold text-muted-foreground">{brand}</h3>
-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                        {items.map(renderItem)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                  {group.items.map(renderItem)}
-                </div>
-              )}
+              <div className={gridClass}>
+                {group.items.map((item) => (
+                  <LibraryImageCard key={item.id} item={item} displayMode={displayMode} editable={false} />
+                ))}
+              </div>
             </section>
           ))}
         </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {visibleItems.map(renderItem)}
+      ) : visibleItems.length > 0 ? (
+        <div className={gridClass}>
+          {visibleItems.map((item) => (
+            <LibraryImageCard key={item.id} item={item} displayMode={displayMode} editable={tab === "uploads" && item.source === "upload"} />
+          ))}
         </div>
+      ) : (
+        <EmptyState
+          search={debouncedSearch}
+          source={effectiveSource}
+          suggestions={suggestions}
+          onSuggestion={(value) => setSearch(value)}
+          onUpload={() => inputRef.current?.click()}
+        />
       )}
 
-      {canLoadMore && !bankLoading && !showOrganizedState ? (
+      {canLoadMore && !bankLoading && tab !== "needs_details" ? (
         <div className="flex justify-center pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={loadingMore}
-            onClick={() => void loadMore()}
-            data-testid="library-load-more"
-          >
+          <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()} data-testid="library-load-more">
             {loadingMore ? "Loading..." : `Load More (${bankCount - bankRows.length} remaining)`}
           </Button>
         </div>
@@ -523,90 +629,212 @@ export default function LibraryPage() {
   )
 }
 
-function SystemCard({ item }: { item: LibraryItem }) {
-  const basketImage: LocalImage = {
+function LibraryImageCard({ item, displayMode, editable }: { item: LibraryItem; displayMode: DisplayMode; editable: boolean }) {
+  const meta = getImageBankPriorityMeta(item)
+  const basketImage: LocalImage = item.local ?? {
     id: item.id,
-    display_name: item.name,
+    display_name: item.display_name,
     image_url: item.image_url,
-    created_at: new Date().toISOString(),
+    created_at: item.created_at ?? new Date().toISOString(),
     source: "library-upload",
     category: item.category,
     brand: item.brand,
+    aliases: item.aliases ?? [],
   }
+  const missing = item.local ? needsDetails(item.local) : !item.brand || !item.category
 
   return (
-    <Card data-testid="library-bank-image" className="group relative overflow-visible">
-      <div className="relative aspect-square overflow-hidden rounded-t-xl bg-[repeating-conic-gradient(#f4f4f5_0%_25%,#ffffff_0%_50%)] bg-[length:16px_16px]">
-        <SafeProductImage src={item.image_url} alt={item.name} fallbackName={item.name} className="h-full w-full object-contain p-2" />
+    <Card data-testid={item.source === "upload" ? "library-image" : "library-bank-image"} className="group relative overflow-visible rounded-[8px] border bg-white shadow-none">
+      <div
+        className={cn(
+          "relative overflow-hidden rounded-t-[8px] bg-[repeating-conic-gradient(#f4f4f5_0%_25%,#ffffff_0%_50%)] bg-[length:14px_14px]",
+          displayMode === "compact" ? "h-[128px]" : "h-[176px]"
+        )}
+      >
+        <SafeProductImage src={item.image_url} alt={item.display_name} fallbackName={item.display_name} className="h-full w-full object-contain p-2" />
         <AddToBasketMenu image={basketImage} />
+        {item.local ? (
+          <button
+            type="button"
+            onClick={() => {
+              deleteLocalImage(item.local!.id)
+              toast.success("Removed")
+            }}
+            className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-[#ED1648] text-white opacity-0 shadow-sm transition group-hover:opacity-100"
+            aria-label={`Remove ${item.display_name}`}
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        ) : null}
       </div>
-      <div className="grid gap-1 p-2">
-        <div className="line-clamp-1 text-xs font-semibold" title={item.name}>{item.name}</div>
-        <div className="line-clamp-1 text-[11px] text-muted-foreground">
-          {[item.brand, item.category ? categoryLabel(item.category) : null].filter(Boolean).join(" · ") || "—"}
+      <div className="grid gap-1.5 p-2">
+        {editable && item.local ? (
+          <Input
+            value={item.local.display_name}
+            onChange={(event) => updateLocalImage(item.local!.id, { display_name: event.target.value })}
+            aria-label={`Name for ${item.display_name}`}
+            className="h-7 text-xs"
+          />
+        ) : (
+          <div className="line-clamp-2 min-h-[32px] text-xs font-bold leading-snug text-[#2D3340]" title={item.display_name}>
+            {item.display_name}
+          </div>
+        )}
+        {editable && item.local ? (
+          <div className="grid grid-cols-2 gap-1">
+            <Input
+              value={item.local.brand ?? ""}
+              onChange={(event) => updateLocalImage(item.local!.id, { brand: event.target.value || null })}
+              placeholder="Brand"
+              className="h-7 px-1.5 text-[11px]"
+            />
+            <Input
+              value={item.local.category ?? ""}
+              onChange={(event) => updateLocalImage(item.local!.id, { category: event.target.value || null })}
+              placeholder="Category"
+              className="h-7 px-1.5 text-[11px]"
+            />
+          </div>
+        ) : (
+          <div className="flex min-h-5 flex-wrap items-center gap-1">
+            {item.brand ? <Badge variant="outline" className="h-5 max-w-full truncate border-[#2D3340]/20 text-[10px] text-[#2D3340]">{item.brand}</Badge> : null}
+            {item.category ? <Badge variant="outline" className="h-5 max-w-full truncate text-[10px]">{categoryLabel(item.category)}</Badge> : null}
+          </div>
+        )}
+        {editable && item.local ? (
+          <Input
+            value={(item.local.aliases ?? []).join(", ")}
+            onChange={(event) =>
+              updateLocalImage(item.local!.id, {
+                aliases: event.target.value.split(",").map((value) => value.trim()).filter(Boolean),
+              })
+            }
+            placeholder="Aliases: chai, tel, bhujia"
+            className="h-7 px-1.5 text-[11px]"
+          />
+        ) : null}
+        <div className="flex flex-wrap items-center gap-1">
+          <Badge variant="outline" className="h-5 text-[9px]">{item.source === "system" ? "System" : "Upload"}</Badge>
+          {meta.is_popular_fmcg ? <Badge className="h-5 bg-[#ED1648] text-[9px] text-white">Popular</Badge> : null}
+          {isGenericImage(item) ? <Badge variant="outline" className="h-5 text-[9px]">Generic</Badge> : null}
+          {missing ? <Badge variant="destructive" className="h-5 text-[9px]">Needs Details</Badge> : null}
         </div>
-        <Badge variant="outline" className="w-fit text-[9px]">System</Badge>
       </div>
     </Card>
   )
 }
 
-function UploadCard({ image }: { image: LocalImage }) {
+function NeedsDetailsList({ items }: { items: LibraryItem[] }) {
+  if (items.length === 0) {
+    return (
+      <div className="py-12 text-center text-muted-foreground">
+        <ImageIcon className="mx-auto mb-3 h-14 w-14 opacity-40" aria-hidden />
+        <p className="font-medium">All images are organized.</p>
+        <p className="text-sm">New uploads missing brand, category, or aliases will appear here.</p>
+      </div>
+    )
+  }
+
   return (
-    <Card data-testid="library-image" className="group relative overflow-visible">
-      <div className="relative aspect-square overflow-hidden rounded-t-xl bg-muted">
-        <SafeProductImage src={image.image_url} alt={image.display_name} fallbackName={image.display_name} />
-        <AddToBasketMenu image={image} />
-        <button
-          type="button"
-          onClick={() => {
-            deleteLocalImage(image.id)
-            toast.success("Removed")
-          }}
-          className="absolute right-2 top-2 rounded-full bg-[#ED1648] p-1.5 text-white opacity-0 transition group-hover:opacity-100"
-          aria-label={`Remove ${image.display_name}`}
-        >
-          <Trash2 className="h-3.5 w-3.5" aria-hidden />
-        </button>
-      </div>
-      <div className="grid gap-1.5 p-2">
-        <Input
-          value={image.display_name}
-          onChange={(event) => updateLocalImage(image.id, { display_name: event.target.value })}
-          aria-label={`Name for ${image.display_name}`}
-          className="h-7 text-xs"
-        />
-        <div className="grid grid-cols-2 gap-1">
-          <Input
-            value={image.brand ?? ""}
-            onChange={(event) => updateLocalImage(image.id, { brand: event.target.value || null })}
-            placeholder="Brand"
-            className="h-7 px-1.5 text-[11px]"
-          />
-          <Input
-            value={image.category ?? ""}
-            onChange={(event) => updateLocalImage(image.id, { category: event.target.value || null })}
-            placeholder="Category"
-            className="h-7 px-1.5 text-[11px]"
-          />
-        </div>
-        <select
-          value={image.fmcg_category ?? ""}
-          onChange={(event) =>
-            updateLocalImage(image.id, {
-              fmcg_category: (event.target.value || null) as FmcgCategory | null,
-            })
-          }
-          className="h-7 rounded-[6px] border bg-background px-1.5 text-[11px]"
-          aria-label="FMCG category"
-        >
-          <option value="">FMCG category</option>
-          {FMCG_CATEGORIES.map((cat) => (
-            <option key={cat} value={cat}>{cat}</option>
+    <div className="overflow-hidden rounded-[8px] border bg-white">
+      {items.map((item) => {
+        if (!item.local) return null
+        const missing = [
+          !item.local.brand?.trim() ? "brand" : null,
+          !item.local.category?.trim() && !item.local.fmcg_category ? "category" : null,
+          !item.local.aliases?.length ? "aliases" : null,
+        ].filter(Boolean)
+        return (
+          <div key={item.id} className="grid gap-2 border-b p-2 last:border-b-0 sm:grid-cols-[56px_minmax(0,1fr)_180px_180px_220px_auto] sm:items-center">
+            <div className="size-14 overflow-hidden rounded-[6px] bg-muted">
+              <SafeProductImage src={item.image_url} alt={item.display_name} fallbackName={item.display_name} className="h-full w-full object-contain p-1" />
+            </div>
+            <div className="min-w-0">
+              <Input
+                value={item.local.display_name}
+                onChange={(event) => updateLocalImage(item.local!.id, { display_name: event.target.value })}
+                className="h-8 text-xs font-semibold"
+              />
+              <div className="mt-1 text-[11px] text-muted-foreground">Missing: {missing.join(", ")}</div>
+            </div>
+            <Input
+              value={item.local.brand ?? ""}
+              onChange={(event) => updateLocalImage(item.local!.id, { brand: event.target.value || null })}
+              placeholder="Add brand"
+              className="h-8 text-xs"
+            />
+            <Input
+              value={item.local.category ?? ""}
+              onChange={(event) => updateLocalImage(item.local!.id, { category: event.target.value || null })}
+              placeholder="Add category"
+              className="h-8 text-xs"
+            />
+            <Input
+              value={(item.local.aliases ?? []).join(", ")}
+              onChange={(event) =>
+                updateLocalImage(item.local!.id, {
+                  aliases: event.target.value.split(",").map((value) => value.trim()).filter(Boolean),
+                })
+              }
+              placeholder="Add aliases"
+              className="h-8 text-xs"
+            />
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant={item.local.is_popular_fmcg ? "default" : "outline"}
+                className={cn(item.local.is_popular_fmcg && "bg-[#ED1648] hover:bg-[#d81240]")}
+                onClick={() => updateLocalImage(item.local!.id, { is_popular_fmcg: !item.local!.is_popular_fmcg })}
+              >
+                Mark as Popular
+              </Button>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function EmptyState({
+  search,
+  source,
+  suggestions,
+  onSuggestion,
+  onUpload,
+}: {
+  search: string
+  source: SourceFilter
+  suggestions: string[]
+  onSuggestion: (value: string) => void
+  onUpload: () => void
+}) {
+  const uploadsOnly = source === "upload"
+  return (
+    <div className="py-12 text-center text-muted-foreground">
+      <ImageIcon className="mx-auto mb-3 h-14 w-14 opacity-40" aria-hidden />
+      <p className="font-semibold text-[#2D3340]">{search ? "No exact match found" : uploadsOnly ? "No uploaded images yet" : "No images found"}</p>
+      <p className="text-sm">{search ? "Try: brand name, product type, or pack size." : uploadsOnly ? "Upload your store product photos." : "Clear filters or upload a product image."}</p>
+      {suggestions.length ? (
+        <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+          {suggestions.map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              onClick={() => onSuggestion(suggestion)}
+              className="rounded-full border bg-white px-2.5 py-1 text-xs font-bold text-[#2D3340] hover:border-[#ED1648]"
+            >
+              {categoryLabel(suggestion)}
+            </button>
           ))}
-        </select>
-        <Badge variant="outline" className="w-fit text-[9px]">My Upload</Badge>
-      </div>
-    </Card>
+        </div>
+      ) : null}
+      {uploadsOnly ? (
+        <Button type="button" onClick={onUpload} className="mt-4 bg-[#ED1648] hover:bg-[#d81240]">
+          <Upload className="size-4" aria-hidden /> Upload Product Image
+        </Button>
+      ) : null}
+    </div>
   )
 }

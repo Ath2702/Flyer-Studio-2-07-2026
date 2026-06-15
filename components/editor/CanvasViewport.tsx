@@ -1,6 +1,6 @@
 "use client"
 
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 import { Maximize2, Minus, Plus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -42,14 +42,13 @@ export function calculateCanvasFit({
   canvasWidth,
   canvasHeight,
   padding = 16,
-  bottomReservedSpace = 0,
   viewMode = "fit-page",
   manualScale = 1,
   minScale = 0.42,
   maxScale = 1,
 }: CanvasFitInput): CanvasFit {
   const availableWidth = Math.max(viewportWidth - padding * 2, 0)
-  const availableHeight = Math.max(viewportHeight - padding * 2 - bottomReservedSpace, 0)
+  const availableHeight = Math.max(viewportHeight - padding * 2, 0)
   const widthScale = canvasWidth > 0 ? availableWidth / canvasWidth : 1
   const heightScale = canvasHeight > 0 ? availableHeight / canvasHeight : 1
   const fitPageScale = Math.min(widthScale, heightScale)
@@ -113,16 +112,27 @@ export function CanvasViewport({
         ? calculateCanvasFit({
             viewportWidth: viewport.width,
             viewportHeight: viewport.height,
-          canvasWidth,
-          canvasHeight,
-          padding,
-          bottomReservedSpace: ZOOM_CONTROLS_CLEARANCE,
-          viewMode,
-          manualScale,
-        })
+            canvasWidth,
+            canvasHeight,
+            padding,
+            bottomReservedSpace: ZOOM_CONTROLS_CLEARANCE,
+            viewMode,
+            manualScale,
+          })
         : { scale: 1, displayWidth: canvasWidth, displayHeight: canvasHeight },
     [canvasHeight, canvasWidth, manualScale, padding, viewMode, viewport]
   )
+  const stageAlignment = useMemo<Pick<CSSProperties, "alignItems" | "justifyContent">>(() => {
+    if (!viewport) return { alignItems: "center", justifyContent: "center" }
+
+    const availableWidth = Math.max(viewport.width - padding * 2, 0)
+    const availableHeightBehindChrome = Math.max(viewport.height - padding * 2 - ZOOM_CONTROLS_CLEARANCE, 0)
+
+    return {
+      alignItems: fit.displayHeight > availableHeightBehindChrome ? "flex-start" : "center",
+      justifyContent: fit.displayWidth > availableWidth ? "flex-start" : "center",
+    }
+  }, [fit.displayHeight, fit.displayWidth, padding, viewport])
 
   function setManualZoom(nextScale: number) {
     setManualScale(Math.min(Math.max(Number(nextScale.toFixed(2)), 0.42), 1))
@@ -134,12 +144,21 @@ export function CanvasViewport({
     window.requestAnimationFrame(() => viewportRef.current?.scrollTo(0, 0))
   }
 
+  useEffect(() => {
+    function fitPage() {
+      setModeAndResetScroll("fit-page")
+    }
+
+    window.addEventListener("shelfsnap:canvas-fit-page", fitPage)
+    return () => window.removeEventListener("shelfsnap:canvas-fit-page", fitPage)
+  }, [])
+
   return (
     <div className={cn("relative h-full min-h-0 w-full bg-[#eef0f3]", className)}>
       <div
         ref={viewportRef}
         data-testid="canvas-scroll-container"
-        className="h-full min-h-0 w-full overflow-auto"
+        className="h-full min-h-0 w-full overflow-auto overscroll-contain"
         style={{
           paddingTop: padding,
           paddingRight: padding,
@@ -147,11 +166,11 @@ export function CanvasViewport({
           paddingLeft: padding,
         }}
       >
-        <div className="flex min-h-full min-w-full items-center justify-center">
-          <div className="relative shrink-0" style={{ width: fit.displayWidth, height: fit.displayHeight }}>
+        <div className="flex min-h-full min-w-full" style={stageAlignment}>
+          <div className="relative shrink-0 transition-[width,height] duration-150 ease-out" style={{ width: fit.displayWidth, height: fit.displayHeight }}>
             <div
               data-canvas-scale={fit.scale}
-              className="absolute left-0 top-0"
+              className="absolute left-0 top-0 transition-transform duration-150 ease-out will-change-transform"
               style={{
                 width: canvasWidth,
                 height: canvasHeight,
@@ -164,7 +183,7 @@ export function CanvasViewport({
           </div>
         </div>
       </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-3 z-30 flex justify-center px-3">
+      <div className="pointer-events-none absolute bottom-3 right-3 z-30 flex justify-end">
         <div
           data-testid="canvas-zoom-controls"
           className="editor-chrome pointer-events-auto flex w-max max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-lg border border-zinc-200 bg-white/95 p-1 text-xs font-semibold text-zinc-800 shadow-sm backdrop-blur"
@@ -174,7 +193,7 @@ export function CanvasViewport({
             type="button"
             data-testid="canvas-zoom-out"
             className="inline-flex size-7 items-center justify-center rounded-md hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35"
-            onClick={() => setManualZoom(fit.scale - 0.08)}
+            onClick={() => setManualZoom(fit.scale - 0.05)}
             title="Zoom out"
             aria-label="Zoom out"
           >
@@ -187,7 +206,7 @@ export function CanvasViewport({
             type="button"
             data-testid="canvas-zoom-in"
             className="inline-flex size-7 items-center justify-center rounded-md hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35"
-            onClick={() => setManualZoom(fit.scale + 0.08)}
+            onClick={() => setManualZoom(fit.scale + 0.05)}
             title="Zoom in"
             aria-label="Zoom in"
           >
@@ -210,7 +229,7 @@ export function CanvasViewport({
             type="button"
             data-testid="canvas-fit-width"
             className={cn(
-              "hidden h-7 rounded-md px-2 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35 sm:inline-flex sm:items-center",
+              "hidden h-7 rounded-md px-2 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35 2xl:inline-flex 2xl:items-center",
               viewMode === "fit-width" && "bg-[#ED1648]/10 text-[#C70F39]"
             )}
             onClick={() => setModeAndResetScroll("fit-width")}
@@ -222,7 +241,7 @@ export function CanvasViewport({
             type="button"
             data-testid="canvas-actual-size"
             className={cn(
-              "hidden h-7 rounded-md px-2 tabular-nums hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35 sm:inline-flex sm:items-center",
+              "hidden h-7 rounded-md px-2 tabular-nums hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35 2xl:inline-flex 2xl:items-center",
               viewMode === "actual-size" && "bg-[#ED1648]/10 text-[#C70F39]"
             )}
             onClick={() => setModeAndResetScroll("actual-size")}

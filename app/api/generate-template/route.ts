@@ -1,14 +1,22 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { consumeCredit } from "@/lib/credits"
 import { MARATHI_CTA } from "@/lib/marathi-copy-bank"
+import { getServerSupabase } from "@/lib/supabase/server"
 import type { Lang, TemplateCopyBlock } from "@/lib/types"
 
 export const runtime = "edge"
+
+// Model name is env-overridable so a Google model deprecation is a .env change, not a code fix.
+// gemini-1.5-flash was retired by Google; gemini-2.5-flash is the current cheap/fast default.
+// Mirrors lib/ai-lab/gemini-client.ts — reuses the same GEMINI_TEXT_MODEL env var.
+const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || "gemini-2.5-flash"
 
 interface GenerateRequest {
   theme: string
   productSlots?: number
   targetLanguages?: Lang[]
+  storeId?: string
 }
 
 interface TemplateBlueprint {
@@ -39,7 +47,10 @@ function heroImageUrl(slug: string, prompt: string) {
 
 function normalizeTargetLanguages(value: unknown): Lang[] {
   if (!Array.isArray(value)) return ["en"]
-  return value.includes("mr") ? ["en", "mr"] : ["en"]
+  const languages: Lang[] = ["en"]
+  if (value.includes("hi")) languages.push("hi")
+  if (value.includes("mr")) languages.push("mr")
+  return languages
 }
 
 function buildDefaultCopy(blueprint: TemplateBlueprint, includeMarathi: boolean): { en: TemplateCopyBlock; mr?: TemplateCopyBlock } {
@@ -69,14 +80,115 @@ function buildDefaultCopy(blueprint: TemplateBlueprint, includeMarathi: boolean)
   }
 }
 
+const MAX_BODY_LENGTH = 10_000
+const MAX_THEME_LENGTH = 180
+const RATE_LIMIT = 5
+const RATE_WINDOW_MS = 60_000
+
+const rateLimits = new Map<string, { count: number; resetAt: number }>()
+
+// Local Playwright/dev convenience only. NEXT_PUBLIC_DEV_PREVIEW must never be set in production.
+function isDevPreview() {
+  return process.env.NEXT_PUBLIC_DEV_PREVIEW === "1"
+}
+
+function isRateLimited(key: string) {
+  const now = Date.now()
+  const current = rateLimits.get(key)
+  if (!current || current.resetAt <= now) {
+    rateLimits.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS })
+    return false
+  }
+  if (current.count >= RATE_LIMIT) return true
+  current.count += 1
+  return false
+}
+
+async function authenticate() {
+  if (isDevPreview()) return { dev: true as const, rateKey: "dev" }
+
+  const supabase = getServerSupabase()
+  if (!supabase) return { error: "Supabase not configured" as const, status: 500 as const }
+
+  const { data: userResult } = await supabase.auth.getUser()
+  const user = userResult.user
+  if (!user) return { error: "Not authenticated" as const, status: 401 as const }
+
+  return { dev: false as const, supabase, userId: user.id, rateKey: user.id }
+}
+
+async function readPayload(request: Request) {
+  const text = await request.text()
+  if (text.length > MAX_BODY_LENGTH) {
+    return { error: "Request body too large" as const, status: 413 as const }
+  }
+
+  try {
+    return JSON.parse(text) as GenerateRequest
+  } catch {
+    return { error: "Invalid JSON body" as const, status: 400 as const }
+  }
+}
+
+function validatePayload(body: GenerateRequest) {
+  if (typeof body.theme !== "string" || !body.theme.trim()) {
+    return { error: "Theme required" as const, status: 400 as const }
+  }
+  if (body.theme.length > MAX_THEME_LENGTH) {
+    return { error: "Theme is too long" as const, status: 400 as const }
+  }
+  if (body.productSlots !== undefined && (!Number.isInteger(body.productSlots) || body.productSlots < 1 || body.productSlots > 30)) {
+    return { error: "productSlots must be between 1 and 30" as const, status: 400 as const }
+  }
+  if (body.storeId !== undefined && (typeof body.storeId !== "string" || !body.storeId.trim())) {
+    return { error: "storeId is invalid" as const, status: 400 as const }
+  }
+  return null
+}
+
+async function verifyStoreOwnership(auth: Awaited<ReturnType<typeof authenticate>>, storeId?: string) {
+  if ("error" in auth) return null
+  if (auth.dev) return null
+
+  const query = auth.supabase
+    .from("stores")
+    .select("id, owner_id")
+
+  if (storeId) {
+    query.eq("id", storeId)
+  }
+  query.eq("owner_id", auth.userId)
+
+  const { data: store, error } = await query.maybeSingle()
+  if (error) return { error: error.message, status: 500 as const }
+  if (!store) return { error: storeId ? "Forbidden" as const : "Store not found" as const, status: storeId ? 403 as const : 404 as const }
+
+  const ownerId = (store as { owner_id?: string }).owner_id
+  if (ownerId !== auth.userId) return { error: "Forbidden" as const, status: 403 as const }
+
+  return null
+}
+
 export async function POST(req: NextRequest) {
-  const { theme, productSlots = 6, targetLanguages } = (await req.json()) as GenerateRequest
+  const auth = await authenticate()
+  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
+
+  const body = await readPayload(req)
+  if ("error" in body) return NextResponse.json({ error: body.error }, { status: body.status })
+
+  const validation = validatePayload(body)
+  if (validation) return NextResponse.json({ error: validation.error }, { status: validation.status })
+
+  const ownership = await verifyStoreOwnership(auth, body.storeId?.trim())
+  if (ownership) return NextResponse.json({ error: ownership.error }, { status: ownership.status })
+
+  if (isRateLimited(auth.rateKey)) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 })
+  }
+
+  const { theme, productSlots = 6, targetLanguages } = body
   const languages = normalizeTargetLanguages(targetLanguages)
   const includeMarathi = languages.includes("mr")
-
-  if (!theme?.trim()) {
-    return NextResponse.json({ error: "Theme required" }, { status: 400 })
-  }
 
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) {
@@ -88,6 +200,19 @@ export async function POST(req: NextRequest) {
       },
       { status: 500 }
     )
+  }
+
+  if (!auth.dev) {
+    const creditResult = await consumeCredit(auth.supabase, auth.userId)
+    if (!creditResult.ok) {
+      if (creditResult.reason === "not_found") {
+        return NextResponse.json({ error: "Store not found" }, { status: 404 })
+      }
+      return NextResponse.json(
+        { error: "AI generation quota exceeded", state: creditResult.state },
+        { status: 403 }
+      )
+    }
   }
 
   const prompt = includeMarathi
@@ -163,7 +288,7 @@ interface Blueprint {
 
 The colors should match the theme's vibe. The hero_image_prompt should be vivid, theme-specific, and suitable for a supermarket flyer banner.`
 
-  const geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
+  const geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${apiKey}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

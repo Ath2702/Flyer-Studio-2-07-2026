@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react"
 import { useEffect, useState } from "react"
+import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Toaster } from "sonner"
@@ -9,6 +10,7 @@ import { ConfirmDialogProvider } from "@/components/common/ConfirmDialogProvider
 import {
   BarChart3,
   CreditCard,
+  FlaskConical,
   Image as ImageIcon,
   LayoutTemplate,
   Menu,
@@ -30,11 +32,12 @@ import { getBrowserSupabase } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 
 const navItems = [
+  { label: "AI Lab", href: "/ai-lab", icon: FlaskConical },
   { label: "Templates", href: "/templates", icon: LayoutTemplate },
+  { label: "Baskets", href: "/baskets", icon: ShoppingBasket },
   { label: "Inventory", href: "/inventory", icon: Package },
   { label: "Library", href: "/library", icon: ImageIcon },
-  { label: "Baskets", href: "/baskets", icon: ShoppingBasket },
-  { label: "Flyers", href: "/flyers", icon: BarChart3 },
+  { label: "My Flyers", href: "/flyers", icon: BarChart3 },
   { label: "Store", href: "/store", icon: Settings },
   { label: "Billing", href: "/billing", icon: CreditCard },
 ] as const
@@ -107,7 +110,14 @@ function UserFooter({ collapsed = false }: { collapsed?: boolean }) {
         {/* Avatar */}
         <div className="relative shrink-0">
           {user.avatarUrl ? (
-            <img src={user.avatarUrl} alt="Profile" className="size-8 rounded-full object-cover ring-2 ring-white/15" />
+            <Image
+              src={user.avatarUrl}
+              alt="Profile"
+              width={32}
+              height={32}
+              unoptimized
+              className="size-8 rounded-full object-cover ring-2 ring-white/15"
+            />
           ) : (
             <div className="flex size-8 items-center justify-center rounded-full bg-[#ED1648] text-xs font-black text-white ring-2 ring-white/15">
               {getInitials(user.email)}

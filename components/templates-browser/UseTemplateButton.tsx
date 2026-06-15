@@ -16,10 +16,13 @@ export function UseTemplateButton({ templateSlug, templateName }: UseTemplateBut
 
   async function createFlyer() {
     setCreating(true)
+    const controller = new AbortController()
+    const timeoutId = window.setTimeout(() => controller.abort(), 5000)
     try {
       const response = await fetch("/api/flyers/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({ templateSlug, title: templateName }),
       })
 
@@ -35,6 +38,7 @@ export function UseTemplateButton({ templateSlug, templateName }: UseTemplateBut
     } catch {
       router.push(`/studio/${templateSlug}`)
     } finally {
+      window.clearTimeout(timeoutId)
       setCreating(false)
     }
   }

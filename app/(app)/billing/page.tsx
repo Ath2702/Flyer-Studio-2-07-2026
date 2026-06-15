@@ -1,35 +1,13 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { AlertTriangle, Check, X } from "lucide-react"
+import { Check, X } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { setLocalDemoPlan, useLocalEntitlements, type PlanId } from "@/lib/billing/entitlements"
 import { cn } from "@/lib/utils"
-
-type PlanId = "starter" | "growth" | "pro"
-
-interface CreditsResponse {
-  plan: PlanId
-  creditsUsed: number
-  creditsRemaining: number | null
-  canExport: boolean
-  watermark: boolean
-  planExpiresAt: string | null
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000
-
-// Manual upgrade flow: WhatsApp link until Razorpay domain issue is resolved.
-// TODO(billing): swap this for a Razorpay checkout call once the merchant
-// domain is whitelisted. Replace the number with the real billing WhatsApp.
-const BILLING_WHATSAPP_NUMBER = "916354763411"
-
-function buildUpgradeLink(planName: string, periodLabel: string) {
-  const text = encodeURIComponent(`I want to upgrade to ${planName} plan (${periodLabel})`)
-  return `https://wa.me/${BILLING_WHATSAPP_NUMBER}?text=${text}`
-}
 
 type PeriodKey = "monthly" | "quarterly" | "half_yearly" | "annual"
 
@@ -43,9 +21,9 @@ interface Period {
 
 const PERIODS: Period[] = [
   { key: "monthly", label: "Monthly", months: 1, discountLabel: null, savingSuffix: "" },
-  { key: "quarterly", label: "3 months", months: 3, discountLabel: "−20%", savingSuffix: "over 3 months" },
-  { key: "half_yearly", label: "6 months", months: 6, discountLabel: "−40%", savingSuffix: "over 6 months" },
-  { key: "annual", label: "12 months", months: 12, discountLabel: "−50%", savingSuffix: "/year" },
+  { key: "quarterly", label: "3 months", months: 3, discountLabel: "-20%", savingSuffix: "over 3 months" },
+  { key: "half_yearly", label: "6 months", months: 6, discountLabel: "-40%", savingSuffix: "over 6 months" },
+  { key: "annual", label: "12 months", months: 12, discountLabel: "-50%", savingSuffix: "/year" },
 ]
 
 interface PriceCell {
@@ -74,7 +52,7 @@ const PLANS: Plan[] = [
   {
     id: "starter",
     name: "Starter",
-    tagline: "Free forever — try every template at no cost.",
+    tagline: "Free forever - try the editor at no cost.",
     prices: {
       monthly: { perMonth: 0, total: 0 },
       quarterly: { perMonth: 0, total: 0 },
@@ -82,19 +60,19 @@ const PLANS: Plan[] = [
       annual: { perMonth: 0, total: 0 },
     },
     features: [
-      { text: "1 flyer per month", included: true },
-      { text: "All templates (preview only)", included: true },
-      { text: "Watermark on export", included: true },
-      { text: "WhatsApp share", included: false },
-      { text: "No watermark", included: false },
+      { text: "Create and edit drafts", included: true },
+      { text: "Unlimited watermarked exports", included: true },
+      { text: "Watermark on preview and export", included: true },
+      { text: "Watermarked WhatsApp sharing", included: true },
+      { text: "Clean PNG/PDF export locked", included: false },
     ],
-    cta: "Get started free",
+    cta: "Current free plan",
     ctaDisabled: true,
   },
   {
     id: "growth",
     name: "Growth",
-    tagline: "Everything an active store needs to print and share weekly.",
+    tagline: "For stores sharing clean flyers every week.",
     prices: {
       monthly: { perMonth: 999, total: 999 },
       quarterly: { perMonth: 799, total: 2397 },
@@ -102,20 +80,20 @@ const PLANS: Plan[] = [
       annual: { perMonth: 499, total: 5999 },
     },
     features: [
-      { text: "10 flyers per month", included: true },
+      { text: "10 clean exports per month", included: true },
       { text: "No watermark", included: true },
-      { text: "WhatsApp & print ready", included: true },
-      { text: "All templates", included: true },
-      { text: "Extra flyers at ₹49 each", included: true },
+      { text: "PNG/PDF export", included: true },
+      { text: "WhatsApp-ready sharing", included: true },
+      { text: "All supermarket flyer templates", included: true },
     ],
-    cta: "Start creating",
+    cta: "Payment not connected",
     highlight: true,
     badge: "Most popular",
   },
   {
     id: "pro",
     name: "Pro",
-    tagline: "Built for chains and busy stores running daily promos.",
+    tagline: "For busy stores running daily promotions.",
     prices: {
       monthly: { perMonth: 1999, total: 1999 },
       quarterly: { perMonth: 1599, total: 4797 },
@@ -123,13 +101,13 @@ const PLANS: Plan[] = [
       annual: { perMonth: 916, total: 10999 },
     },
     features: [
-      { text: "Unlimited flyers", included: true },
+      { text: "Unlimited clean exports", included: true },
       { text: "No watermark", included: true },
-      { text: "WhatsApp & print ready", included: true },
-      { text: "Shelf tags", included: true },
+      { text: "PNG/PDF export", included: true },
+      { text: "WhatsApp-ready sharing", included: true },
       { text: "Priority support", included: true },
     ],
-    cta: "Go Pro",
+    cta: "Payment not connected",
   },
 ]
 
@@ -144,53 +122,50 @@ function getSavings(plan: Plan, period: Period) {
   return Math.max(0, baseline - total)
 }
 
-function formatExpiryDate(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return null
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+function useShowDemoSwitcher() {
+  const [show, setShow] = useState(false)
+
+  useEffect(() => {
+    setShow(["localhost", "127.0.0.1", "::1"].includes(window.location.hostname))
+  }, [])
+
+  return show
 }
 
 export default function BillingPage() {
-  const [period, setPeriod] = useState<PeriodKey>("annual")
-  const [credits, setCredits] = useState<CreditsResponse | null>(null)
+  const [period, setPeriod] = useState<PeriodKey>("monthly")
+  const { state, entitlements } = useLocalEntitlements()
+  const showDemoSwitcher = useShowDemoSwitcher()
   const activePeriod = PERIODS.find((p) => p.key === period) ?? PERIODS[0]
-
-  useEffect(() => {
-    let cancelled = false
-    fetch("/api/credits/check")
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (cancelled || !data) return
-        setCredits(data as CreditsResponse)
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const currentPlan = credits?.plan ?? null
-  const expiresInDays = credits?.planExpiresAt
-    ? Math.ceil((new Date(credits.planExpiresAt).getTime() - Date.now()) / DAY_MS)
-    : null
-  const expiryLabel = credits?.planExpiresAt ? formatExpiryDate(credits.planExpiresAt) : null
-  const showExpiryNotice = expiresInDays !== null && expiresInDays >= 0 && expiresInDays <= 7 && expiryLabel
+  const currentPlan = entitlements.plan
 
   return (
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-col gap-2 text-center">
         <h1 className="text-4xl font-black">Pick a plan</h1>
         <p className="text-sm text-muted-foreground">
-          Pay monthly or save up to 50% with a longer term. Cancel anytime.
+          Visual pricing preview only. Payment and subscription collection are not connected yet.
         </p>
       </div>
 
-      {showExpiryNotice ? (
-        <div className="mt-6 flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <AlertTriangle className="size-5 shrink-0" aria-hidden />
-          <p className="font-semibold">
-            Your plan expires on {expiryLabel} — renew to keep access.
-          </p>
+      {showDemoSwitcher ? (
+        <div className="mx-auto mt-6 max-w-xl rounded-lg border border-dashed bg-card p-4 text-center">
+          <div className="text-sm font-black">Demo plan switcher - payment not connected</div>
+          <p className="mt-1 text-xs text-muted-foreground">Use this for local QA of watermark and export limits.</p>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {(["starter", "growth", "pro"] as PlanId[]).map((plan) => (
+              <Button
+                key={plan}
+                type="button"
+                size="sm"
+                variant={state.plan === plan ? "default" : "outline"}
+                data-testid={`demo-plan-${plan}`}
+                onClick={() => setLocalDemoPlan(plan)}
+              >
+                {plan[0].toUpperCase() + plan.slice(1)}
+              </Button>
+            ))}
+          </div>
         </div>
       ) : null}
 
@@ -207,19 +182,12 @@ export default function BillingPage() {
                 onClick={() => setPeriod(p.key)}
                 className={cn(
                   "flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
-                  active
-                    ? "bg-foreground text-background shadow"
-                    : "text-muted-foreground hover:text-foreground"
+                  active ? "bg-foreground text-background shadow" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {p.label}
                 {p.discountLabel ? (
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-[10px] font-black",
-                      active ? "bg-background/20 text-background" : "bg-emerald-100 text-emerald-700"
-                    )}
-                  >
+                  <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", active ? "bg-background/20 text-background" : "bg-emerald-100 text-emerald-700")}>
                     {p.discountLabel}
                   </span>
                 ) : null}
@@ -236,24 +204,13 @@ export default function BillingPage() {
           const showStrikethrough = period !== "monthly" && plan.id !== "starter"
           const isFree = plan.id === "starter"
           const isCurrent = currentPlan === plan.id
-          const ringClass = isCurrent
-            ? "ring-2 ring-emerald-500"
-            : plan.highlight
-              ? "ring-2 ring-[#ED1648]"
-              : ""
-          const topBadgeText = isCurrent ? "Your current plan" : plan.badge
+          const ringClass = isCurrent ? "ring-2 ring-emerald-500" : plan.highlight ? "ring-2 ring-[#ED1648]" : ""
+          const topBadgeText = isCurrent ? "Demo current plan" : plan.badge
           const topBadgeClass = isCurrent ? "bg-emerald-600 text-white" : "bg-[#ED1648] text-white"
-          const showGrowthUsage = plan.id === "growth" && isCurrent && credits
+          const showGrowthUsage = plan.id === "growth" && isCurrent
 
           return (
-            <Card
-              key={plan.id}
-              className={cn(
-                "relative h-full",
-                (plan.highlight || isCurrent) && "overflow-visible pt-6",
-                ringClass
-              )}
-            >
+            <Card key={plan.id} className={cn("relative h-full", (plan.highlight || isCurrent) && "overflow-visible pt-6", ringClass)}>
               {topBadgeText ? (
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                   <Badge className={cn("px-3", topBadgeClass)}>{topBadgeText}</Badge>
@@ -268,22 +225,16 @@ export default function BillingPage() {
 
                 <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-baseline gap-2">
-                    <span className="text-4xl font-black">
-                      {isFree ? "Free" : formatInr(price.perMonth)}
-                    </span>
-                    {!isFree ? (
-                      <span className="text-sm font-semibold text-muted-foreground">/month</span>
-                    ) : null}
+                    <span className="text-4xl font-black">{isFree ? "Free" : formatInr(price.perMonth)}</span>
+                    {!isFree ? <span className="text-sm font-semibold text-muted-foreground">/month</span> : null}
                     {showStrikethrough ? (
-                      <span className="text-sm font-semibold text-[#ED1648]/60 line-through">
-                        {formatInr(plan.prices.monthly.perMonth)}
-                      </span>
+                      <span className="text-sm font-semibold text-[#ED1648]/60 line-through">{formatInr(plan.prices.monthly.perMonth)}</span>
                     ) : null}
                   </div>
 
                   {!isFree && period !== "monthly" ? (
                     <div className="text-xs font-semibold text-muted-foreground">
-                      Billed {formatInr(price.total)} total
+                      Visual pricing preview: {formatInr(price.total)} for {activePeriod.label}
                     </div>
                   ) : null}
 
@@ -295,7 +246,7 @@ export default function BillingPage() {
 
                   {showGrowthUsage ? (
                     <div className="mt-2 rounded-md bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
-                      {credits!.creditsUsed} of 10 flyers used this month
+                      {state.clean_exports_used} of 10 clean exports used this month
                     </div>
                   ) : null}
                 </div>
@@ -308,37 +259,14 @@ export default function BillingPage() {
                       ) : (
                         <X className="mt-0.5 size-4 shrink-0 text-[#ED1648]" aria-hidden />
                       )}
-                      <span className={cn(!feature.included && "text-muted-foreground")}>
-                        {feature.text}
-                      </span>
+                      <span className={cn(!feature.included && "text-muted-foreground")}>{feature.text}</span>
                     </li>
                   ))}
                 </ul>
 
-                {plan.ctaDisabled || isCurrent || plan.id === "starter" ? (
-                  <Button
-                    type="button"
-                    disabled
-                    variant="outline"
-                    className="w-full"
-                  >
-                    {isCurrent ? "Current plan" : plan.cta}
-                  </Button>
-                ) : (
-                  <a
-                    href={buildUpgradeLink(plan.name, activePeriod.label)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(
-                      "inline-flex h-9 w-full items-center justify-center rounded-md px-4 text-sm font-semibold shadow-sm transition",
-                      plan.highlight
-                        ? "bg-[#ED1648] text-white hover:bg-[#c91240]"
-                        : "border border-input bg-background text-foreground hover:bg-muted"
-                    )}
-                  >
-                    {plan.cta}
-                  </a>
-                )}
+                <Button type="button" disabled variant={isCurrent ? "default" : "outline"} className="w-full">
+                  {isCurrent ? "Current demo plan" : plan.cta}
+                </Button>
               </CardContent>
             </Card>
           )
@@ -346,7 +274,7 @@ export default function BillingPage() {
       </div>
 
       <p className="mt-8 text-center text-xs text-muted-foreground">
-        Prices in INR. GST extra where applicable. Switch or cancel anytime.
+        Entitlements are plan-based: Starter is watermarked, Growth has 10 clean exports/month, and Pro has unlimited clean exports.
       </p>
     </div>
   )

@@ -5,24 +5,51 @@ type StoreProfileLike = Partial<StoreProfile> & {
   phone_number?: string | null
 }
 
-function clean(value?: string | null) {
+export type MissingStoreProfileField = {
+  id: "store-name" | "logo" | "address" | "contact"
+  label: string
+}
+
+const PLACEHOLDER_STORE_NAMES = new Set(["my store"])
+
+export function cleanStoreProfileText(value?: string | null) {
   return value?.trim() ?? ""
 }
 
-function hasContact(value?: string | null) {
-  const normalized = clean(value).replace(/\s+/g, "")
+export function isPlaceholderStoreName(value?: string | null) {
+  const normalized = cleanStoreProfileText(value).toLowerCase().replace(/\s+/g, " ")
+  return PLACEHOLDER_STORE_NAMES.has(normalized)
+}
+
+export function hasStoreContact(value?: string | null) {
+  const normalized = cleanStoreProfileText(value).replace(/\s+/g, "")
   if (!normalized) return false
   return !/^\+?91$/.test(normalized)
 }
 
-export function isStoreProfileComplete(profile?: StoreProfileLike | null) {
-  const storeName = clean(profile?.store_name) || clean(profile?.name)
-  const contact = hasContact(profile?.whatsapp_number) || hasContact(profile?.phone_number) || hasContact(profile?.phone)
+export function getMissingStoreProfileFields(profile?: StoreProfileLike | null): MissingStoreProfileField[] {
+  const storeName = cleanStoreProfileText(profile?.store_name) || cleanStoreProfileText(profile?.name)
+  const missing: MissingStoreProfileField[] = []
 
-  return Boolean(
-    storeName &&
-      clean(profile?.logo_url) &&
-      clean(profile?.address) &&
-      contact
-  )
+  if (!storeName || isPlaceholderStoreName(storeName)) {
+    missing.push({ id: "store-name", label: "Store name" })
+  }
+
+  if (!cleanStoreProfileText(profile?.logo_url)) {
+    missing.push({ id: "logo", label: "Logo" })
+  }
+
+  if (!cleanStoreProfileText(profile?.address)) {
+    missing.push({ id: "address", label: "Address" })
+  }
+
+  if (!hasStoreContact(profile?.whatsapp_number) && !hasStoreContact(profile?.phone_number) && !hasStoreContact(profile?.phone)) {
+    missing.push({ id: "contact", label: "WhatsApp or phone" })
+  }
+
+  return missing
+}
+
+export function isStoreProfileComplete(profile?: StoreProfileLike | null) {
+  return getMissingStoreProfileFields(profile).length === 0
 }

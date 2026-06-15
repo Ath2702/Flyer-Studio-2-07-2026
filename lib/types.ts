@@ -1,4 +1,4 @@
-export type Lang = "en" | "mr"
+export type Lang = "en" | "mr" | "hi"
 
 export type PaperSize = "A5" | "A4" | "A3" | "Social"
 
@@ -36,6 +36,10 @@ export interface PricingSettings {
   price_badge_size: number
   mrp_badge_size: number
   offer_badge_size: number
+  price_block_position: {
+    x: number
+    y: number
+  }
 }
 
 export interface DateContainerSettings {
@@ -52,14 +56,63 @@ export interface DateContainerSettings {
 export interface TemplateStyle {
   primary_color: string
   accent_color: string
+  header_background_color?: string
   price_badge_color: string
   discount_badge_bg: string
+  discount_badge_color?: string
+  mrp_badge_color?: string
+  date_badge_color?: string
   grid_border_color: string
   grid_bg: string
+  product_area_background_color?: string
   card_bg: string
+  product_card_background_color?: string
+  card_background_color?: string
   footer_bg: string
+  footer_background_color?: string
   footer_text_color: string
   footer_accent_color: string
+}
+
+// Predefined product-grid layout styles. "uniform_*" tile every card the same
+// size; "mosaic_spice" and "hero_mixed" mix card sizes for a less repetitive flyer.
+export type ProductGridLayoutType =
+  | "uniform_5x3"
+  | "uniform_4x3"
+  | "mosaic_spice"
+  | "hero_mixed"
+
+// Per-card size bucket used by mixed layouts to scale price/name/badge.
+export type ProductCardSize = "small" | "medium" | "large" | "wide" | "tall"
+
+export type QuickGridLayoutId =
+  | "uniform-grid"
+  | "hero-top-left"
+  | "center-stage"
+  | "twin-peaks"
+  | "banner-breaker"
+  | "mosaic"
+  | "footer-feature"
+  | "magazine-zigzag"
+  | "checkerboard"
+  | "railroad"
+
+export type GridLayoutCell = {
+  slot_index: number
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export type FlyerGridLayout = {
+  mode: "uniform" | "quick_layout" | "freeform"
+  layout_id?: QuickGridLayoutId
+  base_layout_id?: QuickGridLayoutId
+  columns: number
+  rows: number
+  cells: GridLayoutCell[]
+  updated_at: string
 }
 
 export interface FlyerZones {
@@ -84,11 +137,17 @@ export interface FlyerZones {
     show_date_badge?: boolean
     date_container?: DateContainerSettings
     backgroundImage: string | null
+    // Hero image placement controls — how the uploaded/designed image sits inside the hero holder.
+    hero_image_fit?: "fit" | "fill" | "crop"
+    hero_image_scale?: number // 50..200, default 100
+    hero_image_offset_x?: number // -100..100, default 0
+    hero_image_offset_y?: number // -100..100, default 0
     headline: string
     subheadline: string
     offerDate: string
     logoVisible: boolean
     logo_position?: "top-left" | "top-center" | "top-right"
+    logo_position_xy?: { x: number; y: number }
     logo_size?: "small" | "medium" | "large"
     logoPosition?: "top-left" | "top-center" | "top-right"
     logoSize?: "small" | "medium" | "large"
@@ -98,9 +157,14 @@ export interface FlyerZones {
     textColor: string
     textSize: "small" | "medium" | "large"
     textAlign: "left" | "center" | "right"
+    textFontFamily?: "system" | "Inter" | "Geist" | "Poppins"
+    textFontWeight?: "500" | "700" | "900"
+    textLetterSpacing?: number
+    textShadow?: boolean
   }
   productGrid: {
     columns: 2 | 3 | 4 | 5 | "auto"
+    gridLayoutType?: ProductGridLayoutType
     productCount: number
     cardStyle: "white-rounded" | "boxed" | "minimal"
     priceBadgeStyle: "standard_retail" | "classic_price_badge" | "red-left" | "red-floating" | "boxed" | "pill"
@@ -119,6 +183,7 @@ export interface FlyerZones {
     showMRP: boolean
     showDiscount: boolean
     productIds: string[]
+    grid_layout?: FlyerGridLayout | null
   }
   footer: {
     logoVisible: boolean
@@ -164,6 +229,8 @@ export interface StoreProfile {
   address?: string | null
   address_mr?: string | null
   currency: string
+  currency_symbol?: string
+  country_code?: string
   price_code?: string | null
   default_paper_size: PaperSize
   default_language: Lang
@@ -219,6 +286,7 @@ export interface ProductState {
   hidden?: boolean
   removed_from_flyer?: boolean
   card_background_color?: string
+  card_background_color_override?: boolean
   card_transparent?: boolean
   image_scale?: number
   image_offset_x?: number
@@ -238,8 +306,8 @@ export interface ProductState {
   layout?: { x: number; y: number; w: number; h: number; col?: number; row?: number; col_span?: number; row_span?: number } | null
   override: {
     name?: string
-    sale_price?: number
-    regular_price?: number
+    sale_price?: number | null
+    regular_price?: number | null
     image_url?: string
     custom_image_url?: string
     unit?: string
@@ -324,9 +392,20 @@ export interface TemplateDefinition {
   subtitle?: string
   preview_image_url: string
   hero_image_url: string
+  hero_image_width?: number | null
+  hero_image_height?: number | null
+  hero_aspect_ratio?: number | null
+  hero_asset_status?: "ok" | "warning" | "error"
+  campaign_type?: string
+  campaign_label?: string
+  primary_product_category?: string
+  product_categories?: string[]
+  occasion_key?: string | null
+  occasion_label?: string | null
   category: TemplateCategory
   tags: string[]
   product_slots: number
+  grid_layout_type?: ProductGridLayoutType
   supports_grid_edit: boolean
   is_pro: boolean
   badges: string[]
@@ -345,10 +424,18 @@ export interface TemplateDefinition {
   show_date_badge: boolean
   defaultCopy: {
     en: TemplateCopyBlock
+    hi?: TemplateCopyBlock
     mr?: TemplateCopyBlock
   }
   supportedLanguages: Lang[]
+  // Language browse-mode metadata. `language` is the variant this template
+  // belongs to ("en" by default). `template_group_key` ties an English template
+  // to its Marathi variant (slug with the `-mr` suffix stripped).
+  language?: Lang
+  language_label?: string
+  template_group_key?: string
   hero_source?: HeroSource
   defaultZones: FlyerZones
   is_ai?: boolean
+  is_supabase?: boolean
 }

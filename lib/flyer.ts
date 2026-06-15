@@ -1,4 +1,5 @@
 import type { PaperSize, ProductState } from "@/lib/types"
+import { DEFAULT_PRODUCT_CARD_BACKGROUND } from "@/lib/product-card-background"
 
 export const SHELFSNAP_BRAND = {
   name: "ShelfSnap",
@@ -29,7 +30,8 @@ export function makeDefaultProductState(productId: string, positionIndex: number
     slot_index: positionIndex,
     hidden: false,
     removed_from_flyer: false,
-    card_background_color: "#FFFFFF",
+    card_background_color: DEFAULT_PRODUCT_CARD_BACKGROUND,
+    card_background_color_override: false,
     card_transparent: false,
     image_scale: 100,
     image_offset_x: 0,

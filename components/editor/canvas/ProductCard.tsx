@@ -3,8 +3,8 @@
 import { memo } from "react"
 
 import { SafeProductImage } from "@/components/common/SafeProductImage"
-import { formatInr, getOfferBadgeText, getSaveAmount } from "@/lib/discount"
-import type { Lang, OfferBadgeType, PriceTagStyle, ProductState } from "@/lib/types"
+import { clampPriceBlockPosition, formatInr, getOfferBadgeLabel } from "@/lib/discount"
+import type { Lang, OfferBadgeType, PriceTagStyle, ProductCardSize, ProductState } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 type PricingStyle = PriceTagStyle | NonNullable<ProductState["pricing_container_style"]>
@@ -13,7 +13,7 @@ interface ProductCardProps {
   id: string
   image_url: string | null
   name: string
-  sale_price: number
+  sale_price: number | null
   regular_price?: number | null
   unit?: string | null
   language: Lang
@@ -35,7 +35,12 @@ interface ProductCardProps {
   offerBadgeType?: OfferBadgeType
   customOfferText?: string
   offerBadgeSize?: number
+  priceBlockPosition?: {
+    x: number
+    y: number
+  }
   productNameFontSize?: number
+  sizeVariant?: ProductCardSize
   showPrice: boolean
   showMRP: boolean
   showDiscount: boolean
@@ -45,12 +50,32 @@ interface ProductCardProps {
   onSelect: () => void
 }
 
-function splitOfferText(text: string | null) {
-  if (!text) return null
-  if (text.startsWith("SAVE ")) {
-    return { label: "SAVE", value: text.replace("SAVE ", "") }
-  }
-  return { label: "", value: text }
+// Retail badge palette — kept in one place so every product card is uniform.
+const MRP_BADGE_BG = "#FFE600"
+const MRP_BADGE_TEXT = "#111827"
+const SAVE_BADGE_DEFAULT = "#15803D"
+const PERCENT_BADGE_DEFAULT = "#4B1D83"
+
+// Vertical offset (px) of the price stack from the card top, per size bucket. Keeps the price
+// tag sitting on the product image area with breathing room — never stuck to the card top, and
+// always clear of the bottom name strip.
+// Price stack sits on the top-left of the image area (the SAVE/percent badge lives in the
+// opposite top-right corner, so the two never collide).
+const PRICE_STACK_TOP_BY_VARIANT: Record<ProductCardSize, number> = {
+  small: 42,
+  medium: 48,
+  large: 54,
+  wide: 50,
+  tall: 52,
+}
+
+// Per-size multipliers for price / name / MRP / offer badge in mixed layouts.
+const VARIANT_SCALE: Record<ProductCardSize, { price: number; name: number; mrp: number; badge: number }> = {
+  large: { price: 1.32, name: 1.22, mrp: 1.18, badge: 1.18 },
+  wide: { price: 1.12, name: 1.08, mrp: 1.06, badge: 1.06 },
+  tall: { price: 1.12, name: 1.08, mrp: 1.06, badge: 1.06 },
+  medium: { price: 1, name: 1, mrp: 1, badge: 1 },
+  small: { price: 0.9, name: 0.94, mrp: 0.94, badge: 0.92 },
 }
 
 function ProductCardComponent({
@@ -62,7 +87,7 @@ function ProductCardComponent({
   unit,
   language,
   badgeColor,
-  mrpBadgeColor = "#F97316",
+  mrpBadgeColor = MRP_BADGE_BG,
   discountBadgeBg = "#15803D",
   borderColor = "rgba(4, 120, 87, 0.2)",
   cardBackground,
@@ -78,7 +103,9 @@ function ProductCardComponent({
   offerBadgeType = "save",
   customOfferText,
   offerBadgeSize = 0,
+  priceBlockPosition,
   productNameFontSize = 0,
+  sizeVariant = "medium",
   showPrice,
   showMRP,
   showDiscount,
@@ -87,46 +114,167 @@ function ProductCardComponent({
   isSelected,
   onSelect,
 }: ProductCardProps) {
-  const hasSalePrice = Number.isFinite(sale_price) && sale_price > 0
-  const saveAmount = hasSalePrice ? getSaveAmount(regular_price, sale_price) : 0
-  const hasMrp = showMRP && saveAmount > 0
-  const hasOfferSavings = saveAmount > 0
-  const offerText = showDiscount && hasOfferSavings
-    ? getOfferBadgeText(
-        { id, name, sale_price, regular_price },
-        {
-          show_price: showPrice,
-          show_mrp: showMRP,
-          show_offer_badge: showDiscount,
-          offer_badge_type: offerBadgeType,
-          price_tag_style: pricingContainerStyle === "mrp_sale_save" || pricingContainerStyle === "classic_red" || pricingContainerStyle === "minimal" ? pricingContainerStyle : "mrp_sale_save",
-          price_position: "top-left",
-          mrp_position: "left_block",
-          offer_badge_position: "top-right",
-          price_badge_color: badgeColor,
-          mrp_badge_color: mrpBadgeColor,
-          offer_badge_color: discountBadgeBg,
-          lock_price_positions: true,
-          price_badge_size: priceBadgeSize,
-          mrp_badge_size: mrpBadgeSize,
-          offer_badge_size: offerBadgeSize,
-        },
-        { custom_offer_text: customOfferText }
-      )
+  const hasSalePrice = typeof sale_price === "number" && Number.isFinite(sale_price) && sale_price > 0
+  const hasVisibleMrp = Number.isFinite(regular_price) && Number(regular_price) > 0
+  const hasMrp = showMRP && hasVisibleMrp
+
+  // Offer badge content — two lines for the circular retail badge.
+  const isPercentageBadge = offerBadgeType === "percentage"
+  const offerBadgeLabel = showDiscount
+    ? getOfferBadgeLabel({
+        sale_price,
+        regular_price,
+        badge_type: offerBadgeType,
+        custom_offer_text: customOfferText,
+      })
     : null
-  const offerParts = splitOfferText(offerText)
+  type OfferBadgeParts = { top: string; bottom: string; single?: string }
+  const offerBadge: OfferBadgeParts | null = (() => {
+    if (!offerBadgeLabel) return null
+    if (offerBadgeType === "custom") return { top: "", bottom: "", single: offerBadgeLabel }
+    if (offerBadgeType === "percentage") {
+      const [top, bottom] = offerBadgeLabel.split(" ")
+      return { top, bottom: bottom ?? "OFF" }
+    }
+    const [top, ...rest] = offerBadgeLabel.split(" ")
+    return { top, bottom: rest.join(" ") }
+  })()
+  // Default badge color by type unless the user picked a non-default custom color.
+  const offerBadgeBg =
+    discountBadgeBg && discountBadgeBg !== SAVE_BADGE_DEFAULT
+      ? discountBadgeBg
+      : isPercentageBadge
+        ? PERCENT_BADGE_DEFAULT
+        : SAVE_BADGE_DEFAULT
   const resolvedStyle = pricingContainerStyle === "global"
     ? "clean"
     : pricingContainerStyle === "retail_split"
       ? "mrp_sale_save"
     : pricingContainerStyle ?? "clean"
-  const priceScale = 1 + (priceBadgeSize + pricingContainerSize) / 200
-  const mrpScale = 1 + mrpBadgeSize / 100
-  const badgeScale = 1 + offerBadgeSize / 100
-  const nameFontSize = Math.max(9, 11 * (1 + productNameFontSize / 100))
+  // Mixed layouts (mosaic/hero) scale a card's price/name/badge by its size bucket
+  // so larger cells read as bigger feature cards and small cells stay compact.
+  const variant = VARIANT_SCALE[sizeVariant] ?? VARIANT_SCALE.medium
+  const priceScale = (1 + (priceBadgeSize + pricingContainerSize) / 200) * variant.price
+  const mrpScale = (1 + mrpBadgeSize / 100) * variant.mrp
+  const badgeScale = (1 + offerBadgeSize / 100) * variant.badge
+  const nameFontSize = Math.max(10, 12 * (1 + productNameFontSize / 100) * variant.name)
   const effectiveImageScale = Number.isFinite(imageScale) && imageScale > 0 ? imageScale : 1
   const imageTransform = `translate(${imageOffsetX}%, ${imageOffsetY}%) scale(${effectiveImageScale})`
   const compact = resolvedStyle === "minimal"
+  const cardBg = cardTransparent ? "transparent" : cardBackground
+  const NAME_STRIP_HEIGHT = 44 // px; reserved at bottom of card so image area never shrinks when price toggles
+  const priceStackTop = PRICE_STACK_TOP_BY_VARIANT[sizeVariant] ?? PRICE_STACK_TOP_BY_VARIANT.medium
+  const showNameStrip = showName && Boolean(name)
+  const pricePosition = clampPriceBlockPosition(priceBlockPosition)
+  const priceBlockStyle =
+    pricePosition.x === 0 && pricePosition.y === 0
+      ? ({ left: 8, top: priceStackTop } as const)
+      : ({
+          left: `${pricePosition.x}%`,
+          top: `${pricePosition.y}%`,
+          transform: `translate(-${pricePosition.x}%, -${pricePosition.y}%)`,
+        } as const)
+
+  // Yellow MRP tab that visually attaches on top of the red price block.
+  function renderMrpTab() {
+    const tabStyle = {
+      background: mrpBadgeColor,
+      color: MRP_BADGE_TEXT,
+      borderRadius: "3px 3px 0 0",
+      // Thin dark outline + stronger shadow so the yellow tab stays readable against busy
+      // product images and reads as distinct from the red price block below it.
+      border: "1px solid rgba(17,24,39,0.35)",
+      boxShadow: "0 1px 3px rgba(0,0,0,0.22)",
+      padding: "1px 4px",
+      maxWidth: 52,
+      transform: `scale(${mrpScale})`,
+      transformOrigin: "left bottom" as const,
+    }
+    if (hasMrp) {
+      return (
+        <span className="inline-flex items-baseline gap-0.5 leading-none" style={tabStyle}>
+          <span className="text-[7px] font-black leading-none">MRP</span>
+          <span className="text-[9px] font-black leading-none line-through">{formatInr(regular_price)}</span>
+        </span>
+      )
+    }
+    return null
+  }
+
+  function renderPriceStrip() {
+    if (!showPrice) return null
+    const mrpTab = renderMrpTab()
+    const priceFontSize = compact ? "13px" : "clamp(13px, 1.25vw, 19px)"
+    // Square the price block's top-left corner only when a yellow MRP tab sits above it.
+    const priceRadius = mrpTab ? "0 4px 4px 4px" : "4px"
+    const priceBg = resolvedStyle === "minimal" ? "#2D3340" : badgeColor
+
+    const priceContent = hasSalePrice ? (
+      <div
+        className="inline-flex flex-col items-start text-white"
+        style={{ background: priceBg, borderRadius: priceRadius, padding: "2px 5px", minWidth: 44, boxShadow: "0 2px 6px rgba(0,0,0,0.13)" }}
+      >
+        <span data-testid="price" className="whitespace-nowrap font-black leading-none" style={{ fontSize: priceFontSize }}>
+          {formatInr(sale_price)}
+        </span>
+        {unit ? (
+          <span className={cn("mt-0.5 max-w-full truncate text-[9px] font-extrabold leading-none opacity-95", language === "en" && "uppercase")}>
+            /{unit}
+          </span>
+        ) : null}
+      </div>
+    ) : (
+      // Editor-only placeholder price block. Exports hide [data-editor-only].
+      <div
+        data-editor-only="true"
+        className="inline-flex items-start font-black leading-none text-white"
+        style={{ background: priceBg, borderRadius: priceRadius, padding: "2px 5px", minWidth: 44, boxShadow: "0 2px 6px rgba(0,0,0,0.13)", fontSize: priceFontSize }}
+      >
+        ₹—
+      </div>
+    )
+
+    return (
+      <div data-testid="price-strip" className="inline-flex flex-col items-start leading-none" style={{ transform: `scale(${priceScale})`, transformOrigin: "left top" }}>
+        {mrpTab}
+        {priceContent}
+      </div>
+    )
+  }
+
+  function renderOfferBadge() {
+    if (!showDiscount) return null
+    const dim = compact ? 28 : 32
+    const badge = offerBadge
+    if (!badge) return null
+    return (
+      <div
+        data-testid="offer-badge"
+        className="absolute right-2 top-2 z-30 flex flex-col items-center justify-center rounded-full text-center font-black uppercase text-white"
+        style={{
+          background: offerBadgeBg,
+          right: 8,
+          top: 8,
+          width: dim,
+          height: dim,
+          lineHeight: 0.9,
+          border: "1.5px solid rgba(255,255,255,0.9)",
+          boxShadow: "0 2px 6px rgba(0,0,0,0.28)",
+          transform: `scale(${badgeScale})`,
+          transformOrigin: "top right",
+        }}
+      >
+        {badge.single ? (
+          <span className="px-1 text-[8px]">{badge.single}</span>
+        ) : (
+          <>
+            <span className="text-[9px]">{badge.top}</span>
+            <span className="text-[7px]">{badge.bottom}</span>
+          </>
+        )}
+      </div>
+    )
+  }
 
   return (
     <article
@@ -134,11 +282,11 @@ function ProductCardComponent({
       data-product-card="true"
       data-product-id={id}
       className={cn(
-        "group relative grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden border transition",
+        "group relative h-full min-h-0 overflow-hidden border transition",
         isSelected && "ring-2 ring-[#ED1648] ring-offset-2"
       )}
       style={{
-        background: cardTransparent ? "transparent" : cardBackground,
+        background: cardBg,
         borderRadius: cardRadius,
         borderColor,
       }}
@@ -147,90 +295,11 @@ function ProductCardComponent({
         onSelect()
       }}
     >
-      <div className="relative">
-        {showPrice && !hasSalePrice ? (
-          // Editor-only nudge: exports never show a fake ₹0 for missing prices.
-          <div data-editor-only="true" className="px-2 pt-1.5 pb-0.5">
-            <span className="inline-block rounded-full border border-dashed border-[#ED1648]/45 bg-white/85 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-[#ED1648]">
-              Add price
-            </span>
-          </div>
-        ) : null}
-        {showPrice && hasSalePrice ? (
-          resolvedStyle === "clean" ? (
-            <div
-              data-testid="price-strip"
-              className="px-2 pt-1.5 pb-0.5 leading-none"
-              style={{ transform: `scale(${priceScale})`, transformOrigin: "left top" }}
-            >
-              {hasMrp ? (
-                <div className="mb-0.5 text-[9px] font-semibold line-through" style={{ color: "#9CA3AF", transform: `scale(${mrpScale})`, transformOrigin: "left top" }}>
-                  MRP {formatInr(regular_price)}
-                </div>
-              ) : null}
-              <div
-                data-testid="price"
-                className="text-xl font-black leading-none"
-                style={{ color: badgeColor }}
-              >
-                {formatInr(sale_price)}
-              </div>
-              {unit ? (
-                <div className={cn("mt-0.5 text-[9px] font-semibold", language === "en" && "uppercase")} style={{ color: "#9CA3AF" }}>
-                  /{unit}
-                </div>
-              ) : null}
-            </div>
-          ) : (
-            <div
-              data-testid="price-strip"
-              className={cn(
-                "flex min-h-[34px] flex-col items-start justify-center overflow-hidden px-2 py-1 leading-none text-white",
-                compact && "min-h-[28px]",
-                resolvedStyle === "pill" && "m-1 rounded-full",
-                resolvedStyle === "box" && "m-1 rounded border border-white/35"
-              )}
-              style={{
-                background: resolvedStyle === "minimal" ? "#2D3340" : badgeColor,
-                transform: `scale(${priceScale})`,
-                transformOrigin: "left center",
-              }}
-            >
-              {hasMrp ? (
-                <span className="text-[8px] font-black opacity-90" style={{ transform: `scale(${mrpScale})`, transformOrigin: "left center" }}>
-                  MRP <span className="line-through">{formatInr(regular_price)}</span>
-                </span>
-              ) : null}
-              <span data-testid="price" className={cn("whitespace-nowrap font-black leading-none", compact ? "text-sm" : "text-lg")}>
-                {formatInr(sale_price)}
-              </span>
-              {unit ? (
-                <span className={cn("mt-0.5 max-w-full truncate text-[9px] font-extrabold leading-none opacity-95", language === "en" && "uppercase")}>
-                  /{unit}
-                </span>
-              ) : null}
-            </div>
-          )
-        ) : null}
-
-        {offerParts ? (
-          <div
-            className="absolute right-1 top-1 z-10 flex flex-col items-center justify-center rounded-full px-1.5 py-1.5 text-center leading-none text-white"
-            style={{
-              background: discountBadgeBg,
-              minWidth: compact ? 28 : 36,
-              minHeight: compact ? 28 : 36,
-              transform: `scale(${badgeScale})`,
-              transformOrigin: "top right",
-            }}
-          >
-            {offerParts.label ? <span className="text-[7px] font-black uppercase tracking-tight">{offerParts.label}</span> : null}
-            <span className="text-[9px] font-black uppercase">{offerParts.value}</span>
-          </div>
-        ) : null}
-      </div>
-
-      <div className="relative flex min-h-0 items-center justify-center overflow-hidden bg-transparent">
+      {/* Image fills the entire card except the bottom name strip (z-10). Independent of price/MRP/badge state. */}
+      <div
+        className="absolute inset-x-0 top-0 z-10 flex items-center justify-center overflow-hidden"
+        style={{ bottom: showNameStrip ? NAME_STRIP_HEIGHT : 0 }}
+      >
         <SafeProductImage
           src={image_url}
           alt={name}
@@ -240,9 +309,28 @@ function ProductCardComponent({
         />
       </div>
 
-      <div className="grid min-h-[30px] place-items-center border-t px-2 py-1.5 text-center" style={{ borderColor }}>
-        {showName ? <div data-testid="product-name" className="line-clamp-2 font-black leading-tight" style={{ fontSize: nameFontSize }}>{name}</div> : null}
-      </div>
+      {/* Price + MRP layer (z-30): floating tag over the image, top-left. pointer-events-none so the
+          hover edit overlay (z-40) is never blocked. Never shrinks the image area. */}
+      <div data-testid="price-block" className="pointer-events-none absolute z-30 max-w-[72%]" style={priceBlockStyle}>{renderPriceStrip()}</div>
+
+      {/* Offer badge layer (z-30): absolute top-right, non-blocking. */}
+      <div className="pointer-events-none">{renderOfferBadge()}</div>
+
+      {/* Name strip: absolute bottom. */}
+      {showNameStrip ? (
+        <div
+          className="absolute inset-x-0 bottom-0 z-20 grid place-items-center px-1.5 py-1 text-center"
+          style={{ borderTop: "1px solid rgba(0,0,0,0.08)", minHeight: NAME_STRIP_HEIGHT, background: cardBg }}
+        >
+          <div
+            data-testid="product-name"
+            className="line-clamp-2 font-extrabold"
+            style={{ fontSize: nameFontSize, lineHeight: 1.1, maxHeight: 36, overflow: "hidden" }}
+          >
+            {name}
+          </div>
+        </div>
+      ) : null}
     </article>
   )
 }
@@ -274,7 +362,10 @@ function areProductCardPropsEqual(prev: ProductCardProps, next: ProductCardProps
     prev.offerBadgeType === next.offerBadgeType &&
     prev.customOfferText === next.customOfferText &&
     prev.offerBadgeSize === next.offerBadgeSize &&
+    prev.priceBlockPosition?.x === next.priceBlockPosition?.x &&
+    prev.priceBlockPosition?.y === next.priceBlockPosition?.y &&
     prev.productNameFontSize === next.productNameFontSize &&
+    prev.sizeVariant === next.sizeVariant &&
     prev.showPrice === next.showPrice &&
     prev.showMRP === next.showMRP &&
     prev.showDiscount === next.showDiscount &&

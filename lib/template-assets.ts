@@ -1,6 +1,38 @@
-import type { HeroSource } from "@/lib/types"
+import type { HeroSource, Lang } from "@/lib/types"
 
 export const HERO_PROMPT_SUFFIX = "cinematic supermarket flyer banner, vibrant, photo-realistic, professional advertising"
+
+// Hero images are stored separately per language so Marathi art never gets mixed
+// into the English flat folder/bucket. Local assets live under
+// `public/templates/hero/` (English) and `public/templates/hero/mr/` (Marathi);
+// the Supabase equivalents are the public buckets below.
+export const HERO_BUCKET_BY_LANGUAGE: Record<Lang, string> = {
+  en: "header-images-en",
+  hi: "header-images-hi",
+  mr: "header-images-mr",
+}
+
+/** Public path for a local hero PNG, routed to the language-specific folder. */
+export function localHeroPath(slug: string, lang: Lang = "en"): string {
+  if (lang === "hi") return `/templates/hero/hi/${slug}.png`
+  return lang === "mr" ? `/templates/hero/mr/${slug}.png` : `/templates/hero/${slug}.png`
+}
+
+// Flat public bucket used for the slug-based hero convention: uploading
+// `header-images/<slug>.png` makes a template's hero update with no SQL change.
+export const HERO_PUBLIC_BUCKET = "header-images"
+
+/**
+ * Convention URL for a template's hero by slug:
+ *   {SUPABASE_URL}/storage/v1/object/public/header-images/{slug}.png
+ * Returns null when the Supabase URL is unconfigured. Whether the file actually
+ * exists is verified at load time (the card hides itself if it 404s).
+ */
+export function supabaseSlugHeroUrl(slug: string): string | null {
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL
+  if (!base || !slug) return null
+  return `${base.replace(/\/$/, "")}/storage/v1/object/public/${HERO_PUBLIC_BUCKET}/${encodeURIComponent(slug)}.png`
+}
 
 export function seedFromPrompt(prompt: string): number {
   const hash = Array.from(prompt).reduce((value, character) => ((value << 5) - value + character.charCodeAt(0)) | 0, 0)
@@ -37,6 +69,9 @@ export function resolveHeroPreviewUrl(source: HeroSource): string {
 }
 
 export function resolveHeroFallbackUrl(source?: HeroSource): string | null {
+  if (source?.kind === "pollinations") {
+    return pollinationsUrl(source)
+  }
   if (source?.kind === "local" && source.fallback) {
     return pollinationsUrl(source.fallback)
   }

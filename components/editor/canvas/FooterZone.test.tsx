@@ -56,4 +56,33 @@ describe("FooterZone", () => {
     expect(screen.getByText(/\+910000000000/)).toBeInTheDocument()
     expect(screen.queryByText(/Flyer Studio/i)).toBeNull()
   })
+
+  it("renders footer background, text, and accent colors from flyer zones", () => {
+    const zones = localWeekendZones()
+    zones.footer.backgroundColor = "#134E4A"
+    zones.footer.textColor = "#FFFFFF"
+    zones.footer.accentColor = "#FDE68A"
+    useEditorStore.getState().init("footer-color-render-test", zones)
+
+    render(createElement(FooterZone))
+
+    expect(screen.getByTestId("zone-footer")).toHaveStyle({
+      background: "#134E4A",
+      color: "#FFFFFF",
+    })
+    expect(screen.getByText("Wide Logo Mart")).toHaveStyle({ color: "#FDE68A" })
+  })
+
+  it("uses setup prompts instead of default placeholder store details", () => {
+    localStorage.removeItem(STORE_PROFILE_KEY)
+    useEditorStore.getState().init("footer-incomplete-profile-test", localWeekendZones())
+
+    render(createElement(FooterZone))
+
+    expect(screen.getByText("Set up store")).toBeInTheDocument()
+    expect(screen.getByText(/Add address in Store settings/)).toBeInTheDocument()
+    expect(screen.queryByText("My Store")).toBeNull()
+    expect(screen.queryByText("+91")).toBeNull()
+    expect(screen.queryByText(/Flyer Studio/i)).toBeNull()
+  })
 })

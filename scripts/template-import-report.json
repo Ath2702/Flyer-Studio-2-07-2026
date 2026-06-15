@@ -1,0 +1,275 @@
+{
+  "mode": "apply",
+  "copied": [
+    {
+      "oldPath": "Beauty & hygiene flash deals sale (1).png",
+      "newPath": "beauty-hygiene-flash-deals.png",
+      "slug": "beauty-hygiene-flash-deals",
+      "name": "Beauty & Hygiene Flash Deals",
+      "category": "beauty-hygiene",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/beauty-hygiene-flash-deals.png"
+    },
+    {
+      "oldPath": "Daily staples on super sale.png",
+      "newPath": "daily-staples-super-sale.png",
+      "slug": "daily-staples-super-sale",
+      "name": "Daily Staples Super Sale",
+      "category": "daily-staples",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/daily-staples-super-sale.png"
+    },
+    {
+      "oldPath": "dairy-breakfast-save.png",
+      "newPath": "dairy-breakfast-saver.png",
+      "slug": "dairy-breakfast-saver",
+      "name": "Dairy & Breakfast Saver",
+      "category": "dairy-breakfast",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/dairy-breakfast-saver.png"
+    },
+    {
+      "oldPath": "Festive savings bonanza.png",
+      "newPath": "festive-savings-bonanza.png",
+      "slug": "festive-savings-bonanza",
+      "name": "Festive Savings Bonanza",
+      "category": "festival-offer",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/festive-savings-bonanza.png"
+    },
+    {
+      "oldPath": "hygiene-care-mega-saving.png",
+      "newPath": "hygiene-care-mega-savings.png",
+      "slug": "hygiene-care-mega-savings",
+      "name": "Hygiene Care Mega Savings",
+      "category": "beauty-hygiene",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/hygiene-care-mega-savings.png"
+    },
+    {
+      "oldPath": "Laundry-power-detergent-deals.png",
+      "newPath": "laundry-power-detergent-deals.png",
+      "slug": "laundry-power-detergent-deals",
+      "name": "Laundry Power Detergent Deals",
+      "category": "laundry-care",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/laundry-power-detergent-deals.png"
+    },
+    {
+      "oldPath": "weekend big basket deal.png",
+      "newPath": "weekend-big-basket-deals.png",
+      "slug": "weekend-big-basket-deals",
+      "name": "Weekend Big Basket Deals",
+      "category": "weekend-offer",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/weekend-big-basket-deals.png"
+    },
+    {
+      "oldPath": "weekend-grocery-family-saving.png",
+      "newPath": "weekend-grocery-family-savings.png",
+      "slug": "weekend-grocery-family-savings",
+      "name": "Weekend Grocery Family Savings",
+      "category": "weekend-offer",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/weekend-grocery-family-savings.png"
+    }
+  ],
+  "updatedRows": [
+    {
+      "slug": "beauty-hygiene-flash-deals",
+      "name": "Beauty & Hygiene Flash Deals",
+      "category": "beauty-hygiene",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/beauty-hygiene-flash-deals.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "cooking-oil-ghee-mega-value",
+      "name": "Cooking Oil & Ghee Mega Value",
+      "category": "oil-ghee",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/cooking-oil-ghee-mega-value.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "cooking-oil-ghee-value-sale",
+      "name": "Cooking Oil & Ghee Value Sale",
+      "category": "oil-ghee",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/cooking-oil-ghee-value-sale.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "cooking-oil-value-sale",
+      "name": "Cooking Oil Value Sale",
+      "category": "oil-ghee",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/cooking-oil-value-sale.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "daily-staples-super-sale",
+      "name": "Daily Staples Super Sale",
+      "category": "daily-staples",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/daily-staples-super-sale.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "daily-staples-family-stock-up",
+      "name": "Daily Staples Family Stock-Up",
+      "category": "daily-staples",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/daily-staples-family-stock-up.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "daily-staples-stock-up-sale",
+      "name": "Daily Staples Stock-Up Sale",
+      "category": "daily-staples",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/daily-staples-stock-up-sale.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "dairy-breakfast-saver",
+      "name": "Dairy & Breakfast Saver",
+      "category": "dairy-breakfast",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/dairy-breakfast-saver.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "festive-savings-bonanza",
+      "name": "Festive Savings Bonanza",
+      "category": "festival-offer",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/festive-savings-bonanza.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "festive-grocery-bonanza",
+      "name": "Festive Grocery Bonanza",
+      "category": "festival-offer",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/festive-grocery-bonanza.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "flash-sale-limited-time",
+      "name": "Flash Sale Limited Time",
+      "category": "flash-sale",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/flash-sale-limited-time.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "home-clean-power-deals",
+      "name": "Home Clean Power Deals",
+      "category": "home-cleaning",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/home-clean-power-deals.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "hygiene-care-mega-savings",
+      "name": "Hygiene Care Mega Savings",
+      "category": "beauty-hygiene",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/hygiene-care-mega-savings.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "hygiene-care-power-deals",
+      "name": "Hygiene Care Power Deals",
+      "category": "beauty-hygiene",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/hygiene-care-power-deals.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "kitchen-essentials-stock-up-sale",
+      "name": "Kitchen Essentials Stock-Up Sale",
+      "category": "pantry-kitchen",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/kitchen-essentials-stock-up-sale.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "laundry-power-detergent-deals",
+      "name": "Laundry Power Detergent Deals",
+      "category": "laundry-care",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/laundry-power-detergent-deals.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "masala-magic-mega-deals",
+      "name": "Masala Magic Mega Deals",
+      "category": "masala-spices",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/masala-magic-mega-deals.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "mens-grooming-premium-deals",
+      "name": "Men's Grooming Premium Deals",
+      "category": "mens-grooming",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/mens-grooming-premium-deals.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "monsoon-mega-savings",
+      "name": "Monsoon Mega Savings",
+      "category": "seasonal-monsoon",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/monsoon-mega-savings.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "rain-ready-savings",
+      "name": "Rain Ready Savings",
+      "category": "seasonal-monsoon",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/rain-ready-savings.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "rain-rush-savings",
+      "name": "Rain Rush Savings",
+      "category": "seasonal-monsoon",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/rain-rush-savings.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "summer-coolers-refresh-deals",
+      "name": "Summer Coolers Refresh Deals",
+      "category": "seasonal-summer",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/summer-coolers-refresh-deals.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "tea-time-biscuit-deals",
+      "name": "Tea Time Biscuit Deals",
+      "category": "tea-biscuits",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/tea-time-biscuit-deals.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "weekend-big-basket-deals",
+      "name": "Weekend Big Basket Deals",
+      "category": "weekend-offer",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/weekend-big-basket-deals.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "weekend-big-deals",
+      "name": "Weekend Big Deals",
+      "category": "weekend-offer",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/weekend-big-deals.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "weekend-grocery-family-savings",
+      "name": "Weekend Grocery Family Savings",
+      "category": "weekend-offer",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/weekend-grocery-family-savings.png",
+      "usedMinimalPayload": false
+    },
+    {
+      "slug": "weekend-grocery-mega-savings",
+      "name": "Weekend Grocery Mega Savings",
+      "category": "weekend-offer",
+      "publicUrl": "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/weekend-grocery-mega-savings.png",
+      "usedMinimalPayload": false
+    }
+  ],
+  "skipped": [],
+  "unmappedFiles": [],
+  "conflicts": [],
+  "deletedOld": [],
+  "oldFilesLeft": [
+    "Beauty & hygiene flash deals sale (1).png",
+    "Daily staples on super sale.png",
+    "dairy-breakfast-save.png",
+    "Festive savings bonanza.png",
+    "hygiene-care-mega-saving.png",
+    "Laundry-power-detergent-deals.png",
+    "weekend big basket deal.png",
+    "weekend-grocery-family-saving.png"
+  ],
+  "errors": []
+}

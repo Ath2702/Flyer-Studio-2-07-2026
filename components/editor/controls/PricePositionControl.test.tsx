@@ -1,0 +1,57 @@
+import { fireEvent, render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
+
+import { PricePositionControl } from "@/components/editor/controls/PricePositionControl"
+
+function mockPadRect() {
+  const pad = screen.getByTestId("price-position-pad")
+  Object.defineProperty(pad, "getBoundingClientRect", {
+    configurable: true,
+    value: () => ({ left: 10, top: 20, width: 200, height: 100, right: 210, bottom: 120 }),
+  })
+  return pad
+}
+
+describe("PricePositionControl", () => {
+  it("keeps the compact single-square UI without presets or reset clutter", () => {
+    const onChange = vi.fn()
+    render(<PricePositionControl value={{ x: 0, y: 0 }} onChange={onChange} />)
+
+    expect(screen.queryByLabelText("Quick price positions")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Reset position" })).not.toBeInTheDocument()
+    expect(screen.getByTestId("price-position-pad")).toHaveClass("h-24")
+    expect(screen.getByTestId("price-position-dot")).toHaveTextContent("")
+  })
+
+  it("clicking the preview square updates and clamps the position", () => {
+    const onChange = vi.fn()
+    render(<PricePositionControl value={{ x: 0, y: 0 }} onChange={onChange} />)
+
+    const pad = mockPadRect()
+    fireEvent.pointerDown(pad, { clientX: 110, clientY: 70, pointerId: 1 })
+
+    expect(onChange).toHaveBeenLastCalledWith({ x: 50, y: 50 })
+
+    fireEvent.pointerDown(pad, { clientX: -50, clientY: 220, pointerId: 2 })
+
+    expect(onChange).toHaveBeenLastCalledWith({ x: 0, y: 100 })
+  })
+
+  it("drags smoothly with pointer capture and commits the final position", () => {
+    const onChange = vi.fn()
+    render(<PricePositionControl value={{ x: 20, y: 20 }} onChange={onChange} />)
+
+    const pad = mockPadRect()
+    const setPointerCapture = vi.fn()
+    const releasePointerCapture = vi.fn()
+    Object.assign(pad, { setPointerCapture, releasePointerCapture })
+
+    fireEvent.pointerDown(pad, { clientX: 50, clientY: 40, pointerId: 7 })
+    fireEvent.pointerMove(pad, { clientX: 170, clientY: 95, pointerId: 7 })
+    fireEvent.pointerUp(pad, { clientX: 170, clientY: 95, pointerId: 7 })
+
+    expect(setPointerCapture).toHaveBeenCalledWith(7)
+    expect(releasePointerCapture).toHaveBeenCalledWith(7)
+    expect(onChange).toHaveBeenLastCalledWith({ x: 80, y: 75 })
+  })
+})

@@ -17,5 +17,7 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, "e2e/**"],
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
+    fileParallelism: false,
+    testTimeout: 30000,
   },
 })

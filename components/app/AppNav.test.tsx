@@ -18,4 +18,11 @@ describe("DesktopAppSidebar", () => {
     expect(screen.getByRole("complementary")).toHaveAttribute("data-collapsed", "true")
     expect(screen.getByAltText("Flyer Studio")).toHaveAttribute("src", expect.stringContaining("flyer-studio-mark-outline"))
   })
+
+  it("orders the main workflow nav for flyer creation", () => {
+    render(<DesktopAppSidebar />)
+
+    const labels = screen.getAllByRole("link").map((link) => link.textContent)
+    expect(labels).toEqual(["AI Lab", "Templates", "Baskets", "Inventory", "Library", "My Flyers", "Store", "Billing"])
+  })
 })

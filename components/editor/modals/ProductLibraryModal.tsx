@@ -1,20 +1,24 @@
 "use client"
 
 import { SafeProductImage } from "@/components/common/SafeProductImage"
-import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { resolveProductImage } from "@/lib/resolve-product-image"
 import { sampleProducts } from "@/lib/sample-data"
 import { useEditorStore } from "@/lib/editor-store"
+import { insertProductIntoSlot } from "@/lib/product-controls"
 
 interface ProductLibraryModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  slotIndex?: number | null
 }
 
-export function ProductLibraryModal({ open, onOpenChange }: ProductLibraryModalProps) {
+export function ProductLibraryModal({ open, onOpenChange, slotIndex = null }: ProductLibraryModalProps) {
   const setProducts = useEditorStore((state) => state.setProducts)
+  const setProductStates = useEditorStore((state) => state.setProductStates)
   const products = useEditorStore((state) => (state.products.length ? state.products : sampleProducts))
+  const productStates = useEditorStore((state) => state.productStates)
+  const productGrid = useEditorStore((state) => state.zones?.productGrid)
   const updateZones = useEditorStore((state) => state.updateZones)
 
   function addProduct(productId: string) {
@@ -23,14 +27,39 @@ export function ProductLibraryModal({ open, onOpenChange }: ProductLibraryModalP
       setProducts([...products, product])
     }
 
-    updateZones((zones) => ({
-      ...zones,
-      productGrid: {
-        ...zones.productGrid,
-        productCount: zones.productGrid.productCount + 1,
-        productIds: [...zones.productGrid.productIds, productId],
-      },
-    }))
+    if (typeof slotIndex === "number" && slotIndex >= 0) {
+      const result = insertProductIntoSlot({
+        productIds: productGrid?.productIds ?? [],
+        productStates,
+        productId,
+        slotIndex,
+      })
+      setProductStates(result.productStates)
+      updateZones((zones) => ({
+        ...zones,
+        productGrid: {
+          ...zones.productGrid,
+          productCount: Math.max(zones.productGrid.productCount, result.productIds.length),
+          productIds: result.productIds,
+        },
+      }))
+    } else {
+      const result = insertProductIntoSlot({
+        productIds: productGrid?.productIds ?? [],
+        productStates,
+        productId,
+        slotIndex: productGrid?.productIds.length ?? productStates.length,
+      })
+      setProductStates(result.productStates)
+      updateZones((zones) => ({
+        ...zones,
+        productGrid: {
+          ...zones.productGrid,
+          productCount: Math.max(zones.productGrid.productCount + 1, result.productIds.length),
+          productIds: result.productIds,
+        },
+      }))
+    }
     onOpenChange(false)
   }
 
@@ -54,9 +83,9 @@ export function ProductLibraryModal({ open, onOpenChange }: ProductLibraryModalP
                 <span className="block truncate text-sm font-semibold">{product.name}</span>
                 <span className="text-xs text-muted-foreground">Rs {product.sale_price}</span>
               </span>
-              <Button size="sm" type="button">
+              <span className="inline-flex h-8 items-center justify-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground">
                 Add
-              </Button>
+              </span>
             </button>
           ))}
         </div>

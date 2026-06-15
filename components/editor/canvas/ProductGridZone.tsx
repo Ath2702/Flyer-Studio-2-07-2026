@@ -3,17 +3,17 @@
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Pencil } from "lucide-react"
-import { Rnd } from "react-rnd"
+import dynamic from "next/dynamic"
 
+import { FlyerWatermark } from "@/components/editor/canvas/FlyerWatermark"
 import { ProductCard } from "@/components/editor/canvas/ProductCard"
 import { SelectionOutline } from "@/components/editor/canvas/SelectionOutline"
 import { AddProductSlot } from "@/components/editor/product/AddProductSlot"
-import { EditProductModal } from "@/components/editor/product/EditProductModal"
 import { ProductCardToolbar } from "@/components/editor/product/ProductCardToolbar"
-import { ProductSelectorModal } from "@/components/editor/product/ProductSelectorModal"
 import { useEditorStore } from "@/lib/editor-store"
-import { resolveProductPricingSettings } from "@/lib/discount"
+import { getProductPriceValues, resolveProductPricingSettings } from "@/lib/discount"
 import { makeDefaultProductState } from "@/lib/flyer"
+import { resolveProductCardBackground } from "@/lib/product-card-background"
 import {
   canPlaceLayout,
   cellToLayout,
@@ -25,6 +25,8 @@ import {
   type ProductGridLayout,
   type ProductGridLayoutMap,
 } from "@/lib/grid-layout"
+import { getCardSizeKind, normalizeQuickLayoutToGridZone, validateGridLayout, type GridLayoutCell } from "@/lib/grid-layouts"
+import { getMixedPreset, slotSize, type MixedGridPreset } from "@/lib/grid-presets"
 import { localizeUnit, pickLang, useLang } from "@/lib/i18n"
 import {
   DEFAULT_PRODUCT_CARD_BACKGROUND,
@@ -35,12 +37,20 @@ import {
 } from "@/lib/product-controls"
 import { mergeProductWithState } from "@/lib/resolve-product-image"
 import { sampleProducts } from "@/lib/sample-data"
-import type { Product, ProductState } from "@/lib/types"
+import type { Product, ProductCardSize, ProductState } from "@/lib/types"
 
 const DEFAULT_GRID_WIDTH = 746
 const DEFAULT_GRID_HEIGHT = 520
 const DEFAULT_COLUMNS = 5
 const DEFAULT_ROWS = 3
+
+const EditProductModal = dynamic(() => import("@/components/editor/product/EditProductModal").then((mod) => mod.EditProductModal), { ssr: false })
+const ProductSelectorModal = dynamic(() => import("@/components/editor/product/ProductSelectorModal").then((mod) => mod.ProductSelectorModal), { ssr: false })
+const Rnd = dynamic(() => import("react-rnd").then((mod) => mod.Rnd), { ssr: false })
+
+type ProductGridZoneProps = {
+  showWatermark?: boolean
+}
 
 type ProductSlotEntry =
   | {
@@ -52,6 +62,8 @@ type ProductSlotEntry =
       baseProduct: Product
       state: ProductState
       layout: ProductGridLayout
+      cell?: GridLayoutCell
+      sizeVariant?: ProductCardSize
     }
   | {
       kind: "empty"
@@ -60,7 +72,37 @@ type ProductSlotEntry =
       productId: string
       state?: ProductState
       layout: ProductGridLayout
+      cell?: GridLayoutCell
+      sizeVariant?: ProductCardSize
     }
+
+function normalizedCellToLayout(cell: GridLayoutCell, metrics: ReturnType<typeof createGridMetrics>, columns: number, rows: number): ProductGridLayout {
+  const col = Math.round(cell.x * columns)
+  const row = Math.round(cell.y * rows)
+  const colSpan = Math.max(1, Math.round(cell.w * columns))
+  const rowSpan = Math.max(1, Math.round(cell.h * rows))
+
+  return {
+    col,
+    row,
+    col_span: colSpan,
+    row_span: rowSpan,
+    x: cell.x * metrics.width,
+    y: cell.y * metrics.height,
+    w: cell.w * metrics.width,
+    h: cell.h * metrics.height,
+  }
+}
+
+function layoutToNormalizedCell(layout: ProductGridLayout, slotIndex: number, metrics: ReturnType<typeof createGridMetrics>): GridLayoutCell {
+  return {
+    slot_index: slotIndex,
+    x: Math.max(0, Math.min(1, layout.x / metrics.width)),
+    y: Math.max(0, Math.min(1, layout.y / metrics.height)),
+    w: Math.max(0.01, Math.min(1, layout.w / metrics.width)),
+    h: Math.max(0.01, Math.min(1, layout.h / metrics.height)),
+  }
+}
 
 function putState(states: ProductState[], nextState: ProductState) {
   const found = states.some((state) => state.productId === nextState.productId)
@@ -69,7 +111,7 @@ function putState(states: ProductState[], nextState: ProductState) {
     : [...states, nextState]
 }
 
-export function ProductGridZone() {
+export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps = {}) {
   const gridAreaRef = useRef<HTMLDivElement>(null)
   const dragStartRef = useRef<{ productId: string; slotIndex: number; layout: ProductGridLayout } | null>(null)
   const pointerDragRef = useRef<{
@@ -151,16 +193,18 @@ export function ProductGridZone() {
   }, [products])
 
   const stateByProductId = useMemo(() => new Map(productStates.map((state) => [state.productId, state])), [productStates])
+  const gridProductIds = grid?.productIds
+  const gridProductCount = grid?.productCount
+  const gridColumns = grid?.columns
   const slotProductIds = useMemo(() => {
-    if (!grid) return []
-    return grid.productIds.length ? grid.productIds : sampleProducts.slice(0, grid.productCount).map((product) => product.id)
-  }, [grid])
+    if (!gridProductIds) return []
+    return gridProductIds.length ? gridProductIds : sampleProducts.slice(0, gridProductCount ?? 0).map((product) => product.id)
+  }, [gridProductCount, gridProductIds])
 
   const columns = useMemo(() => {
-    if (!grid) return DEFAULT_COLUMNS
-    if (grid.columns === "auto") return DEFAULT_COLUMNS
-    return grid.columns
-  }, [grid])
+    if (!gridColumns || gridColumns === "auto") return DEFAULT_COLUMNS
+    return gridColumns
+  }, [gridColumns])
 
   const rows = useMemo(() => Math.max(DEFAULT_ROWS, Math.ceil(Math.max(slotProductIds.length, 1) / columns)), [columns, slotProductIds.length])
 
@@ -172,11 +216,38 @@ export function ProductGridZone() {
     gap: grid?.cardSpacing ?? 6,
   }), [columns, grid?.cardSpacing, gridSize.height, gridSize.width, rows])
 
+  const activeGridLayout = useMemo(() => {
+    const layout = grid?.grid_layout
+    if (!layout) return null
+    const validation = validateGridLayout(layout)
+    if (!validation.valid || layout.cells.length < slotProductIds.length) {
+      if (process.env.NODE_ENV === "development" && validation.errors.length) {
+        console.warn("Invalid product grid layout. Falling back to template grid.", validation.errors)
+      }
+      return null
+    }
+    if (layout.mode === "quick_layout") {
+      const normalized = normalizeQuickLayoutToGridZone(layout, slotProductIds.length)
+      const normalizedValidation = validateGridLayout(normalized)
+      return normalizedValidation.valid ? normalized : null
+    }
+    return layout
+  }, [grid?.grid_layout, slotProductIds.length])
+
+  const quickCellBySlot = useMemo(() => {
+    if (!activeGridLayout) return new Map<number, GridLayoutCell>()
+    return new Map(activeGridLayout.cells.map((cell) => [cell.slot_index, cell]))
+  }, [activeGridLayout])
+
   const slotEntries = useMemo<ProductSlotEntry[]>(() => slotProductIds.map((productId, index) => {
     const baseProduct = productById.get(productId)
     const rawState = stateByProductId.get(productId)
     const state = rawState && baseProduct ? normalizeProductControls(rawState, baseProduct) : rawState
-    const layout = normalizeLayout(state?.layout, index, metrics)
+    const quickCell = quickCellBySlot.get(index)
+    const layout = quickCell
+      ? normalizedCellToLayout(quickCell, metrics, activeGridLayout?.columns ?? columns, activeGridLayout?.rows ?? rows)
+      : normalizeLayout(state?.layout, index, metrics)
+    const sizeVariant = quickCell ? getCardSizeKind(quickCell) : undefined
 
     if (!baseProduct || state?.removed_from_flyer || state?.hidden) {
       return {
@@ -186,6 +257,8 @@ export function ProductGridZone() {
         productId,
         state,
         layout,
+        cell: quickCell,
+        sizeVariant,
       }
     }
 
@@ -198,8 +271,10 @@ export function ProductGridZone() {
       state: state ?? normalizeProductControls(makeDefaultProductState(productId, index), baseProduct),
       product: mergeProductWithState(baseProduct, state),
       layout,
+      cell: quickCell,
+      sizeVariant,
     }
-  }), [metrics, productById, slotProductIds, stateByProductId])
+  }), [activeGridLayout?.columns, activeGridLayout?.rows, columns, metrics, productById, quickCellBySlot, rows, slotProductIds, stateByProductId])
 
   const productEntries = useMemo(() => slotEntries.filter((entry): entry is Extract<ProductSlotEntry, { kind: "product" }> => entry.kind === "product"), [slotEntries])
   const emptyEntries = useMemo(() => slotEntries.filter((entry): entry is Extract<ProductSlotEntry, { kind: "empty" }> => entry.kind === "empty"), [slotEntries])
@@ -210,12 +285,35 @@ export function ProductGridZone() {
   if (!grid) return null
 
   const productGrid = grid
+  // Mixed layouts (mosaic/hero) render via a span-based CSS grid and take
+  // precedence over the uniform / custom-drag paths below.
+  const mixedPreset = getMixedPreset(grid.gridLayoutType)
   const snapX = metrics.cellWidth + metrics.gap
   const snapY = metrics.cellHeight + metrics.gap
   const editingEntry = editingProductId ? productEntries.find((entry) => entry.productId === editingProductId) : undefined
 
   function saveLayout(productId: string, layout: ProductGridLayout) {
     updateProductState(productId, (current) => normalizeProductControls({ ...current, layout }, productById.get(productId)))
+    if (activeGridLayout) {
+      const slotIndex = slotEntries.find((entry) => entry.productId === productId)?.slotIndex ?? slotProductIds.indexOf(productId)
+      const nextCell = layoutToNormalizedCell(layout, Math.max(0, slotIndex), metrics)
+      const hasCell = activeGridLayout.cells.some((cell) => cell.slot_index === nextCell.slot_index)
+      updateZones((oldZones) => ({
+        ...oldZones,
+        productGrid: {
+          ...oldZones.productGrid,
+          grid_layout: {
+            ...activeGridLayout,
+            mode: "freeform",
+            base_layout_id: activeGridLayout.layout_id,
+            cells: hasCell
+              ? activeGridLayout.cells.map((cell) => (cell.slot_index === nextCell.slot_index ? nextCell : cell))
+              : [...activeGridLayout.cells, nextCell],
+            updated_at: new Date().toISOString(),
+          },
+        },
+      }))
+    }
   }
 
   function clampLayout(layout: ProductGridLayout) {
@@ -288,25 +386,25 @@ export function ProductGridZone() {
     const entry = productEntries.find((item) => item.productId === productId)
     const slotIndex = entry?.slotIndex ?? slotProductIds.indexOf(productId)
     updateProductState(productId, (state) => markProductRemoved({ ...state, layout: entry?.layout ?? state.layout }, Math.max(slotIndex, 0)))
-    // Remove the ID from the grid so the remaining cards reflow with no gap
-    updateZones((oldZones) => {
-      const productIds = oldZones.productGrid.productIds.filter((id) => id !== productId)
-      return {
-        ...oldZones,
-        productGrid: {
-          ...oldZones.productGrid,
-          productIds,
-          productCount: productIds.length,
-        },
-      }
-    })
     if (selectedElement.type === "product" && selectedElement.productId === productId) {
       selectElement({ type: "grid" })
     }
   }
 
   function updateCardColor(productId: string, color: string) {
-    updateProductState(productId, (state) => normalizeProductControls({ ...state, card_background_color: color }, productById.get(productId)))
+    updateProductState(productId, (state) => normalizeProductControls({
+      ...state,
+      card_background_color: color,
+      card_background_color_override: true,
+    }, productById.get(productId)))
+  }
+
+  function resetCardColor(productId: string) {
+    updateProductState(productId, (state) => normalizeProductControls({
+      ...state,
+      card_background_color: DEFAULT_PRODUCT_CARD_BACKGROUND,
+      card_background_color_override: false,
+    }, productById.get(productId)))
   }
 
   function updateCardTransparent(productId: string, card_transparent: boolean) {
@@ -469,16 +567,23 @@ export function ProductGridZone() {
     saveLayout(productId, canPlaceLayout(layoutMap, productId, candidate) ? candidate : currentLayout)
   }
 
-  function renderProductCard(entry: Extract<ProductSlotEntry, { kind: "product" }>) {
+  function renderProductCard(entry: Extract<ProductSlotEntry, { kind: "product" }>, sizeVariant: ProductCardSize = "medium") {
     const { product, state } = entry
     const selected = selectedElement.type === "product" && selectedElement.productId === product.id
-    const toolbarVisible = hoveredProduct === product.id || selected
-    const overlayVisible = hoveredProduct === product.id || (selected && !isGridEditing)
+    // Hover-only: do NOT couple toolbar/overlay visibility to selection.
+    // Selection still shows a subtle ring on the card (see ProductCard isSelected).
+    const toolbarVisible = hoveredProduct === product.id
+    const overlayVisible = hoveredProduct === product.id
     const productName = pickLang(product.name, product.name_mr, lang) ?? product.name
-    const productUnit = localizeUnit(pickLang(product.unit ?? undefined, product.unit_mr, lang), lang)
-    const cardBackground = state.card_transparent
-      ? "transparent"
-      : productGrid.globalCardBackground ?? state.card_background_color ?? productGrid.cardBackground ?? DEFAULT_PRODUCT_CARD_BACKGROUND
+    const priceValues = getProductPriceValues(product, state)
+    const productUnit = localizeUnit(pickLang(priceValues.unit || undefined, product.unit_mr, lang), lang)
+    const cardBackground = resolveProductCardBackground({
+      productOverrideBackground: state.card_background_color,
+      productOverrideEnabled: state.card_background_color_override,
+      globalCardBackground: productGrid.globalCardBackground,
+      templateCardBackground: productGrid.cardBackground,
+      fallback: DEFAULT_PRODUCT_CARD_BACKGROUND,
+    })
     const pricing = resolveProductPricingSettings(pricingSettings, state)
 
     return (
@@ -487,8 +592,8 @@ export function ProductGridZone() {
           id={product.id}
           image_url={product.image_url ?? null}
           name={productName}
-          sale_price={product.sale_price}
-          regular_price={product.regular_price}
+          sale_price={priceValues.hasSalePrice ? priceValues.salePrice : null}
+          regular_price={priceValues.mrp > 0 ? priceValues.mrp : null}
           unit={productUnit}
           language={lang}
           badgeStyle={productGrid.priceBadgeStyle}
@@ -499,7 +604,7 @@ export function ProductGridZone() {
           cardBackground={cardBackground}
           cardTransparent={state.card_transparent}
           cardRadius={productGrid.cardRadius}
-          imageScale={(productGrid.imageScale ?? 1) * ((state.image_scale ?? 100) / 100) || 1}
+          imageScale={(productGrid.imageScale ?? 1.15) * ((state.image_scale ?? 100) / 100) || 1.15}
           imageOffsetX={state.image_offset_x}
           imageOffsetY={state.image_offset_y}
           showPrice={Boolean(pricing.show_price)}
@@ -514,7 +619,9 @@ export function ProductGridZone() {
           offerBadgeType={pricing.offer_badge_type}
           customOfferText={pricing.custom_offer_text}
           offerBadgeSize={pricing.offer_badge_size}
+          priceBlockPosition={pricing.price_block_position}
           productNameFontSize={state.product_name_font_size}
+          sizeVariant={sizeVariant}
           isSelected={isGridEditing && selected}
           onSelect={() => selectElement({ type: "product", productId: product.id })}
         />
@@ -523,12 +630,14 @@ export function ProductGridZone() {
             data-testid={`product-edit-overlay-${entry.slotIndex}`}
             aria-hidden={!overlayVisible}
             className={
-              // In grid-edit mode the veil stays click-through so drag/swap from
-              // the card body keeps working; only the center button is clickable.
+              // z-40 sits ABOVE the price/MRP/offer badges (z-30) so the hover edit
+              // overlay is never hidden behind the price tag.
+              // The veil stays click-through so card selection and drag/swap keep
+              // working; only the center edit button is clickable.
               // pb-10 keeps the centered pencil stack clear of the bottom-anchored toolbar.
               isGridEditing
-                ? "selection-chrome pointer-events-none absolute inset-0 z-20 flex cursor-pointer flex-col items-center justify-center gap-1.5 bg-[#2D3340]/45 pb-10"
-                : "selection-chrome absolute inset-0 z-20 flex cursor-pointer flex-col items-center justify-center gap-1.5 bg-[#2D3340]/45 pb-10"
+                ? "selection-chrome pointer-events-none absolute inset-0 z-40 flex cursor-pointer flex-col items-center justify-center gap-1.5 bg-[#2D3340]/45 pb-10"
+                : "selection-chrome pointer-events-none absolute inset-0 z-40 flex cursor-pointer flex-col items-center justify-center gap-1.5 bg-[#2D3340]/45 pb-10"
             }
             style={{ borderRadius: productGrid.cardRadius }}
             onMouseDown={(event) => event.stopPropagation()}
@@ -542,7 +651,7 @@ export function ProductGridZone() {
               type="button"
               aria-label={`Edit ${productName}`}
               data-testid={`product-edit-overlay-button-${entry.slotIndex}`}
-              className="pointer-events-auto flex flex-col items-center gap-1.5 text-white"
+              className="pointer-events-auto relative z-50 flex flex-col items-center gap-1.5 text-white"
               onMouseDown={(event) => event.stopPropagation()}
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => {
@@ -558,10 +667,11 @@ export function ProductGridZone() {
           </div>
         ) : null}
         <ProductCardToolbar
-          color={state.card_background_color ?? DEFAULT_PRODUCT_CARD_BACKGROUND}
+          color={cardBackground}
           transparent={Boolean(state.card_transparent)}
           visible={toolbarVisible}
           onColorChange={(color) => updateCardColor(product.id, color)}
+          onColorReset={() => resetCardColor(product.id)}
           onTransparentChange={(transparent) => updateCardTransparent(product.id, transparent)}
           onEdit={() => openEditor(product.id)}
           onDelete={() => removeFromFlyer(product.id)}
@@ -571,12 +681,51 @@ export function ProductGridZone() {
     )
   }
 
-  function renderSlotContent(entry: ProductSlotEntry) {
+  // Span-based CSS grid for mosaic / hero layouts. Only the first N products
+  // (preset slot count) are shown; the rest stay in productIds (preserved, just
+  // not rendered) so switching back to a uniform layout restores them.
+  function renderMixedGrid(preset: MixedGridPreset) {
+    const slotByIndex = new Map(preset.slots.map((slot) => [slot.slot, slot]))
+    const visible = slotEntries.filter((entry) => slotByIndex.has(entry.slotIndex))
+    return (
+      <div
+        data-testid="mixed-grid"
+        data-layout-type={preset.type}
+        className="grid h-full min-h-0"
+        style={{
+          gridTemplateColumns: `repeat(${preset.columns}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${preset.rows}, minmax(0, 1fr))`,
+          gap: productGrid.cardSpacing,
+        }}
+      >
+        {visible.map((entry) => {
+          const slot = slotByIndex.get(entry.slotIndex)
+          if (!slot) return null
+          return (
+            <div
+              key={entry.key}
+              className="relative min-h-0 min-w-0"
+              style={{
+                gridColumn: `${slot.col + 1} / span ${slot.colSpan}`,
+                gridRow: `${slot.row + 1} / span ${slot.rowSpan}`,
+              }}
+              onMouseEnter={() => entry.kind === "product" && setHoveredProduct(entry.productId)}
+              onMouseLeave={() => entry.kind === "product" && setHoveredProduct(null)}
+            >
+              {renderSlotContent(entry, slotSize(slot))}
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
+
+  function renderSlotContent(entry: ProductSlotEntry, sizeVariant: ProductCardSize = "medium") {
     if (entry.kind === "empty") {
       return <AddProductSlot slotIndex={entry.slotIndex} compact={slotEntries.length > 10} onAdd={setSelectorSlotIndex} />
     }
 
-    return renderProductCard(entry)
+    return renderProductCard(entry, sizeVariant)
   }
 
   function renderAbsoluteSlot(entry: ProductSlotEntry, withRnd: boolean) {
@@ -588,16 +737,26 @@ export function ProductGridZone() {
         onMouseEnter={() => entry.kind === "product" && setHoveredProduct(entry.productId)}
         onMouseLeave={() => entry.kind === "product" && setHoveredProduct(null)}
       >
-        {renderSlotContent(entry)}
+        {renderSlotContent(entry, entry.sizeVariant ?? "medium")}
       </div>
     )
 
     if (entry.kind !== "product" || !withRnd) {
+      const slotStyle = entry.cell
+        ? {
+            left: `${entry.cell.x * 100}%`,
+            top: `${entry.cell.y * 100}%`,
+            width: `${entry.cell.w * 100}%`,
+            height: `${entry.cell.h * 100}%`,
+          }
+        : { transform: `translate(${layout.x}px, ${layout.y}px)`, width: layout.w, height: layout.h }
+
       return (
         <div
           key={entry.key}
-          className="absolute"
-          style={{ transform: `translate(${layout.x}px, ${layout.y}px)`, width: layout.w, height: layout.h }}
+          data-testid={`quick-layout-slot-${entry.slotIndex}`}
+          className="product-card-layout absolute"
+          style={slotStyle}
         >
           {content}
         </div>
@@ -608,6 +767,7 @@ export function ProductGridZone() {
     return (
       <Rnd
         key={entry.key}
+        data-testid={`quick-layout-slot-${entry.slotIndex}`}
         bounds="parent"
         dragGrid={[1, 1]}
         resizeGrid={[snapX, snapY]}
@@ -624,7 +784,7 @@ export function ProductGridZone() {
           bottom: "selection-chrome product-rnd-handle",
           bottomRight: "selection-chrome product-rnd-handle",
         }}
-        className="absolute"
+        className="product-card-layout absolute"
         disableDragging
         onClick={(event: ReactMouseEvent<HTMLDivElement>) => {
           event.stopPropagation()
@@ -663,7 +823,7 @@ export function ProductGridZone() {
     <>
       <section
         data-testid="zone-grid"
-        className="relative h-full min-h-0 p-5"
+        className="relative h-full min-h-0 p-3"
         style={{ background: grid.productAreaBackground, borderColor: grid.gridBorderColor, borderTopStyle: "solid", borderTopWidth: 4 }}
         onClick={(event) => {
           event.stopPropagation()
@@ -673,7 +833,11 @@ export function ProductGridZone() {
         onMouseLeave={() => setHovered(false)}
       >
         <div ref={gridAreaRef} className="relative h-full min-h-0 overflow-hidden">
-          {isGridEditing || hasCustomLayouts ? (
+        {activeGridLayout ? (
+          slotEntries.map((entry) => renderAbsoluteSlot(entry, isGridEditing))
+        ) : mixedPreset ? (
+            renderMixedGrid(mixedPreset)
+          ) : isGridEditing || hasCustomLayouts ? (
             slotEntries.map((entry) => renderAbsoluteSlot(entry, isGridEditing))
           ) : (
             <div
@@ -697,6 +861,7 @@ export function ProductGridZone() {
               ))}
             </div>
           )}
+          <FlyerWatermark visible={showWatermark} />
         </div>
         <SelectionOutline label="Product Grid" active={isGridEditing && selectedElement.type === "grid"} hovered={isGridEditing && hovered && selectedElement.type !== "product"} />
       </section>

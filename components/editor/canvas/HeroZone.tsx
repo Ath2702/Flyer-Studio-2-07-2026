@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type CSSProperties } from "react"
 
 import { LogoBadge, resolveLogoUrl } from "@/components/editor/canvas/LogoBadge"
 import { SelectionOutline } from "@/components/editor/canvas/SelectionOutline"
@@ -11,9 +11,67 @@ import { useStoreProfile } from "@/lib/store-profile"
 import { useEditorStore } from "@/lib/editor-store"
 import { normalizeDateContainerSettings } from "@/lib/hero-date"
 import { resolveCopy, useLang } from "@/lib/i18n"
-import { getTemplateBySlug } from "@/lib/sample-templates"
-import { resolveHeroFallbackUrl } from "@/lib/template-assets"
+import { BROKEN_TEMPLATE_IMAGE_URLS_KEY, getTemplateBySlug, readCachedSupabaseTemplateHeroUrl } from "@/lib/sample-templates"
+import { localHeroPath, resolveHeroFallbackUrl } from "@/lib/template-assets"
 import { cn } from "@/lib/utils"
+import type { FlyerZones } from "@/lib/types"
+
+type HeroFitMode = "fit" | "fill" | "crop"
+const DESIGNED_HERO_SAFE_OFFSET_Y = -80
+
+function resolveHeroFitMode(heroMode: string | undefined, explicitFit: HeroFitMode | undefined): HeroFitMode {
+  if (explicitFit) return explicitFit
+  return "fill"
+}
+
+function heroFontFamily(value: FlyerZones["hero"]["textFontFamily"]) {
+  switch (value) {
+    case "Inter":
+      return "Inter, var(--font-geist-sans), Arial, sans-serif"
+    case "Geist":
+      return "var(--font-geist-sans), Arial, sans-serif"
+    case "Poppins":
+      return "Poppins, var(--font-geist-sans), Arial, sans-serif"
+    case "system":
+    default:
+      return "var(--font-geist-sans), Arial, sans-serif"
+  }
+}
+
+function heroOverlayTextStyle(hero: FlyerZones["hero"]): CSSProperties {
+  return {
+    color: hero.textColor,
+    fontFamily: heroFontFamily(hero.textFontFamily),
+    fontWeight: hero.textFontWeight,
+    letterSpacing: `${hero.textLetterSpacing ?? 0}px`,
+    textAlign: hero.textAlign,
+    textShadow: (hero.textShadow ?? true) ? "0 3px 14px rgba(0, 0, 0, 0.38)" : "none",
+  }
+}
+
+function isTemplateManagedHeroSrc(url: string | null | undefined): boolean {
+  if (!url) return true
+  return url.startsWith("/templates/hero/") || url.includes("/storage/v1/object/public/header-images/") || url.includes("image.pollinations.ai/prompt/")
+}
+
+function recordBrokenTemplateImage(slug: string, url: string | null | undefined, reason: string) {
+  if (typeof window === "undefined" || !url) return
+  try {
+    const parsed = JSON.parse(localStorage.getItem(BROKEN_TEMPLATE_IMAGE_URLS_KEY) ?? "[]")
+    const current = Array.isArray(parsed) ? parsed : []
+    const next = [
+      ...current.filter((row) => !(row && row.slug === slug && row.url === url && row.reason === reason)),
+      { slug, url, reason, recorded_at: new Date().toISOString() },
+    ].slice(-100)
+    localStorage.setItem(BROKEN_TEMPLATE_IMAGE_URLS_KEY, JSON.stringify(next))
+  } catch {
+    // Diagnostics only; the editor fallback chain should continue even if storage is unavailable.
+  }
+}
+
+function copyText(value: unknown) {
+  return typeof value === "string" ? value : ""
+}
 
 export function HeroZone() {
   const [hovered, setHovered] = useState(false)
@@ -29,19 +87,31 @@ export function HeroZone() {
   const updateZones = useEditorStore((state) => state.updateZones)
   const lang = useLang()
   const template = templateSlug ? getTemplateBySlug(templateSlug) : null
-  const [heroSrc, setHeroSrc] = useState(hero?.backgroundImage ?? null)
+  const heroBackgroundImage = hero?.backgroundImage ?? null
+  const cachedSupabaseHeroUrl =
+    templateSlug && isTemplateManagedHeroSrc(heroBackgroundImage)
+      ? readCachedSupabaseTemplateHeroUrl(templateSlug)
+      : null
+  const resolvedHeroBackgroundImage = cachedSupabaseHeroUrl ?? heroBackgroundImage
+  const [heroSrc, setHeroSrc] = useState(resolvedHeroBackgroundImage)
 
   useEffect(() => {
-    setHeroSrc(hero?.backgroundImage ?? null)
-  }, [hero?.backgroundImage])
+    setHeroSrc(resolvedHeroBackgroundImage)
+  }, [resolvedHeroBackgroundImage])
+
+  useEffect(() => {
+    if (!templateSlug || !isTemplateManagedHeroSrc(heroBackgroundImage)) return
+    const cachedHeroUrl = readCachedSupabaseTemplateHeroUrl(templateSlug)
+    if (cachedHeroUrl) setHeroSrc(cachedHeroUrl)
+  }, [heroBackgroundImage, templateSlug])
 
   if (!hero) return null
 
-  function copyValue(key: "hero.headline" | "hero.subheadline" | "hero.offerDate", fallback: string) {
+  function copyValue(key: "hero.headline" | "hero.subheadline" | "hero.offerDate", fallback?: string | null) {
     const overrideKey = `${lang}:${key}`
     const hasOverride = Boolean(copyOverrides && Object.prototype.hasOwnProperty.call(copyOverrides, overrideKey))
-    const resolved = resolveCopy(template, copyOverrides, lang, key)
-    return hasOverride ? resolved : resolved || fallback
+    const resolved = copyText(resolveCopy(template, copyOverrides, lang, key))
+    return hasOverride ? resolved : resolved || copyText(fallback)
   }
 
   const heroMode = hero.hero_mode ?? template?.hero_mode ?? "editable_overlay"
@@ -57,10 +127,27 @@ export function HeroZone() {
   const showLogoPlaceholder = hero.show_logo_placeholder ?? hero.logoVisible
   const headline = copyValue("hero.headline", hero.headline).trim()
   const subheadline = copyValue("hero.subheadline", hero.subheadline).trim()
-  const offerDate = (dateContainer.text || copyValue("hero.offerDate", hero.offerDate)).trim()
+  const offerDate = (copyText(dateContainer.text) || copyValue("hero.offerDate", hero.offerDate)).trim()
   const heroFallbackUrl = resolveHeroFallbackUrl(template?.hero_source)
+  const templatePreviewFallbackUrl =
+    template?.preview_image_url && template.preview_image_url !== heroSrc
+      ? template.preview_image_url
+      : null
+  const templateLocalFallbackUrl =
+    template?.hero_source?.kind === "local" && localHeroPath(template.hero_source.slug, template.language ?? "en") !== heroSrc
+      ? localHeroPath(template.hero_source.slug, template.language ?? "en")
+      : null
   const overlayDarkness = heroMode === "designed_image" ? 0 : hero.overlayDarkness
+  // Hero image placement: fit/fill/crop + manual zoom and offset. Image stays clipped by the
+  // section's overflow-hidden. These values drive both the editor canvas and the export capture.
+  const heroFit = resolveHeroFitMode(heroMode, hero.hero_image_fit)
+  const isDesignedHero = heroMode === "designed_image"
+  const isContainFit = heroFit === "fit" && !isDesignedHero
+  const heroScale = isContainFit ? 1 : (hero.hero_image_scale ?? 100) / 100
+  const heroOffsetX = isContainFit ? 0 : hero.hero_image_offset_x ?? 0
+  const heroOffsetY = isContainFit ? 0 : hero.hero_image_offset_y ?? (isDesignedHero ? DESIGNED_HERO_SAFE_OFFSET_Y : 0)
   const logoPosition = hero.logo_position ?? hero.logoPosition ?? "top-left"
+  const logoPositionXY = hero.logo_position_xy
   const logoSize = hero.logo_size ?? hero.logoSize ?? "medium"
   const logoPositionClass =
     logoPosition === "top-center"
@@ -68,6 +155,13 @@ export function HeroZone() {
       : logoPosition === "top-right"
         ? "right-6 top-6"
         : "left-6 top-6"
+  const logoPositionStyle = logoPositionXY
+    ? {
+        left: `${logoPositionXY.x}%`,
+        top: `${logoPositionXY.y}%`,
+        transform: `translate(-${logoPositionXY.x}%, -${logoPositionXY.y}%)`,
+      }
+    : undefined
   const logoUrl = resolveLogoUrl({
     overrideLogoUrl: storeOverrides?.logo_url,
     profileLogoUrl: profile.logo_url,
@@ -80,6 +174,7 @@ export function HeroZone() {
         : dateContainer.position === "top-right"
           ? "right-6 top-6"
           : "bottom-6 left-1/2 -translate-x-1/2"
+  const overlayTextStyle = heroOverlayTextStyle(hero)
 
   function saveDateDraft() {
     updateZones((oldZones) => {
@@ -107,6 +202,20 @@ export function HeroZone() {
   }
 
   function handleHeroError() {
+    recordBrokenTemplateImage(template?.slug ?? templateSlug ?? "unknown-template", heroSrc, "editor-hero-image-error")
+
+    if (templatePreviewFallbackUrl) {
+      console.error(`Hero image failed for ${template?.slug ?? templateSlug ?? "unknown-template"}; trying Supabase preview image.`)
+      setHeroSrc(templatePreviewFallbackUrl)
+      return
+    }
+
+    if (templateLocalFallbackUrl) {
+      console.error(`Hero image failed for ${template?.slug ?? templateSlug ?? "unknown-template"}; trying local fallback image.`)
+      setHeroSrc(templateLocalFallbackUrl)
+      return
+    }
+
     if (heroFallbackUrl && heroSrc !== heroFallbackUrl) {
       console.error(`Missing local hero image for ${template?.slug ?? templateSlug ?? "unknown-template"}; falling back to Pollinations.`)
       setHeroSrc(heroFallbackUrl)
@@ -130,18 +239,35 @@ export function HeroZone() {
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_24%,rgba(255,215,0,.9),transparent_18%),radial-gradient(circle_at_82%_20%,rgba(237,22,72,.72),transparent_24%),radial-gradient(circle_at_66%_74%,rgba(22,163,74,.55),transparent_24%),linear-gradient(135deg,#ED1648_0%,#6b102a_48%,#063f32_100%)]" />
       {heroSrc ? (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={heroSrc} alt="" className="absolute inset-0 h-full w-full object-cover" crossOrigin="anonymous" loading="eager" fetchPriority="high" onError={handleHeroError} />
+        <img
+          src={heroSrc}
+          alt=""
+          data-testid="hero-image"
+          data-hero-fit-mode={heroFit}
+          className="absolute inset-0 h-full w-full"
+          style={{
+            objectFit: isContainFit ? "contain" : "cover",
+            objectPosition: `${50 + heroOffsetX / 2}% ${50 + heroOffsetY / 2}%`,
+            transform: `scale(${heroScale})`,
+            transformOrigin: "center",
+          }}
+          crossOrigin="anonymous"
+          loading="eager"
+          decoding="async"
+          onError={handleHeroError}
+        />
       ) : null}
       {overlayDarkness > 0 ? <div className="absolute inset-0" style={{ background: `rgba(0, 0, 0, ${overlayDarkness})` }} /> : null}
       {showLogoPlaceholder ? (
         <button
           type="button"
           data-testid="hero-logo-badge"
-          data-position={logoPosition}
+          data-position={logoPositionXY ? "custom" : logoPosition}
           className={cn(
             "absolute z-10",
-            logoPositionClass
+            !logoPositionXY && logoPositionClass
           )}
+          style={logoPositionStyle}
           onClick={(event) => {
             event.stopPropagation()
             selectElement({ type: "footer" })
@@ -159,6 +285,7 @@ export function HeroZone() {
             type="button"
             data-testid="hero-headline"
             className={cn("max-w-[620px] text-left font-black leading-none tracking-normal", hero.textSize === "small" && "text-3xl", hero.textSize === "medium" && "text-4xl", hero.textSize === "large" && "text-5xl")}
+            style={overlayTextStyle}
             onClick={(event) => {
               event.stopPropagation()
               selectElement({ type: "text", elementId: "hero.headline" })
@@ -172,6 +299,7 @@ export function HeroZone() {
             type="button"
             data-testid="hero-subheadline"
             className="max-w-[540px] text-left text-lg font-semibold leading-snug text-white/90"
+            style={overlayTextStyle}
             onClick={(event) => {
               event.stopPropagation()
               selectElement({ type: "text", elementId: "hero.subheadline" })
@@ -222,4 +350,9 @@ export function HeroZone() {
       </Dialog>
     </section>
   )
+}
+
+export const __heroZoneTestUtils = {
+  resolveHeroFitMode,
+  heroOverlayTextStyle,
 }

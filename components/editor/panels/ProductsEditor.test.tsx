@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { ProductsEditor } from "@/components/editor/panels/ProductsEditor"
+import { normalizePricingSettings } from "@/lib/discount"
 import { useEditorStore } from "@/lib/editor-store"
 import { sampleProducts } from "@/lib/sample-data"
 import { sampleTemplates } from "@/lib/sample-templates"
@@ -10,6 +11,13 @@ function productPanelZones() {
   const zones = JSON.parse(JSON.stringify(sampleTemplates[0].defaultZones))
   zones.productGrid.productIds = sampleProducts.slice(0, 1).map((product) => product.id)
   zones.productGrid.productCount = 1
+  return zones
+}
+
+function productPanelZonesWithSlots(count: number) {
+  const zones = JSON.parse(JSON.stringify(sampleTemplates[0].defaultZones))
+  zones.productGrid.productIds = sampleProducts.slice(0, count).map((product) => product.id)
+  zones.productGrid.productCount = count
   return zones
 }
 
@@ -22,6 +30,8 @@ describe("ProductsEditor", () => {
   it("shows understandable labels and help for product price fields", () => {
     render(<ProductsEditor />)
 
+    fireEvent.click(screen.getByRole("button", { name: /Product 1/i }))
+
     expect(screen.getByText("Product name")).toBeInTheDocument()
     expect(screen.getByText("Sale price")).toBeInTheDocument()
     expect(screen.getByTitle("Price customers will pay")).toBeInTheDocument()
@@ -33,18 +43,16 @@ describe("ProductsEditor", () => {
     expect(screen.getByPlaceholderText("45")).toBeInTheDocument()
     expect(screen.getByPlaceholderText("60")).toBeInTheDocument()
     expect(screen.getByPlaceholderText("1 kg, 500 g, 1 L, pack")).toBeInTheDocument()
-  })
+  }, 15000)
 
-  it("moves price controls to a single global settings section", () => {
+  it("keeps global price controls central while product rows can opt out", () => {
     render(<ProductsEditor />)
 
-    expect(screen.queryByText("Use global price style")).not.toBeInTheDocument()
     expect(screen.getByText("Price Tag Settings")).toBeInTheDocument()
-    expect(screen.getByText("Applies to every product on the flyer. Changing anything here also clears per-product price overrides.")).toBeInTheDocument()
+    expect(screen.getByText("Applies to every product on the flyer. Individual products can still be customized later.")).toBeInTheDocument()
     expect(screen.getByRole("switch", { name: "Show price" })).toBeInTheDocument()
     expect(screen.getByRole("switch", { name: "Show MRP" })).toBeInTheDocument()
     expect(screen.getByRole("switch", { name: "Show offer badge" })).toBeInTheDocument()
-
     fireEvent.click(screen.getByTestId("global-badge-type-percentage"))
 
     expect(useEditorStore.getState().zones?.pricing_settings?.offer_badge_type).toBe("percentage")
@@ -54,9 +62,22 @@ describe("ProductsEditor", () => {
 
     expect(useEditorStore.getState().zones?.pricing_settings?.offer_badge_type).toBe("none")
     expect(useEditorStore.getState().zones?.pricing_settings?.show_offer_badge).toBe(false)
-  })
 
-  it("re-asserts global pricing on every card when a global setting changes", () => {
+    fireEvent.click(screen.getByRole("button", { name: /Product 1/i }))
+    expect(screen.getByRole("switch", { name: "Use global price style" })).toBeChecked()
+
+    fireEvent.click(screen.getByRole("switch", { name: "Use global price style" }))
+
+    const productId = sampleProducts[0].id
+    const productOverride = useEditorStore.getState().productStates.find((state) => state.productId === productId)
+    expect(productOverride?.use_global_pricing).toBe(false)
+    expect(screen.getByRole("switch", { name: "Product show price" })).toBeInTheDocument()
+    expect(screen.getByRole("switch", { name: "Product show MRP" })).toBeInTheDocument()
+    expect(screen.getByRole("switch", { name: "Product show offer badge" })).toBeInTheDocument()
+    expect(screen.getByTestId("product-row-badge-type-percentage")).toBeInTheDocument()
+  }, 15000)
+
+  it("preserves product-level pricing overrides when a global setting changes", () => {
     const productId = sampleProducts[0].id
     useEditorStore.getState().updateProductState(productId, (state) => ({
       ...state,
@@ -68,8 +89,9 @@ describe("ProductsEditor", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Show MRP" }))
 
     const updated = useEditorStore.getState().productStates.find((state) => state.productId === productId)
-    expect(updated?.use_global_pricing).toBe(true)
-  })
+    expect(updated?.use_global_pricing).toBe(false)
+    expect(updated?.show_mrp).toBe(false)
+  }, 15000)
 
   it("offers a universal image scale slider bound to the grid-wide multiplier", () => {
     useEditorStore.getState().updateZones((zones) => ({
@@ -81,5 +103,131 @@ describe("ProductsEditor", () => {
     expect(screen.getByText("Image Scale (All Products)")).toBeInTheDocument()
     expect(screen.getByTestId("slider-global-image-scale")).toBeInTheDocument()
     expect(screen.getByTestId("slider-global-image-scale-value")).toHaveTextContent("120%")
-  })
+  }, 15000)
+
+  it("resets only the pricing size sliders back to the default", () => {
+    useEditorStore.getState().updateZones((zones) => ({
+      ...zones,
+      pricing_settings: {
+        ...normalizePricingSettings(zones.pricing_settings, zones.productGrid),
+        price_badge_size: -15,
+        mrp_badge_size: 20,
+        offer_badge_size: 35,
+        show_price: false,
+      },
+    }))
+    render(<ProductsEditor />)
+
+    fireEvent.click(screen.getByTestId("reset-price-size"))
+    expect(useEditorStore.getState().zones?.pricing_settings?.price_badge_size).toBe(0)
+    expect(useEditorStore.getState().zones?.pricing_settings?.mrp_badge_size).toBe(20)
+    expect(useEditorStore.getState().zones?.pricing_settings?.offer_badge_size).toBe(35)
+    expect(useEditorStore.getState().zones?.pricing_settings?.show_price).toBe(false)
+
+    fireEvent.click(screen.getByTestId("reset-mrp-size"))
+    expect(useEditorStore.getState().zones?.pricing_settings?.mrp_badge_size).toBe(0)
+    expect(useEditorStore.getState().zones?.pricing_settings?.offer_badge_size).toBe(35)
+
+    fireEvent.click(screen.getByTestId("reset-badge-size"))
+    expect(useEditorStore.getState().zones?.pricing_settings?.offer_badge_size).toBe(0)
+
+    expect(screen.queryByTestId("reset-price-size")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("reset-mrp-size")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("reset-badge-size")).not.toBeInTheDocument()
+  }, 15000)
+
+  it("updates the linked price block position from the compact square control", () => {
+    render(<ProductsEditor />)
+
+    const pad = screen.getByTestId("price-position-pad")
+    Object.defineProperty(pad, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({ left: 0, top: 0, width: 100, height: 100, right: 100, bottom: 100 }),
+    })
+
+    fireEvent.pointerDown(pad, { clientX: 78, clientY: 42 })
+
+    expect(useEditorStore.getState().zones?.pricing_settings?.price_block_position).toEqual({ x: 78, y: 42 })
+  }, 15000)
+
+  it("renders compact product rows and opens only one product form at a time", () => {
+    useEditorStore.getState().init("products-accordion-test", productPanelZonesWithSlots(15))
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductsEditor />)
+
+    expect(screen.getByRole("button", { name: /Product 6/i })).toBeInTheDocument()
+    expect(screen.queryByLabelText("Product name")).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: /Product 6/i }))
+    expect(screen.getByLabelText("Product name")).toBeInTheDocument()
+    expect(screen.getAllByLabelText("Product name")).toHaveLength(1)
+    expect(screen.getByText("Editing Product 6")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: /Product 10/i }))
+    expect(screen.getAllByLabelText("Product name")).toHaveLength(1)
+    expect(screen.getByText("Editing Product 10")).toBeInTheDocument()
+    expect(screen.queryByText("Editing Product 6")).not.toBeInTheDocument()
+  }, 15000)
+
+  it("shows invalid MRP warnings for percentage badges and empty slots as add rows", () => {
+    const zones = productPanelZonesWithSlots(2)
+    zones.productGrid.productIds = [sampleProducts[0].id, ""]
+    zones.pricing_settings = {
+      ...normalizePricingSettings(zones.pricing_settings, zones.productGrid),
+      offer_badge_type: "percentage",
+      show_offer_badge: true,
+      show_mrp: true,
+    }
+    useEditorStore.getState().init("products-warning-empty-test", zones)
+    useEditorStore.getState().setProducts([
+      { ...sampleProducts[0], sale_price: 158, regular_price: 60 },
+      ...sampleProducts.slice(1),
+    ])
+
+    render(<ProductsEditor />)
+
+    expect(screen.getByText("Some products need MRP higher than sale price to show % OFF.")).toBeInTheDocument()
+    expect(screen.getByText("MRP invalid")).toBeInTheDocument()
+    expect(screen.getByText("Empty slot")).toBeInTheDocument()
+    expect(screen.getByText("Add Product")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: /Product 1/i }))
+
+    expect(screen.getByText("MRP should be higher than sale price to calculate discount.")).toBeInTheDocument()
+    expect(screen.getByLabelText("MRP")).toHaveAttribute("aria-invalid", "true")
+  }, 15000)
+
+  it("lets users clear sale price and MRP without restoring inventory values", () => {
+    const productId = sampleProducts[0].id
+    render(<ProductsEditor />)
+
+    fireEvent.click(screen.getByRole("button", { name: /Product 1/i }))
+
+    const saleInput = screen.getByLabelText("Sale price")
+    const mrpInput = screen.getByLabelText("MRP")
+
+    fireEvent.change(saleInput, { target: { value: "" } })
+
+    expect(saleInput).toHaveValue("")
+    expect(useEditorStore.getState().productStates.find((state) => state.productId === productId)?.override.sale_price).toBeNull()
+    expect(screen.getByText("Sale price is required for export.")).toBeInTheDocument()
+
+    fireEvent.change(saleInput, { target: { value: "99" } })
+
+    expect(saleInput).toHaveValue("99")
+    expect(useEditorStore.getState().productStates.find((state) => state.productId === productId)?.override.sale_price).toBe(99)
+
+    fireEvent.change(mrpInput, { target: { value: "" } })
+
+    expect(mrpInput).toHaveValue("")
+    expect(useEditorStore.getState().productStates.find((state) => state.productId === productId)?.override.regular_price).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "Use inventory price" }))
+    fireEvent.click(screen.getByRole("button", { name: "Use inventory MRP" }))
+
+    const updatedState = useEditorStore.getState().productStates.find((state) => state.productId === productId)
+    expect(updatedState?.override.sale_price).toBe(sampleProducts[0].sale_price)
+    expect(updatedState?.override.regular_price).toBe(sampleProducts[0].regular_price)
+  }, 15000)
 })

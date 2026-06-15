@@ -1,0 +1,752 @@
+{
+  "mens-grooming-premium-deals": {
+    "name": "Men's Grooming Premium Deals",
+    "description": "Men's grooming and personal care offer flyer.",
+    "category": "mens-grooming",
+    "tags": [
+      "mens-grooming",
+      "personal-care",
+      "deodorant",
+      "shaving"
+    ],
+    "sort_order": 1,
+    "campaign_type": "special-offer",
+    "campaign_label": "Special Offer",
+    "primary_product_category": "mens-grooming",
+    "product_categories": [
+      "mens-grooming",
+      "beauty-personal-care"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "beauty-hygiene-flash-deals": {
+    "name": "Beauty & Hygiene Flash Deals",
+    "description": "Beauty and hygiene product offer flyer.",
+    "category": "beauty-hygiene",
+    "tags": [
+      "beauty",
+      "hygiene",
+      "personal-care",
+      "soap",
+      "shampoo"
+    ],
+    "sort_order": 2,
+    "campaign_type": "flash-sale",
+    "campaign_label": "Flash Sale",
+    "primary_product_category": "beauty-personal-care",
+    "product_categories": [
+      "beauty-personal-care",
+      "bathroom-hygiene"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "hygiene-care-power-deals": {
+    "name": "Hygiene Care Power Deals",
+    "description": "Daily hygiene and care product offer flyer.",
+    "category": "beauty-hygiene",
+    "tags": [
+      "hygiene",
+      "toothpaste",
+      "soap",
+      "care"
+    ],
+    "sort_order": 3,
+    "campaign_type": "special-offer",
+    "campaign_label": "Special Offer",
+    "primary_product_category": "bathroom-hygiene",
+    "product_categories": [
+      "bathroom-hygiene",
+      "beauty-personal-care"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "hygiene-care-mega-savings": {
+    "name": "Hygiene Care Mega Savings",
+    "description": "Family hygiene and personal care savings flyer.",
+    "category": "beauty-hygiene",
+    "tags": [
+      "hygiene",
+      "personal-care",
+      "family-care"
+    ],
+    "sort_order": 4,
+    "campaign_type": "special-offer",
+    "campaign_label": "Special Offer",
+    "primary_product_category": "bathroom-hygiene",
+    "product_categories": [
+      "bathroom-hygiene",
+      "beauty-personal-care"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "daily-staples-super-sale": {
+    "name": "Daily Staples Super Sale",
+    "description": "Everyday grocery staples offer flyer.",
+    "category": "daily-staples",
+    "tags": [
+      "daily-staples",
+      "atta",
+      "rice",
+      "dal",
+      "grocery"
+    ],
+    "sort_order": 5,
+    "campaign_type": "daily-offer",
+    "campaign_label": "Daily Offer",
+    "primary_product_category": "staples",
+    "product_categories": [
+      "staples",
+      "general-grocery"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "daily-staples-stock-up-sale": {
+    "name": "Daily Staples Stock-Up Sale",
+    "description": "Stock-up flyer for daily grocery essentials.",
+    "category": "daily-staples",
+    "tags": [
+      "daily-staples",
+      "stock-up",
+      "grocery",
+      "monthly-grocery"
+    ],
+    "sort_order": 6,
+    "campaign_type": "monthly-stock-up",
+    "campaign_label": "Monthly Stock-Up",
+    "primary_product_category": "staples",
+    "product_categories": [
+      "staples",
+      "general-grocery"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "daily-staples-family-stock-up": {
+    "name": "Daily Staples Family Stock-Up",
+    "description": "Family grocery staples stock-up flyer.",
+    "category": "daily-staples",
+    "tags": [
+      "family",
+      "daily-staples",
+      "grocery"
+    ],
+    "sort_order": 7,
+    "campaign_type": "monthly-stock-up",
+    "campaign_label": "Monthly Stock-Up",
+    "primary_product_category": "staples",
+    "product_categories": [
+      "staples",
+      "general-grocery"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "weekend-big-deals": {
+    "name": "Weekend Big Deals",
+    "description": "Weekend supermarket offer flyer.",
+    "category": "weekend-offer",
+    "tags": [
+      "weekend",
+      "grocery",
+      "offers",
+      "supermarket"
+    ],
+    "sort_order": 8,
+    "campaign_type": "weekend-offer",
+    "campaign_label": "Weekend Offer",
+    "primary_product_category": "general-grocery",
+    "product_categories": [
+      "general-grocery",
+      "staples",
+      "snacks-namkeen"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "weekend-big-basket-deals": {
+    "name": "Weekend Big Basket Deals",
+    "description": "Weekend grocery basket savings flyer.",
+    "category": "weekend-offer",
+    "tags": [
+      "weekend",
+      "basket",
+      "family",
+      "grocery"
+    ],
+    "sort_order": 9,
+    "campaign_type": "weekend-offer",
+    "campaign_label": "Weekend Offer",
+    "primary_product_category": "general-grocery",
+    "product_categories": [
+      "general-grocery",
+      "staples",
+      "snacks-namkeen"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "weekend-grocery-mega-savings": {
+    "name": "Weekend Grocery Mega Savings",
+    "description": "Weekend grocery mega savings flyer.",
+    "category": "weekend-offer",
+    "tags": [
+      "weekend",
+      "grocery",
+      "mega-savings"
+    ],
+    "sort_order": 10,
+    "campaign_type": "weekend-offer",
+    "campaign_label": "Weekend Offer",
+    "primary_product_category": "general-grocery",
+    "product_categories": [
+      "general-grocery",
+      "staples"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "weekend-grocery-family-savings": {
+    "name": "Weekend Grocery Family Savings",
+    "description": "Family grocery savings flyer for weekends.",
+    "category": "weekend-offer",
+    "tags": [
+      "weekend",
+      "family",
+      "grocery",
+      "savings"
+    ],
+    "sort_order": 11,
+    "campaign_type": "weekend-offer",
+    "campaign_label": "Weekend Offer",
+    "primary_product_category": "general-grocery",
+    "product_categories": [
+      "general-grocery",
+      "staples"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "cooking-oil-value-sale": {
+    "name": "Cooking Oil Value Sale",
+    "description": "Cooking oil value offer flyer.",
+    "category": "oil-ghee",
+    "tags": [
+      "oil",
+      "cooking-oil",
+      "kitchen",
+      "value-sale"
+    ],
+    "sort_order": 12,
+    "campaign_type": "special-offer",
+    "campaign_label": "Special Offer",
+    "primary_product_category": "cooking-oil-ghee",
+    "product_categories": [
+      "cooking-oil-ghee"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "cooking-oil-ghee-value-sale": {
+    "name": "Cooking Oil & Ghee Value Sale",
+    "description": "Oil and ghee value offer flyer.",
+    "category": "oil-ghee",
+    "tags": [
+      "oil",
+      "ghee",
+      "cooking",
+      "kitchen"
+    ],
+    "sort_order": 13,
+    "campaign_type": "special-offer",
+    "campaign_label": "Special Offer",
+    "primary_product_category": "cooking-oil-ghee",
+    "product_categories": [
+      "cooking-oil-ghee"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "cooking-oil-ghee-mega-value": {
+    "name": "Cooking Oil & Ghee Mega Value",
+    "description": "Mega value flyer for cooking oil and ghee.",
+    "category": "oil-ghee",
+    "tags": [
+      "oil",
+      "ghee",
+      "mega-value"
+    ],
+    "sort_order": 14,
+    "campaign_type": "special-offer",
+    "campaign_label": "Special Offer",
+    "primary_product_category": "cooking-oil-ghee",
+    "product_categories": [
+      "cooking-oil-ghee"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "masala-magic-mega-deals": {
+    "name": "Masala Magic Mega Deals",
+    "description": "Spices and masala offer flyer.",
+    "category": "masala-spices",
+    "tags": [
+      "masala",
+      "spices",
+      "kitchen",
+      "flavour"
+    ],
+    "sort_order": 15,
+    "campaign_type": "special-offer",
+    "campaign_label": "Special Offer",
+    "primary_product_category": "masala-spices",
+    "product_categories": [
+      "masala-spices",
+      "staples"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "kitchen-essentials-stock-up-sale": {
+    "name": "Kitchen Essentials Stock-Up Sale",
+    "description": "Kitchen pantry essentials stock-up flyer.",
+    "category": "pantry-kitchen",
+    "tags": [
+      "kitchen",
+      "pantry",
+      "atta",
+      "rice",
+      "dal"
+    ],
+    "sort_order": 16,
+    "campaign_type": "monthly-stock-up",
+    "campaign_label": "Monthly Stock-Up",
+    "primary_product_category": "staples",
+    "product_categories": [
+      "staples",
+      "cooking-oil-ghee",
+      "masala-spices",
+      "general-grocery"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "pantry-power-sale": {
+    "name": "Pantry Power Sale",
+    "description": "Monthly pantry refill offer flyer.",
+    "category": "pantry-kitchen",
+    "tags": [
+      "pantry",
+      "monthly-grocery",
+      "stock-up"
+    ],
+    "sort_order": 17,
+    "campaign_type": "monthly-stock-up",
+    "campaign_label": "Monthly Stock-Up",
+    "primary_product_category": "staples",
+    "product_categories": [
+      "staples",
+      "cooking-oil-ghee",
+      "general-grocery"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "dairy-breakfast-saver": {
+    "name": "Dairy & Breakfast Saver",
+    "description": "Morning essentials dairy and breakfast flyer.",
+    "category": "dairy-breakfast",
+    "tags": [
+      "dairy",
+      "breakfast",
+      "milk",
+      "butter",
+      "bread"
+    ],
+    "sort_order": 18,
+    "campaign_type": "daily-offer",
+    "campaign_label": "Daily Offer",
+    "primary_product_category": "dairy-breakfast",
+    "product_categories": [
+      "dairy-breakfast"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "tea-time-biscuit-deals": {
+    "name": "Tea Time Biscuit Deals",
+    "description": "Tea-time biscuits and snacks offer flyer.",
+    "category": "tea-biscuits",
+    "tags": [
+      "tea",
+      "biscuits",
+      "snacks",
+      "evening"
+    ],
+    "sort_order": 19,
+    "campaign_type": "daily-offer",
+    "campaign_label": "Daily Offer",
+    "primary_product_category": "tea-biscuits",
+    "product_categories": [
+      "tea-biscuits",
+      "snacks-namkeen"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "laundry-power-detergent-deals": {
+    "name": "Laundry Power Detergent Deals",
+    "description": "Laundry detergent and fabric care flyer.",
+    "category": "laundry-care",
+    "tags": [
+      "laundry",
+      "detergent",
+      "fabric-care"
+    ],
+    "sort_order": 20,
+    "campaign_type": "special-offer",
+    "campaign_label": "Special Offer",
+    "primary_product_category": "laundry-care",
+    "product_categories": [
+      "laundry-care"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "home-clean-power-deals": {
+    "name": "Home Clean Power Deals",
+    "description": "Home cleaning products offer flyer.",
+    "category": "home-cleaning",
+    "tags": [
+      "home-cleaning",
+      "floor-cleaner",
+      "toilet-cleaner"
+    ],
+    "sort_order": 21,
+    "campaign_type": "special-offer",
+    "campaign_label": "Special Offer",
+    "primary_product_category": "home-cleaning",
+    "product_categories": [
+      "home-cleaning",
+      "kitchen-cleaning",
+      "toilet-cleaning"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "summer-coolers-refresh-deals": {
+    "name": "Summer Coolers Refresh Deals",
+    "description": "Summer drinks and refreshment offer flyer.",
+    "category": "seasonal-summer",
+    "tags": [
+      "summer",
+      "drinks",
+      "coolers",
+      "seasonal"
+    ],
+    "sort_order": 22,
+    "campaign_type": "seasonal-offer",
+    "campaign_label": "Seasonal Offer",
+    "primary_product_category": "beverages-coolers",
+    "product_categories": [
+      "beverages-coolers"
+    ],
+    "occasion_key": "summer",
+    "occasion_label": "Summer"
+  },
+  "monsoon-mega-savings": {
+    "name": "Monsoon Mega Savings",
+    "description": "Rainy season grocery offers flyer.",
+    "category": "seasonal-monsoon",
+    "tags": [
+      "monsoon",
+      "rainy-season",
+      "grocery",
+      "seasonal"
+    ],
+    "sort_order": 23,
+    "campaign_type": "seasonal-offer",
+    "campaign_label": "Seasonal Offer",
+    "primary_product_category": "general-grocery",
+    "product_categories": [
+      "general-grocery",
+      "seasonal-offer"
+    ],
+    "occasion_key": "monsoon",
+    "occasion_label": "Monsoon"
+  },
+  "rain-ready-savings": {
+    "name": "Rain Ready Savings",
+    "description": "Monsoon essentials savings flyer.",
+    "category": "seasonal-monsoon",
+    "tags": [
+      "rain",
+      "monsoon",
+      "seasonal",
+      "grocery"
+    ],
+    "sort_order": 24,
+    "campaign_type": "seasonal-offer",
+    "campaign_label": "Seasonal Offer",
+    "primary_product_category": "general-grocery",
+    "product_categories": [
+      "general-grocery",
+      "seasonal-offer"
+    ],
+    "occasion_key": "monsoon",
+    "occasion_label": "Monsoon"
+  },
+  "rain-rush-savings": {
+    "name": "Rain Rush Savings",
+    "description": "Rainy season rush savings flyer.",
+    "category": "seasonal-monsoon",
+    "tags": [
+      "rain",
+      "monsoon",
+      "rush",
+      "seasonal"
+    ],
+    "sort_order": 25,
+    "campaign_type": "seasonal-offer",
+    "campaign_label": "Seasonal Offer",
+    "primary_product_category": "general-grocery",
+    "product_categories": [
+      "general-grocery",
+      "seasonal-offer"
+    ],
+    "occasion_key": "monsoon",
+    "occasion_label": "Monsoon"
+  },
+  "monsoon-value-carnival": {
+    "name": "Monsoon Value Carnival",
+    "description": "Monsoon value campaign flyer.",
+    "category": "seasonal-monsoon",
+    "tags": [
+      "monsoon",
+      "value",
+      "seasonal"
+    ],
+    "sort_order": 26,
+    "campaign_type": "seasonal-offer",
+    "campaign_label": "Seasonal Offer",
+    "primary_product_category": "general-grocery",
+    "product_categories": [
+      "general-grocery",
+      "seasonal-offer"
+    ],
+    "occasion_key": "monsoon",
+    "occasion_label": "Monsoon"
+  },
+  "fresh-harvest-fest": {
+    "name": "Fresh Harvest Fest",
+    "description": "Fresh fruits and vegetables offer flyer.",
+    "category": "fresh-produce",
+    "tags": [
+      "fresh",
+      "fruits",
+      "vegetables",
+      "produce"
+    ],
+    "sort_order": 27,
+    "campaign_type": "seasonal-offer",
+    "campaign_label": "Seasonal Offer",
+    "primary_product_category": "fresh-produce",
+    "product_categories": [
+      "fresh-produce"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "festive-grocery-bonanza": {
+    "name": "Festive Grocery Bonanza",
+    "description": "Festival grocery savings flyer.",
+    "category": "festival-offer",
+    "tags": [
+      "festival",
+      "grocery",
+      "celebration"
+    ],
+    "sort_order": 28,
+    "campaign_type": "festival-offer",
+    "campaign_label": "Festival Offer",
+    "primary_product_category": "general-grocery",
+    "product_categories": [
+      "general-grocery",
+      "staples",
+      "snacks-namkeen"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "festive-savings-bonanza": {
+    "name": "Festive Savings Bonanza",
+    "description": "Festival savings offer flyer.",
+    "category": "festival-offer",
+    "tags": [
+      "festival",
+      "savings",
+      "celebration"
+    ],
+    "sort_order": 29,
+    "campaign_type": "festival-offer",
+    "campaign_label": "Festival Offer",
+    "primary_product_category": "general-grocery",
+    "product_categories": [
+      "general-grocery",
+      "staples"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "flash-sale-limited-time": {
+    "name": "Flash Sale Limited Time",
+    "description": "Limited-time supermarket flash sale flyer.",
+    "category": "flash-sale",
+    "tags": [
+      "flash-sale",
+      "limited-time",
+      "urgent",
+      "offers"
+    ],
+    "sort_order": 30,
+    "campaign_type": "flash-sale",
+    "campaign_label": "Flash Sale",
+    "primary_product_category": "general-grocery",
+    "product_categories": [
+      "general-grocery"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "daily-staples-super-sale-v2": {
+    "campaign_type": "daily-offer",
+    "campaign_label": "Daily Offer",
+    "primary_product_category": "staples",
+    "product_categories": [
+      "staples",
+      "general-grocery"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "kitchen-essentials-stock-up": {
+    "campaign_type": "monthly-stock-up",
+    "campaign_label": "Monthly Stock-Up",
+    "primary_product_category": "staples",
+    "product_categories": [
+      "staples",
+      "cooking-oil-ghee",
+      "masala-spices",
+      "general-grocery"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "breakfast-bonanza-week": {
+    "campaign_type": "weekly-offer",
+    "campaign_label": "Weekly Offer",
+    "primary_product_category": "dairy-breakfast",
+    "product_categories": [
+      "dairy-breakfast",
+      "tea-biscuits"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "sunrise-breakfast-bash": {
+    "campaign_type": "daily-offer",
+    "campaign_label": "Daily Offer",
+    "primary_product_category": "dairy-breakfast",
+    "product_categories": [
+      "dairy-breakfast",
+      "tea-biscuits"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "tiffin-treasure-deals": {
+    "campaign_type": "daily-offer",
+    "campaign_label": "Daily Offer",
+    "primary_product_category": "snacks-namkeen",
+    "product_categories": [
+      "snacks-namkeen",
+      "tea-biscuits",
+      "general-grocery"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "home-care-value-days": {
+    "campaign_type": "special-offer",
+    "campaign_label": "Special Offer",
+    "primary_product_category": "home-cleaning",
+    "product_categories": [
+      "home-cleaning",
+      "kitchen-cleaning",
+      "toilet-cleaning",
+      "laundry-care"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "household-value-days": {
+    "campaign_type": "special-offer",
+    "campaign_label": "Special Offer",
+    "primary_product_category": "home-cleaning",
+    "product_categories": [
+      "home-cleaning",
+      "kitchen-cleaning",
+      "toilet-cleaning",
+      "laundry-care",
+      "beauty-personal-care"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "fresh-fruits-veggies-fest": {
+    "campaign_type": "daily-offer",
+    "campaign_label": "Daily Offer",
+    "primary_product_category": "fresh-produce",
+    "product_categories": [
+      "fresh-produce"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "farm-fresh-feast": {
+    "campaign_type": "daily-offer",
+    "campaign_label": "Daily Offer",
+    "primary_product_category": "fresh-produce",
+    "product_categories": [
+      "fresh-produce"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "healthy-living-deals": {
+    "campaign_type": "special-offer",
+    "campaign_label": "Special Offer",
+    "primary_product_category": "general-grocery",
+    "product_categories": [
+      "general-grocery",
+      "fresh-produce"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  },
+  "healthy-living-picks": {
+    "campaign_type": "special-offer",
+    "campaign_label": "Special Offer",
+    "primary_product_category": "general-grocery",
+    "product_categories": [
+      "general-grocery",
+      "fresh-produce"
+    ],
+    "occasion_key": null,
+    "occasion_label": null
+  }
+}

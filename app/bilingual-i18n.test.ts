@@ -76,9 +76,10 @@ describe("bilingual flyer support", () => {
   })
 
   it("ships bilingual client templates first and keeps existing seed copy metadata", () => {
-    expect(sampleTemplates).toHaveLength(19)
+    expect(sampleTemplates).toHaveLength(34)
 
-    for (const template of sampleTemplates.slice(0, 9)) {
+    // Templates 0-21 are bilingual client templates; 22+ are English-only Pollinations seeds.
+    for (const template of sampleTemplates.slice(0, 22)) {
       expect(template.supportedLanguages).toEqual(["en", "mr"])
       expect(template.defaultCopy.mr).toBeDefined()
       expect(template.defaultCopy.en["hero.headline"]).toBe(template.title)
@@ -89,7 +90,7 @@ describe("bilingual flyer support", () => {
       expect(template.defaultZones.copyOverrides).toEqual({})
     }
 
-    for (const template of sampleTemplates.slice(9)) {
+    for (const template of sampleTemplates.slice(22)) {
       expect(template.supportedLanguages).toEqual(["en"])
       expect(template.defaultCopy.en["hero.headline"]).toBe(template.title)
       expect(template.defaultCopy.en["hero.subheadline"]).toBe(template.subtitle)
@@ -137,7 +138,7 @@ describe("bilingual flyer support", () => {
     expect(source("components", "inventory", "CsvImporter.tsx")).toContain("Marathi Name")
     expect(source("app", "api", "pos", "v1", "products", "route.ts")).toContain("unit_mr")
     expect(source("app", "api", "generate-template", "route.ts")).toContain("targetLanguages")
-    expect(source("components", "templates-browser", "TemplateCard.tsx")).toContain("supportedLanguages")
+    expect(source("components", "templates-browser", "TemplateCard.tsx")).toContain("language_label")
     expect(source("lib", "local-store.ts")).toContain("name_mr")
     expect(source("lib", "render.ts")).toContain("document.fonts.ready")
   })

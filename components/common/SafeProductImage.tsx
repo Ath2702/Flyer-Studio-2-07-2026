@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import type { CSSProperties } from "react"
 
 import { getProductImageUrl } from "@/lib/sample-images"
@@ -15,7 +15,8 @@ interface SafeProductImageProps {
 }
 
 export function SafeProductImage({ src, alt, fallbackName, className, style }: SafeProductImageProps) {
-  const fallback = getProductImageUrl((fallbackName || alt || "grocery product").trim() || "grocery product")
+  const fallbackKey = (fallbackName || alt || "grocery product").trim() || "grocery product"
+  const fallback = useMemo(() => getProductImageUrl(fallbackKey), [fallbackKey])
   const [imageSrc, setImageSrc] = useState(src?.trim() || fallback)
 
   useEffect(() => {
@@ -28,6 +29,7 @@ export function SafeProductImage({ src, alt, fallbackName, className, style }: S
       src={imageSrc}
       alt={alt}
       loading="lazy"
+      decoding="async"
       crossOrigin="anonymous"
       className={cn("h-full w-full object-contain", className)}
       style={style}

@@ -28,6 +28,10 @@ function ProductImage({ src, alt, scale }: { src?: string | null; alt: string; s
   return <SafeProductImage src={src} alt={alt} fallbackName={alt} className="p-2 transition duration-300" style={{ transform: `scale(${scale})` }} />
 }
 
+function productImageForState(state: ProductState) {
+  return state.custom_image_url ?? state.image_url ?? state.override.custom_image_url ?? state.override.image_url ?? null
+}
+
 export function ProductCard({
   state,
   currency,
@@ -123,7 +127,7 @@ export function ProductCard({
       </div>
 
       <div className="group/image relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[8px] bg-slate-100">
-        <ProductImage src={state.override.image_url} alt={name} scale={imageScale} />
+        <ProductImage src={productImageForState(state)} alt={name} scale={imageScale} />
         {state.visibility.show_offer_badge ? (
           <div
             className="absolute left-2 top-2 z-10 rounded-full px-2 py-1 text-[11px] font-black uppercase text-white shadow-sm"

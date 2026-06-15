@@ -1,6 +1,10 @@
 import type { Product, ProductState } from "@/lib/types"
+import {
+  DEFAULT_PRODUCT_CARD_BACKGROUND,
+  hasExplicitProductCardBackgroundOverride,
+} from "@/lib/product-card-background"
 
-export const DEFAULT_PRODUCT_CARD_BACKGROUND = "#FFFFFF"
+export { DEFAULT_PRODUCT_CARD_BACKGROUND } from "@/lib/product-card-background"
 
 type ProductLite = Pick<Product, "id" | "name" | "sale_price" | "regular_price" | "unit" | "image_url">
 
@@ -28,6 +32,7 @@ function baseProductState(productId: string, slotIndex: number): ProductState {
     hidden: false,
     removed_from_flyer: false,
     card_background_color: DEFAULT_PRODUCT_CARD_BACKGROUND,
+    card_background_color_override: false,
     card_transparent: false,
     image_scale: 100,
     image_offset_x: 0,
@@ -86,6 +91,10 @@ export function normalizeProductControls(state: ProductState, product?: ProductL
   const pricingContainerSize = state.pricing_container_size ?? state.pricing_container?.size_pct ?? state.pricing_container_size_pct ?? 0
   const imageScale = state.image_scale ?? state.override?.image_scale_pct ?? 100
   const productNameSize = state.product_name_font_size ?? state.name_font_size_pct ?? 0
+  const hasCardBackgroundOverride = hasExplicitProductCardBackgroundOverride(
+    state.card_background_color,
+    state.card_background_color_override
+  )
 
   return {
     ...state,
@@ -96,6 +105,7 @@ export function normalizeProductControls(state: ProductState, product?: ProductL
     hidden: state.hidden ?? false,
     removed_from_flyer: state.removed_from_flyer ?? false,
     card_background_color: state.card_background_color ?? DEFAULT_PRODUCT_CARD_BACKGROUND,
+    card_background_color_override: hasCardBackgroundOverride,
     card_transparent: state.card_transparent ?? false,
     image_scale: imageScale,
     image_offset_x: state.image_offset_x ?? 0,

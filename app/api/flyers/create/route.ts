@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server"
 
+import { createDemoFlyer } from "@/lib/sample-data"
+import { getTemplateBySlug } from "@/lib/sample-templates"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 interface CreateFlyerBody {
@@ -50,15 +52,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Template not found" }, { status: 404 })
   }
 
+  const localTemplate = getTemplateBySlug(body.templateSlug)
+  const demoFlyer = localTemplate ? createDemoFlyer(body.templateSlug) : null
+
   const { data: flyer, error } = await supabase
     .from("flyers")
     .insert({
       store_id: store.id,
       template_id: template.id,
-      title: body.title ?? "New Flyer",
+      title: body.title ?? demoFlyer?.title ?? "New Flyer",
       status: "draft",
-      language: "en",
-      product_states: [],
+      language: demoFlyer?.language ?? localTemplate?.language ?? "en",
+      product_states: demoFlyer?.product_states ?? [],
+      grid_layout: demoFlyer?.zones?.productGrid.grid_layout ?? demoFlyer?.grid_layout ?? null,
+      editable_text_overrides: demoFlyer?.editable_text_overrides ?? {},
+      copy_overrides: demoFlyer?.copyOverrides ?? demoFlyer?.zones?.copyOverrides ?? {},
+      header_image_url: demoFlyer?.header_image_url ?? localTemplate?.hero_image_url ?? null,
+      header_background_color: demoFlyer?.header_background_color ?? localTemplate?.color_palette.primary ?? null,
+      zones: demoFlyer?.zones ?? null,
     })
     .select("id")
     .single()

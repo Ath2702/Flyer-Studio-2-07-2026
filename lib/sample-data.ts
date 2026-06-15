@@ -125,6 +125,8 @@ export const sampleProducts: Product[] = sampleProductRows.map(({ slug, name, na
 
 export function createDemoFlyer(templateSlug = "weekend-big-deals", id = "demo-flyer") {
   const template = getTemplateBySlug(templateSlug) ?? templateDefinitions[0]
+  // Marathi template variants open the flyer in Marathi (hero, copy, footer labels).
+  const lang = template.language ?? "en"
   const dateRange = getDefaultDateRange(new Date("2026-06-07T00:00:00.000Z"))
   const products = sampleProducts.slice(0, template.product_slots)
   const productStates = products.map((product, index) => makeDefaultProductState(product.id, index))
@@ -150,9 +152,9 @@ export function createDemoFlyer(templateSlug = "weekend-big-deals", id = "demo-f
       title: template.title ?? template.name,
       subhead: template.subtitle ?? template.description,
     },
-    language: "en",
+    language: lang,
     copyOverrides: {
-      "en:hero.offerDate": `${dateRange.valid_from} - ${dateRange.valid_to}`,
+      [`${lang}:hero.offerDate`]: `${dateRange.valid_from} - ${dateRange.valid_to}`,
     },
     header_image_url: template.hero_image_url,
     header_background_color: template.color_palette.primary ?? demoStore.brand_primary_color,
@@ -160,10 +162,10 @@ export function createDemoFlyer(templateSlug = "weekend-big-deals", id = "demo-f
     terms_background_color: "#f7c948",
     zones: {
       ...template.defaultZones,
-      language: "en",
+      language: lang,
       copyOverrides: {
         ...template.defaultZones.copyOverrides,
-        "en:hero.offerDate": `${dateRange.valid_from} - ${dateRange.valid_to}`,
+        [`${lang}:hero.offerDate`]: `${dateRange.valid_from} - ${dateRange.valid_to}`,
       },
       templateSlug: template.slug,
       hero: {

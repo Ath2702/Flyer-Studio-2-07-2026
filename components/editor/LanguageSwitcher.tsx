@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 
 const languages: Array<{ value: Lang; label: string }> = [
   { value: "en", label: "English" },
+  { value: "hi", label: "हिन्दी" },
   { value: "mr", label: "मराठी" },
 ]
 

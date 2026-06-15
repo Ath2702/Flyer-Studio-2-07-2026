@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { DEFAULT_PRICING_SETTINGS, getOfferBadgeText } from "@/lib/discount"
+import { DEFAULT_PRICING_SETTINGS, getOfferBadgeLabel, getOfferBadgeText, isInvalidDiscountPricing } from "@/lib/discount"
 import type { Product, ProductState } from "@/lib/types"
 
 const tomato: Product = {
@@ -11,6 +11,30 @@ const tomato: Product = {
 }
 
 describe("flyer pricing helpers", () => {
+  it("calculates central offer badge labels without broken fallback text", () => {
+    expect(getOfferBadgeLabel({ sale_price: 113, regular_price: 123, badge_type: "save" })).toBe("SAVE \u20b910")
+    expect(getOfferBadgeLabel({ sale_price: 113, regular_price: null, badge_type: "save" })).toBeNull()
+    expect(getOfferBadgeLabel({ sale_price: 113, regular_price: 100, badge_type: "save" })).toBeNull()
+    expect(getOfferBadgeLabel({ sale_price: 75, regular_price: 100, badge_type: "percentage" })).toBe("25% OFF")
+    expect(getOfferBadgeLabel({ sale_price: 75, regular_price: undefined, badge_type: "percentage" })).toBeNull()
+    expect(getOfferBadgeLabel({ sale_price: 45, regular_price: 60, badge_type: "custom", custom_offer_text: "HOT DEAL" })).toBe("HOT DEAL")
+    expect(getOfferBadgeLabel({ sale_price: 45, regular_price: 60, badge_type: "custom", custom_offer_text: "" })).toBe("OFFER")
+    expect(getOfferBadgeLabel({ sale_price: 45, regular_price: 60, badge_type: "none" })).toBeNull()
+    expect(getOfferBadgeLabel({ sale_price: Number.NaN, regular_price: 60, badge_type: "percentage" })).toBeNull()
+  })
+
+  it("identifies invalid discount pricing only for SAVE and percentage badges", () => {
+    expect(isInvalidDiscountPricing({ sale_price: 158, regular_price: 60, badge_type: "percentage" })).toBe(true)
+    expect(isInvalidDiscountPricing({ sale_price: 158, regular_price: undefined, badge_type: "save" })).toBe(true)
+    expect(isInvalidDiscountPricing({ sale_price: 158, regular_price: 199, badge_type: "percentage" })).toBe(false)
+    expect(isInvalidDiscountPricing({ sale_price: 158, regular_price: 60, badge_type: "custom" })).toBe(false)
+    expect(isInvalidDiscountPricing({ sale_price: 158, regular_price: 60, badge_type: "none" })).toBe(false)
+  })
+
+  it("defaults flyer price tags to the MRP sale save retail style", () => {
+    expect(DEFAULT_PRICING_SETTINGS.price_tag_style).toBe("mrp_sale_save")
+  })
+
   it("formats SAVE badges from global flyer pricing settings", () => {
     expect(getOfferBadgeText(tomato, DEFAULT_PRICING_SETTINGS)).toBe("SAVE \u20b915")
   })
@@ -33,5 +57,15 @@ describe("flyer pricing helpers", () => {
     }
 
     expect(getOfferBadgeText(tomato, DEFAULT_PRICING_SETTINGS, override)).toBe("25% OFF")
+  })
+
+  it("keeps custom global and product-level badges visible with a safe fallback", () => {
+    expect(getOfferBadgeText(tomato, { ...DEFAULT_PRICING_SETTINGS, offer_badge_type: "custom", custom_offer_text: "" })).toBe("OFFER")
+    expect(getOfferBadgeText(tomato, DEFAULT_PRICING_SETTINGS, {
+      use_global_pricing: false,
+      show_offer_badge: true,
+      offer_badge_type: "custom",
+      custom_offer_text: "",
+    })).toBe("OFFER")
   })
 })

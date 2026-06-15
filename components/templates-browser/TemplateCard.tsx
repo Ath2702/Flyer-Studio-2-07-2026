@@ -1,44 +1,161 @@
 "use client"
 
-import type { MouseEvent, SyntheticEvent } from "react"
-import { useState } from "react"
+import type { MouseEvent } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Flame, Sparkles, TrendingUp } from "lucide-react"
 import { StudioLoadingVisual } from "@/components/editor/StudioLoadingVisual"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
-import { resolveHeroFallbackUrl } from "@/lib/template-assets"
+import { resolveHeroFallbackUrl, supabaseSlugHeroUrl } from "@/lib/template-assets"
+import { BROKEN_TEMPLATE_IMAGE_URLS_KEY, getCustomerCardImageCandidates } from "@/lib/sample-templates"
 import type { TemplateDefinition } from "@/lib/types"
 
-export function TemplateCard({ template }: { template: TemplateDefinition }) {
+function templateThumbnailSrc(src?: string | null) {
+  if (!src || src.startsWith("data:") || src.endsWith(".svg")) return src ?? undefined
+  return `/_next/image?url=${encodeURIComponent(src)}&w=640&q=70`
+}
+
+function recordBrokenTemplateImage(slug: string, url: string | undefined, reason: string) {
+  if (typeof window === "undefined" || !url) return
+  try {
+    const parsed = JSON.parse(localStorage.getItem(BROKEN_TEMPLATE_IMAGE_URLS_KEY) ?? "[]")
+    const current = Array.isArray(parsed) ? parsed : []
+    const next = [
+      ...current.filter((row) => !(row && row.slug === slug && row.url === url && row.reason === reason)),
+      { slug, url, reason, recorded_at: new Date().toISOString() },
+    ].slice(-100)
+    localStorage.setItem(BROKEN_TEMPLATE_IMAGE_URLS_KEY, JSON.stringify(next))
+  } catch {
+    // Diagnostics only; browsing should continue even in private/quota-limited storage.
+  }
+}
+
+export function TemplateCard({ template, priority = false }: { template: TemplateDefinition; priority?: boolean }) {
   const router = useRouter()
+  const cardRef = useRef<HTMLAnchorElement>(null)
   const [pending, setPending] = useState(false)
-  const supportedLanguages = template.supportedLanguages ?? ["en"]
-  const languageLabel = supportedLanguages.map((language) => language.toUpperCase()).join(" · ")
+  const [shouldLoadImage, setShouldLoadImage] = useState(priority)
+  // Index into the ordered image-candidate chain; `hidden` once every source fails.
+  const [srcIndex, setSrcIndex] = useState(0)
+  const [hidden, setHidden] = useState(false)
+  const languageLabel = template.language_label ?? (template.language === "mr" ? "मराठी" : "English")
 
   const heroFallbackUrl = resolveHeroFallbackUrl(template.hero_source)
+  // Convention URL: header-images/<slug>.png — lets a hero be swapped by upload only.
+  const slugHeroUrl = template.is_supabase ? supabaseSlugHeroUrl(template.slug) : null
+  // Marathi cards fall back to the English hero so a missing Marathi image isn't blank.
+  // Local PNG fallback only when this template actually has a local hero asset.
 
-  function handleHeroError(event: SyntheticEvent<HTMLImageElement>) {
-    if (!heroFallbackUrl || event.currentTarget.getAttribute("src") === heroFallbackUrl) return
+  // Ordered, de-duplicated image sources. If all fail the card hides itself, so the
+  // customer never sees a blank/broken card (DB url -> slug url -> local -> pollinations).
+  const candidates = useMemo(
+    () =>
+      [
+        ...getCustomerCardImageCandidates(template),
+        slugHeroUrl,
+        heroFallbackUrl,
+      ].filter((url, index, all): url is string => Boolean(url) && all.indexOf(url) === index),
+    [heroFallbackUrl, slugHeroUrl, template]
+  )
 
-    console.error(`Missing local hero image for ${template.slug}; falling back to Pollinations.`)
-    event.currentTarget.src = heroFallbackUrl
+const currentSrc = candidates[srcIndex] ?? candidates[0]
+  const thumbnailSrc = templateThumbnailSrc(currentSrc)
+
+  useEffect(() => {
+    setSrcIndex(0)
+    setHidden(false)
+    setShouldLoadImage(priority)
+  }, [priority, template.slug])
+
+  useEffect(() => {
+    if (shouldLoadImage) return
+    const node = cardRef.current
+    if (!node) return
+    if (typeof IntersectionObserver === "undefined") {
+      setShouldLoadImage(true)
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return
+        setShouldLoadImage(true)
+        observer.disconnect()
+      },
+      { rootMargin: "80px 0px" }
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [shouldLoadImage])
+
+  function handleHeroError() {
+    recordBrokenTemplateImage(template.slug, currentSrc, "template-card-image-error")
+    const next = srcIndex + 1
+    if (next >= candidates.length) {
+      if (process.env.NODE_ENV !== "production") {
+        console.warn(`No working hero image for ${template.slug} (tried DB url + header-images/${template.slug}.png); hiding card.`)
+      }
+      setHidden(true)
+      return
+    }
+    if (candidates[next] === heroFallbackUrl) {
+      console.error(`Missing local hero image for ${template.slug}; falling back to Pollinations.`)
+    } else {
+      console.error(`Hero image failed for ${template.slug}; trying fallback image.`)
+    }
+    setSrcIndex(next)
   }
 
-  function handleOpen(event: MouseEvent<HTMLAnchorElement>) {
+  if (hidden) return null
+
+  async function handleOpen(event: MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
     event.preventDefault()
     setPending(true)
-    window.setTimeout(() => router.push(`/studio/${template.slug}`), 120)
+    const controller = new AbortController()
+    const timeoutId = window.setTimeout(() => controller.abort(), 5000)
+    try {
+      const response = await fetch("/api/flyers/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({ templateSlug: template.slug, title: template.name }),
+      })
+      if (response.ok) {
+        const data = (await response.json()) as { flyerId?: string }
+        if (data.flyerId) {
+          router.push(`/studio/${data.flyerId}`)
+          return
+        }
+      }
+    } catch {
+      // Offline/demo mode keeps the existing slug-based template flow.
+    } finally {
+      window.clearTimeout(timeoutId)
+    }
+    router.push(`/studio/${template.slug}`)
   }
 
   return (
-    <Link href={`/studio/${template.slug}`} data-testid="template-card" data-template-slug={template.slug} onClick={handleOpen} aria-busy={pending}>
+    <Link ref={cardRef} href={`/studio/${template.slug}`} data-testid="template-card" data-template-slug={template.slug} onClick={handleOpen} aria-busy={pending}>
       <Card className="overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
         <div className="relative aspect-[16/10] overflow-hidden bg-muted">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={template.hero_image_url} alt={template.name} loading="lazy" className="h-full w-full object-cover" onError={handleHeroError} />
+          {shouldLoadImage && thumbnailSrc ? (
+            <Image
+              src={thumbnailSrc}
+              alt={template.name}
+              fill
+              sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 100vw"
+              loading={priority ? "eager" : "lazy"}
+              decoding="async"
+              unoptimized
+              className="object-cover"
+              onError={handleHeroError}
+            />
+          ) : null}
           <div className="absolute left-3 top-3 flex gap-2">
             {template.badges.includes("trending") ? (
               <Badge className="border-0 bg-purple-600 text-white">
@@ -60,14 +177,13 @@ export function TemplateCard({ template }: { template: TemplateDefinition }) {
             {template.is_ai ? <Badge className="border-0 bg-black text-white">AI</Badge> : null}
           </div>
         </div>
-        <div className="p-4">
+        <div className="p-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="min-w-0 text-base font-semibold">{template.name}</h3>
+            <h3 className="min-w-0 truncate text-base font-semibold">{template.name}</h3>
             <Badge variant="outline" className="shrink-0">
               {languageLabel}
             </Badge>
           </div>
-          <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{template.description}</p>
         </div>
       </Card>
       {pending ? (

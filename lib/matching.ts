@@ -1,5 +1,4 @@
-import Fuse from "fuse.js"
-
+import { normalizeImageBankQuery, searchImageBankItems } from "@/lib/image-bank-search"
 import type { ImageBankItem } from "@/lib/types"
 
 export interface ProductForMatching {
@@ -21,15 +20,14 @@ interface SearchRecord {
   canonical_name: string
   display_name: string
   image_url: string
+  brand?: string | null
+  category?: string | null
+  aliases?: string[] | null
   terms: string
 }
 
 function normalize(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
+  return normalizeImageBankQuery(value)
 }
 
 function flattenBank(bank: ImageBankItem[]): SearchRecord[] {
@@ -45,6 +43,9 @@ function flattenBank(bank: ImageBankItem[]): SearchRecord[] {
       canonical_name: item.canonical_name,
       display_name: item.display_name,
       image_url: item.image_url,
+      brand: item.brand ?? null,
+      category: item.category ?? null,
+      aliases,
       terms,
     }
 
@@ -54,6 +55,9 @@ function flattenBank(bank: ImageBankItem[]): SearchRecord[] {
         canonical_name: item.canonical_name,
         display_name: variant.name,
         image_url: variant.image_url,
+        brand: item.brand ?? null,
+        category: item.category ?? null,
+        aliases,
         terms: normalize([variant.name, item.display_name, ...aliases].join(" ")),
       })) ?? []
 
@@ -67,16 +71,6 @@ export function matchImageBank(
   minimumScore = 0.6
 ): ImageMatchResult[] {
   const records = flattenBank(bank)
-  const fuse = new Fuse(records, {
-    includeScore: true,
-    ignoreLocation: true,
-    threshold: 0.42,
-    keys: [
-      { name: "display_name", weight: 0.5 },
-      { name: "canonical_name", weight: 0.25 },
-      { name: "terms", weight: 0.25 },
-    ],
-  })
 
   return products.map((product) => {
     const normalizedName = normalize(product.name)
@@ -101,8 +95,20 @@ export function matchImageBank(
       }
     }
 
-    const [result] = fuse.search(normalizedName)
-    const score = result ? Number((1 - (result.score ?? 1)).toFixed(2)) : 0
+    const [result] = searchImageBankItems(
+      records.map((record, index) => ({
+        id: record.id ?? `${record.canonical_name}-${index}`,
+        canonical_name: record.canonical_name,
+        display_name: record.display_name,
+        image_url: record.image_url,
+        brand: record.brand ?? null,
+        category: record.category ?? null,
+        aliases: record.aliases ?? [],
+        source: "system" as const,
+      })),
+      { query: normalizedName, brandPriority: "branded-first" }
+    )
+    const score = result ? 0.85 : 0
 
     if (!result || score < minimumScore) {
       return {
@@ -116,10 +122,10 @@ export function matchImageBank(
     return {
       name: product.name,
       sku: product.sku,
-      image_url: result.item.image_url,
+      image_url: result.image_url,
       score,
-      display_name: result.item.display_name,
-      image_bank_id: result.item.id,
+      display_name: result.display_name,
+      image_bank_id: result.id,
     }
   })
 }

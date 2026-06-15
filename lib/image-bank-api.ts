@@ -1,10 +1,12 @@
 export interface ImageBankRow {
   id: string
+  created_at?: string | null
   canonical_name: string
   display_name: string
   brand: string | null
   category: string | null
   image_url: string
+  aliases?: string[] | null
   variants: { price?: number | null; mrp?: number | null; source?: string | null } | null
 }
 

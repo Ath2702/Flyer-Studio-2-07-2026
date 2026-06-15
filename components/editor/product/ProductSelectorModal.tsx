@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { formatInr } from "@/lib/discount"
+import { searchImageBankItems } from "@/lib/image-bank-search"
 import type { Product } from "@/lib/types"
 
 interface ProductSelectorModalProps {
@@ -29,13 +30,20 @@ export function ProductSelectorModal({
   const [query, setQuery] = useState("")
   const activeIds = useMemo(() => new Set(activeProductIds), [activeProductIds])
   const filteredProducts = useMemo(() => {
-    const normalized = query.trim().toLowerCase()
-    if (!normalized) return products
-    return products.filter((product) => (
-      product.name.toLowerCase().includes(normalized) ||
-      product.sku?.toLowerCase().includes(normalized) ||
-      product.category?.toLowerCase().includes(normalized)
-    ))
+    if (!query.trim()) return products
+    const searchable = products.map((product) => ({
+      id: product.id,
+      canonical_name: product.sku ?? product.name,
+      display_name: product.name,
+      brand: null,
+      category: product.category ?? null,
+      image_url: product.image_url ?? "",
+      aliases: [product.sku, product.category].filter((value): value is string => Boolean(value)),
+      source: "system" as const,
+    }))
+    const orderedIds = searchImageBankItems(searchable, { query, brandPriority: "branded-first" }).map((item) => item.id)
+    const byId = new Map(products.map((product) => [product.id, product]))
+    return orderedIds.map((id) => byId.get(id)).filter((product): product is Product => Boolean(product))
   }, [products, query])
 
   return (

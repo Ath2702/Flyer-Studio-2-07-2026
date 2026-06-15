@@ -6,6 +6,7 @@ import { CanvasViewport } from "@/components/editor/CanvasViewport"
 import { FooterZone } from "@/components/editor/canvas/FooterZone"
 import { HeroZone } from "@/components/editor/canvas/HeroZone"
 import { ProductGridZone } from "@/components/editor/canvas/ProductGridZone"
+import { useLocalEntitlements } from "@/lib/billing/entitlements"
 import { useEditorStore } from "@/lib/editor-store"
 import { getPaperDimensions } from "@/lib/flyer"
 import { fontClassFor, useLang } from "@/lib/i18n"
@@ -15,6 +16,7 @@ export function CanvasPreview() {
   const selectElement = useEditorStore((state) => state.selectElement)
   const paperSize = useEditorStore((state) => state.paperSize)
   const lang = useLang()
+  const { entitlements } = useLocalEntitlements()
   const dimensions = getPaperDimensions(paperSize)
 
   useEffect(() => {
@@ -42,11 +44,11 @@ export function CanvasPreview() {
           <div
             id="flyer-canvas"
             lang={lang}
-            className={cn("grid overflow-hidden bg-white shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-black/10", fontClassFor(lang))}
+            className={cn("relative grid overflow-hidden bg-white shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-black/10", fontClassFor(lang))}
             style={{ width: dimensions.width, height: dimensions.height, gridTemplateRows: "40% 50% 10%" }}
           >
             <HeroZone />
-            <ProductGridZone />
+            <ProductGridZone showWatermark={entitlements.watermark_required_on_preview} />
             <FooterZone />
           </div>
         </div>

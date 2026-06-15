@@ -20,15 +20,16 @@ describe("sample templates", () => {
       "healthy-living-deals",
     ]
 
-    expect(sampleTemplates).toHaveLength(19)
+    expect(sampleTemplates).toHaveLength(34)
     expect(sampleTemplates.slice(0, 9).map((template) => template.slug)).toEqual(clientSlugs)
     expect(new Set(sampleTemplates.map((template) => template.slug)).size).toBe(sampleTemplates.length)
 
     sampleTemplates.slice(0, 9).forEach((template, index) => {
+      const expectedHeroUrl = `/templates/hero/${template.slug}.png`
       expect(template.sort_order).toBe(index)
-      expect(template.hero_image_url).toBe(`/templates/hero/${template.slug}.png`)
-      expect(template.preview_image_url).toBe(`/templates/hero/${template.slug}.png`)
-      expect(template.defaultZones.hero.backgroundImage).toBe(`/templates/hero/${template.slug}.png`)
+      expect(template.hero_image_url).toBe(expectedHeroUrl)
+      expect(template.preview_image_url).toBe(expectedHeroUrl)
+      expect(template.defaultZones.hero.backgroundImage).toBe(expectedHeroUrl)
       expect(template.supportedLanguages).toEqual(["en", "mr"])
       expect(template.defaultCopy.mr).toBeDefined()
       expect(template.hero_source).toMatchObject({
@@ -42,8 +43,9 @@ describe("sample templates", () => {
       expect(template.color_palette.accent).toMatch(/^#[0-9A-F]{6}$/i)
     })
 
-    for (const template of sampleTemplates.slice(9)) {
-      expect(template.sort_order).toBeGreaterThanOrEqual(9)
+    // Templates 0-21 are client templates with local hero PNGs; the rest are Pollinations seeds.
+    for (const template of sampleTemplates.slice(22)) {
+      expect(template.sort_order).toBeGreaterThanOrEqual(22)
       expect(template.hero_source?.kind).toBe("pollinations")
       expect(template.hero_image_url).toContain("https://image.pollinations.ai/prompt/")
       expect(template.hero_image_url).toContain("width=1200")
@@ -79,6 +81,22 @@ describe("sample templates", () => {
     expect(monsoon?.defaultZones.productGrid.productCount).toBe(15)
     expect(monsoon?.style.grid_bg).toBe("#F0F9FF")
     expect(monsoon?.defaultZones.footer.backgroundColor).toBe("#14532D")
+  })
+
+  it("keeps designed-image template overlays off by default", () => {
+    const designedTemplates = sampleTemplates.filter((template) => template.hero_mode === "designed_image")
+
+    expect(designedTemplates.length).toBeGreaterThan(0)
+    for (const template of designedTemplates) {
+      expect(template.show_headline_overlay).toBe(false)
+      expect(template.show_subheadline_overlay).toBe(false)
+      expect(template.show_date_badge).toBe(false)
+      expect(template.defaultZones.hero.show_headline_overlay).toBe(false)
+      expect(template.defaultZones.hero.show_subheadline_overlay).toBe(false)
+      expect(template.defaultZones.hero.show_date_badge).toBe(false)
+      expect(template.defaultZones.hero.dateBadgeVisible).toBe(false)
+      expect(template.defaultZones.hero.date_container?.enabled).toBe(false)
+    }
   })
 
   it("merges AI-generated templates from localStorage ahead of built-ins", () => {

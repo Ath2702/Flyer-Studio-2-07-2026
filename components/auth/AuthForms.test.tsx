@@ -89,7 +89,7 @@ describe("auth forms", () => {
     restoreLocation()
   })
 
-  it("signs up, creates the store row, keeps the local fallback, and redirects", async () => {
+  it("signs up, creates the store row, keeps the local fallback, and shows confirmation", async () => {
     const restoreLocation = mockLocationHref()
     const signUp = vi.fn(async () => ({ data: { user: { id: "user-1" } }, error: null }))
     const insert = vi.fn(async () => ({ error: null }))
@@ -127,7 +127,10 @@ describe("auth forms", () => {
         name: "Signup Mart",
         email: "owner@example.com",
       })
-      expect(window.location.href).toBe("/templates?welcome=1")
+      expect(screen.getByText("Account created!")).toBeInTheDocument()
+      expect(screen.getByText("owner@example.com")).toBeInTheDocument()
+      expect(screen.getByRole("link", { name: "sign in" })).toHaveAttribute("href", "/login")
+      expect(window.location.href).toBe("http://localhost/")
     })
 
     restoreLocation()

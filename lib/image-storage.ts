@@ -26,10 +26,15 @@ export interface LocalImage {
   category?: string | null
   brand?: string | null
   fmcg_category?: FmcgCategory | null
+  aliases?: string[] | null
+  is_popular_fmcg?: boolean
 }
 
 export const LOCAL_IMAGES_KEY = "alphenta_local_images_v1"
 export const LOCAL_IMAGES_CHANGED_EVENT = "local-images-changed"
+const DEFAULT_IMAGE_MAX_DIMENSION = 1200
+const DEFAULT_IMAGE_QUALITY = 0.82
+const RASTER_IMAGE_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"])
 
 function dispatchLocalImagesChanged() {
   if (typeof window !== "undefined") {
@@ -54,6 +59,77 @@ function saveImages(images: LocalImage[]) {
   dispatchLocalImagesChanged()
 }
 
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = reject
+    reader.readAsDataURL(file)
+  })
+}
+
+export function fileToOptimizedDataUrl(
+  file: File,
+  options: { maxDimension?: number; quality?: number } = {}
+): Promise<string> {
+  if (
+    typeof window === "undefined" ||
+    typeof document === "undefined" ||
+    !RASTER_IMAGE_TYPES.has(file.type)
+  ) {
+    return readFileAsDataUrl(file)
+  }
+
+  const maxDimension = options.maxDimension ?? DEFAULT_IMAGE_MAX_DIMENSION
+  const quality = options.quality ?? DEFAULT_IMAGE_QUALITY
+
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file)
+    const image = new Image()
+
+    image.onload = () => {
+      try {
+        const sourceWidth = image.naturalWidth || image.width
+        const sourceHeight = image.naturalHeight || image.height
+        if (!sourceWidth || !sourceHeight) {
+          URL.revokeObjectURL(objectUrl)
+          void readFileAsDataUrl(file).then(resolve)
+          return
+        }
+
+        const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight))
+        const width = Math.max(1, Math.round(sourceWidth * scale))
+        const height = Math.max(1, Math.round(sourceHeight * scale))
+        const canvas = document.createElement("canvas")
+        canvas.width = width
+        canvas.height = height
+        const context = canvas.getContext("2d")
+        if (!context) {
+          URL.revokeObjectURL(objectUrl)
+          void readFileAsDataUrl(file).then(resolve)
+          return
+        }
+
+        context.fillStyle = "#FFFFFF"
+        context.fillRect(0, 0, width, height)
+        context.drawImage(image, 0, 0, width, height)
+        URL.revokeObjectURL(objectUrl)
+        resolve(canvas.toDataURL("image/jpeg", quality))
+      } catch {
+        URL.revokeObjectURL(objectUrl)
+        void readFileAsDataUrl(file).then(resolve)
+      }
+    }
+
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      void readFileAsDataUrl(file).then(resolve)
+    }
+
+    image.src = objectUrl
+  })
+}
+
 export function saveLocalImageFromDataUrl(dataUrl: string, name = "Uploaded image", source: LocalImageSource = "library-upload"): string {
   const image: LocalImage = {
     id: crypto.randomUUID(),
@@ -63,20 +139,22 @@ export function saveLocalImageFromDataUrl(dataUrl: string, name = "Uploaded imag
     source,
   }
 
-  saveImages([image, ...getLocalImages()])
+  try {
+    saveImages([image, ...getLocalImages()])
+  } catch {
+    try {
+      saveImages([image])
+    } catch {
+      dispatchLocalImagesChanged()
+    }
+  }
   return image.image_url
 }
 
 export function saveLocalImage(file: File, source: LocalImageSource = "library-upload"): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const imageUrl = saveLocalImageFromDataUrl(reader.result as string, file.name.replace(/\.[^.]+$/, ""), source)
-      resolve(imageUrl)
-    }
-    reader.onerror = reject
-    reader.readAsDataURL(file)
-  })
+  return fileToOptimizedDataUrl(file).then((dataUrl) =>
+    saveLocalImageFromDataUrl(dataUrl, file.name.replace(/\.[^.]+$/, ""), source)
+  )
 }
 
 export function deleteLocalImage(id: string): void {
@@ -85,7 +163,7 @@ export function deleteLocalImage(id: string): void {
 
 export function updateLocalImage(
   id: string,
-  patch: Partial<Pick<LocalImage, "display_name" | "source" | "category" | "brand" | "fmcg_category">>
+  patch: Partial<Pick<LocalImage, "display_name" | "source" | "category" | "brand" | "fmcg_category" | "aliases" | "is_popular_fmcg">>
 ) {
   saveImages(getLocalImages().map((image) => (image.id === id ? { ...image, ...patch } : image)))
 }

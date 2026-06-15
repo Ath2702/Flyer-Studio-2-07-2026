@@ -1,9 +1,6 @@
 "use client"
 
-import { useState } from "react"
-
 import { ColorField } from "@/components/editor/controls/ColorField"
-import { EditDateModal } from "@/components/editor/modals/EditDateModal"
 import { LanguageSwitcher } from "@/components/editor/LanguageSwitcher"
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
@@ -12,16 +9,14 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { useEditorStore } from "@/lib/editor-store"
-import { normalizeDateContainerSettings } from "@/lib/hero-date"
+import { DEFAULT_DATE_CONTAINER_SETTINGS, normalizeDateContainerSettings } from "@/lib/hero-date"
 import { resolveCopy, useLang } from "@/lib/i18n"
 import { getTemplateBySlug, sampleTemplates } from "@/lib/sample-templates"
+import type { FlyerZones } from "@/lib/types"
+
+type HeroTextStylePatch = Pick<FlyerZones["hero"], "textFontFamily" | "textFontWeight" | "textLetterSpacing" | "textShadow">
 
 export function TextEditor() {
-  const [editDateOpen, setEditDateOpen] = useState(false)
-  const [fontFamily, setFontFamily] = useState("system")
-  const [fontWeight, setFontWeight] = useState("800")
-  const [letterSpacing, setLetterSpacing] = useState(0)
-  const [shadow, setShadow] = useState(true)
   const zones = useEditorStore((state) => state.zones)
   const selectedElement = useEditorStore((state) => state.selectedElement)
   const updateZones = useEditorStore((state) => state.updateZones)
@@ -39,7 +34,11 @@ export function TextEditor() {
   })
   const showHeadlineInput = heroMode === "editable_overlay" || showHeadlineOverlay
   const showSubheadlineInput = heroMode === "editable_overlay" || showSubheadlineOverlay
-  const showDateInput = heroMode === "editable_overlay" || showDateBadge
+  const hasEditableHeroOverlay = showHeadlineInput || showSubheadlineInput
+  const fontFamily = zones?.hero.textFontFamily ?? "system"
+  const fontWeight = zones?.hero.textFontWeight ?? "900"
+  const letterSpacing = zones?.hero.textLetterSpacing ?? 0
+  const shadow = zones?.hero.textShadow ?? true
 
   function copyValue(key: "hero.headline" | "hero.subheadline" | "hero.offerDate", fallback: string) {
     const overrideKey = `${lang}:${key}`
@@ -58,18 +57,26 @@ export function TextEditor() {
     }))
   }
 
-  function clearCopy(key: "hero.headline" | "hero.subheadline" | "hero.offerDate") {
+  function clearCopy(key: "hero.headline" | "hero.subheadline") {
     updateCopy(key, "")
   }
 
-  function updateHeroFlag(key: "show_headline_overlay" | "show_subheadline_overlay" | "show_date_badge", value: boolean) {
+  function updateHeroFlag(key: "show_headline_overlay" | "show_subheadline_overlay", value: boolean) {
     updateZones((oldZones) => ({
       ...oldZones,
       hero: {
         ...oldZones.hero,
         [key]: value,
-        ...(key === "show_date_badge" ? { dateBadgeVisible: value } : {}),
-        ...(key === "show_date_badge" ? { date_container: { ...normalizeDateContainerSettings(oldZones.hero.date_container, oldZones.hero), enabled: value } } : {}),
+      },
+    }))
+  }
+
+  function updateHeroTextStyle(patch: Partial<HeroTextStylePatch>) {
+    updateZones((oldZones) => ({
+      ...oldZones,
+      hero: {
+        ...oldZones.hero,
+        ...patch,
       },
     }))
   }
@@ -115,6 +122,10 @@ export function TextEditor() {
           headline: template?.defaultCopy.en["hero.headline"] ?? oldZones.hero.headline,
           subheadline: template?.defaultCopy.en["hero.subheadline"] ?? oldZones.hero.subheadline,
           offerDate: template?.defaultCopy.en["hero.offerDate"] ?? oldZones.hero.offerDate,
+          date_container: {
+            ...normalizeDateContainerSettings(oldZones.hero.date_container, oldZones.hero),
+            text: template?.defaultCopy.en["hero.offerDate"] ?? oldZones.hero.offerDate,
+          },
         },
       }
     })
@@ -129,21 +140,25 @@ export function TextEditor() {
         </div>
         <LanguageSwitcher />
       </header>
+
       <Card className="gap-4 rounded-lg p-4">
         <div className="grid gap-1">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">DATE CONTAINER</div>
-          <p className="text-xs leading-5 text-muted-foreground">Optional hero date badge for the current flyer.</p>
+          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Date badge</div>
+          <p className="text-xs leading-5 text-muted-foreground">Turn the flyer date badge on or off, then edit its text and style.</p>
         </div>
-        <Toggle label="Show Date Container" checked={dateContainer.enabled} onChange={(enabled) => updateDateContainer({ enabled })} />
+        <Toggle label="Date badge" checked={dateContainer.enabled} onChange={(enabled) => updateDateContainer({ enabled })} />
         {dateContainer.enabled ? (
-          <Button type="button" variant="outline" size="sm" onClick={() => setEditDateOpen(true)}>
-            ✏️ Edit date: {dateContainer.text || "Not set"}
-          </Button>
-        ) : null}
-        {dateContainer.enabled ? (
-          <details className="rounded-lg border p-3">
-            <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-muted-foreground">Advanced</summary>
-            <div className="mt-3 grid gap-4">
+          <>
+            <label className="grid gap-2 text-sm font-medium">
+              Date text
+              <Input
+                aria-label="Date text"
+                placeholder="e.g. Valid till Sunday"
+                value={dateContainer.text}
+                onChange={(event) => updateDateContainer({ text: event.target.value })}
+              />
+            </label>
+            <div className="grid gap-4 rounded-lg border p-3">
               <SegmentedToggle
                 label="Date position"
                 value={dateContainer.position}
@@ -158,30 +173,61 @@ export function TextEditor() {
               />
               <ColorField label="Background color" value={dateContainer.background_color} onChange={(background_color) => updateDateContainer({ background_color })} />
               <ColorField label="Text color" value={dateContainer.text_color} onChange={(text_color) => updateDateContainer({ text_color })} />
-              <LabeledSlider label="Radius" min={0} max={999} value={dateContainer.radius} suffix="px" testId="slider-date-radius" onChange={(radius) => updateDateContainer({ radius })} />
-              <LabeledSlider label="Opacity" min={0.2} max={1} step={0.05} value={dateContainer.opacity} testId="slider-date-opacity" onChange={(opacity) => updateDateContainer({ opacity })} />
-              <LabeledSlider label="Font size" min={10} max={28} value={dateContainer.font_size} suffix="px" testId="slider-date-font-size" onChange={(font_size) => updateDateContainer({ font_size })} />
+              <LabeledSlider
+                label="Radius"
+                min={0}
+                max={999}
+                value={dateContainer.radius}
+                suffix="px"
+                testId="slider-date-radius"
+                resetValue={DEFAULT_DATE_CONTAINER_SETTINGS.radius}
+                resetTestId="reset-date-radius"
+                onReset={() => updateDateContainer({ radius: DEFAULT_DATE_CONTAINER_SETTINGS.radius })}
+                onChange={(radius) => updateDateContainer({ radius })}
+              />
+              <LabeledSlider
+                label="Opacity"
+                min={0.2}
+                max={1}
+                step={0.05}
+                value={dateContainer.opacity}
+                testId="slider-date-opacity"
+                resetValue={DEFAULT_DATE_CONTAINER_SETTINGS.opacity}
+                resetTestId="reset-date-opacity"
+                onReset={() => updateDateContainer({ opacity: DEFAULT_DATE_CONTAINER_SETTINGS.opacity })}
+                onChange={(opacity) => updateDateContainer({ opacity })}
+              />
+              <LabeledSlider
+                label="Font size"
+                min={10}
+                max={28}
+                value={dateContainer.font_size}
+                suffix="px"
+                testId="slider-date-font-size"
+                resetValue={DEFAULT_DATE_CONTAINER_SETTINGS.font_size}
+                resetTestId="reset-date-font-size"
+                onReset={() => updateDateContainer({ font_size: DEFAULT_DATE_CONTAINER_SETTINGS.font_size })}
+                onChange={(font_size) => updateDateContainer({ font_size })}
+              />
             </div>
-          </details>
-        ) : null}
+          </>
+        ) : (
+          <p className="rounded-lg border border-dashed bg-muted/30 p-3 text-xs font-medium text-muted-foreground">
+            Turn on Date badge to edit date style.
+          </p>
+        )}
       </Card>
-      <EditDateModal
-        open={editDateOpen}
-        value={dateContainer.text}
-        onOpenChange={setEditDateOpen}
-        onSave={(text) => updateDateContainer({ text })}
-      />
+
       <Card className="gap-4 rounded-lg p-4">
         {heroMode === "designed_image" ? (
           <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium leading-5 text-amber-900">
-            This hero image already contains the headline. Text overlay is disabled for this template.
+            This hero image already contains designed text. Font controls apply only to editable overlays.
           </p>
         ) : null}
         {heroMode === "designed_image" ? (
           <div className="grid gap-2">
             <Toggle label="Enable headline overlay" checked={showHeadlineOverlay} onChange={(checked) => updateHeroFlag("show_headline_overlay", checked)} />
             <Toggle label="Enable subheadline overlay" checked={showSubheadlineOverlay} onChange={(checked) => updateHeroFlag("show_subheadline_overlay", checked)} />
-            <Toggle label="Enable date badge" checked={showDateBadge} onChange={(checked) => updateHeroFlag("show_date_badge", checked)} />
           </div>
         ) : null}
         {showHeadlineInput ? (
@@ -196,12 +242,6 @@ export function TextEditor() {
             <Input value={copyValue("hero.subheadline", zones?.hero.subheadline ?? "")} onChange={(event) => updateCopy("hero.subheadline", event.target.value)} />
           </label>
         ) : null}
-        {showDateInput ? (
-          <label className="grid gap-2 text-sm font-medium">
-            Date badge
-            <Input value={copyValue("hero.offerDate", zones?.hero.offerDate ?? "")} onChange={(event) => updateCopy("hero.offerDate", event.target.value)} />
-          </label>
-        ) : null}
         <label className="grid gap-2 text-sm font-medium">
           Footer terms
           <Input value={zones?.footer.customTermsText ?? ""} onChange={(event) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, customTermsText: event.target.value } }))} />
@@ -213,23 +253,42 @@ export function TextEditor() {
           <Button type="button" variant="outline" onClick={() => clearCopy("hero.subheadline")}>
             Clear subheadline
           </Button>
-          <Button type="button" variant="outline" onClick={() => clearCopy("hero.offerDate")}>
-            Clear date badge
-          </Button>
           <Button type="button" variant="outline" onClick={resetTemplateCopy}>
             Reset template copy
           </Button>
         </div>
       </Card>
-      <Card className="gap-4 rounded-lg p-4">
-        <SegmentedToggle label="Font family" value={fontFamily} options={[{ label: "System", value: "system" }, { label: "Inter", value: "Inter" }, { label: "Geist", value: "Geist" }, { label: "Poppins", value: "Poppins" }]} onChange={setFontFamily} />
-        <SegmentedToggle label="Font size" value={zones?.hero.textSize ?? "large"} options={[{ label: "Small", value: "small" }, { label: "Medium", value: "medium" }, { label: "Large", value: "large" }]} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, textSize: value } }))} />
-        <SegmentedToggle label="Weight" value={fontWeight} options={[{ label: "500", value: "500" }, { label: "700", value: "700" }, { label: "900", value: "900" }]} onChange={setFontWeight} />
-        <ColorField label="Text color" value={zones?.hero.textColor ?? "#ffffff"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, textColor: value } }))} />
-        <SegmentedToggle label="Alignment" value={zones?.hero.textAlign ?? "left"} options={[{ label: "Left", value: "left" }, { label: "Center", value: "center" }, { label: "Right", value: "right" }]} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, textAlign: value } }))} />
-        <LabeledSlider label="Letter spacing" min={0} max={8} value={letterSpacing} suffix="px" testId="slider-letter-spacing" onChange={setLetterSpacing} />
-        <Toggle label="Text shadow" checked={shadow} onChange={setShadow} />
-      </Card>
+
+      {hasEditableHeroOverlay ? (
+        <Card className="gap-4 rounded-lg p-4">
+          <SegmentedToggle
+            label="Font family"
+            value={fontFamily}
+            options={[
+              { label: "System", value: "system" },
+              { label: "Inter", value: "Inter" },
+              { label: "Geist", value: "Geist" },
+              { label: "Poppins", value: "Poppins" },
+            ]}
+            onChange={(textFontFamily) => updateHeroTextStyle({ textFontFamily })}
+          />
+          <SegmentedToggle label="Font size" value={zones?.hero.textSize ?? "large"} options={[{ label: "Small", value: "small" }, { label: "Medium", value: "medium" }, { label: "Large", value: "large" }]} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, textSize: value } }))} />
+          <SegmentedToggle
+            label="Weight"
+            value={fontWeight}
+            options={[
+              { label: "500", value: "500" },
+              { label: "700", value: "700" },
+              { label: "900", value: "900" },
+            ]}
+            onChange={(textFontWeight) => updateHeroTextStyle({ textFontWeight })}
+          />
+          <ColorField label="Text color" value={zones?.hero.textColor ?? "#ffffff"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, textColor: value } }))} />
+          <SegmentedToggle label="Alignment" value={zones?.hero.textAlign ?? "left"} options={[{ label: "Left", value: "left" }, { label: "Center", value: "center" }, { label: "Right", value: "right" }]} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, textAlign: value } }))} />
+          <LabeledSlider label="Letter spacing" min={0} max={8} value={letterSpacing} suffix="px" testId="slider-letter-spacing" onChange={(textLetterSpacing) => updateHeroTextStyle({ textLetterSpacing })} />
+          <Toggle label="Text shadow" checked={shadow} onChange={(textShadow) => updateHeroTextStyle({ textShadow })} />
+        </Card>
+      ) : null}
     </div>
   )
 }

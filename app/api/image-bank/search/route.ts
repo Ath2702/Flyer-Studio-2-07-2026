@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server"
 
+import { getExpandedImageBankQueryTerms, normalizeImageBankQuery, searchImageBankItems } from "@/lib/image-bank-search"
+import { sortImageBankResults } from "@/lib/image-bank-priority"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 const DEFAULT_LIMIT = 60
 const MAX_LIMIT = 200
+const MAX_SEARCH_CANDIDATES = 3000
 
 export async function GET(request: Request) {
   const supabase = getServerSupabase()
@@ -22,9 +25,8 @@ export async function GET(request: Request) {
 
   let query = supabase
     .from("image_bank")
-    .select("id, canonical_name, display_name, brand, category, image_url, variants", { count: "exact" })
+    .select("id, created_at, canonical_name, display_name, brand, category, image_url, aliases, variants", { count: "exact" })
     .order("display_name", { ascending: true })
-    .range(offset, offset + limit - 1)
 
   if (category) query = query.eq("category", category)
   if (brand) query = query.eq("brand", brand)
@@ -34,25 +36,37 @@ export async function GET(request: Request) {
     // all produce ["parle", "g"]. Each token must match display_name OR
     // canonical_name OR brand OR category OR an exact alias entry (AND across
     // tokens) so word order and special characters don't matter.
-    const tokens = rawQuery
-      .toLowerCase()
-      .split(/[^a-z0-9]+/i)
+    const tokenGroups = normalizeImageBankQuery(rawQuery)
+      .split(" ")
       .filter((token) => token.length > 0)
+      .map((token) =>
+        getExpandedImageBankQueryTerms(token)
+          .flatMap((term) => normalizeImageBankQuery(term).split(" "))
+          .filter((entry) => entry.length > 0)
+          .filter((entry, index, list) => list.indexOf(entry) === index)
+      )
 
-    for (const token of tokens) {
-      const safe = token.replace(/[%_,]/g, (m) => `\\${m}`)
-      const pattern = `%${safe}%`
+    for (const tokens of tokenGroups) {
       query = query.or(
-        [
-          `display_name.ilike.${pattern}`,
-          `canonical_name.ilike.${pattern}`,
-          `brand.ilike.${pattern}`,
-          `category.ilike.${pattern}`,
-          `aliases.cs.{${token}}`,
-        ].join(",")
+        tokens
+          .flatMap((token) => {
+            const safe = token.replace(/[%_,]/g, (m) => `\\${m}`)
+            const pattern = `%${safe}%`
+            return [
+              `display_name.ilike.${pattern}`,
+              `canonical_name.ilike.${pattern}`,
+              `brand.ilike.${pattern}`,
+              `category.ilike.${pattern}`,
+              `aliases.cs.{${token}}`,
+            ]
+          })
+          .join(",")
       )
     }
+    query = query.limit(MAX_SEARCH_CANDIDATES)
   }
+
+  query = query.limit(MAX_SEARCH_CANDIDATES)
 
   const { data, count, error } = await query
   if (error) {
@@ -64,8 +78,19 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
+  const rankedResults = rawQuery
+    ? searchImageBankItems(
+        (data ?? []).map((row) => ({ ...row, source: "system" as const })),
+        { query: rawQuery, category, brand, source: "system", brandPriority: "branded-first" }
+      ).slice(offset, offset + limit)
+    : sortImageBankResults(
+        (data ?? []).map((row) => ({ ...row, source: "system" as const })),
+        "",
+        { category, brand, source: "system", brandPriority: "branded-first" }
+      ).slice(offset, offset + limit)
+
   return NextResponse.json({
-    results: data ?? [],
+    results: rankedResults,
     count: count ?? data?.length ?? 0,
     offset,
     limit,

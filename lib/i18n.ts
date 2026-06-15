@@ -63,7 +63,7 @@ export function localizeUnit(unit: string | null | undefined, lang: Lang): strin
 }
 
 export function resolveCopy(
-  template: { defaultCopy?: { en?: Partial<TemplateCopyBlock>; mr?: Partial<TemplateCopyBlock> } } | null | undefined,
+  template: { defaultCopy?: Partial<Record<Lang, Partial<TemplateCopyBlock>>> } | null | undefined,
   override: Record<string, string> | undefined,
   lang: Lang,
   key: string
@@ -79,7 +79,7 @@ export function resolveCopy(
 }
 
 export function fontClassFor(lang: Lang): string {
-  return lang === "mr"
+  return lang === "mr" || lang === "hi"
     ? "font-[var(--font-devanagari)] [&_*]:font-[var(--font-devanagari)]"
     : "font-[var(--font-geist-sans)]"
 }

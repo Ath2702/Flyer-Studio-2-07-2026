@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
-import { createClient } from "@supabase/supabase-js"
 import { imageBank } from "@/lib/sample-data"
 import { matchImageBank } from "@/lib/matching"
+import { getServerSupabase } from "@/lib/supabase/server"
 
 type BulkInsertProduct = {
   name: string
@@ -20,10 +20,34 @@ export async function POST(request: Request) {
   const storeId = body.store_id
 
   if (storeId) {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!
-    )
+    const supabase = getServerSupabase()
+
+    if (!supabase) {
+      return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
+    }
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (!user) {
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
+    }
+
+    const { data: store, error: storeError } = await supabase
+      .from("stores")
+      .select("id")
+      .eq("id", storeId)
+      .eq("owner_id", user.id)
+      .maybeSingle()
+
+    if (storeError) {
+      return NextResponse.json({ error: storeError.message }, { status: 500 })
+    }
+
+    if (!store) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
 
     const rows = products.map((product, index) => ({
       store_id: storeId,
@@ -37,7 +61,13 @@ export async function POST(request: Request) {
       image_source: matches[index]?.image_url ? "bank" : null,
     }))
 
-    await supabase.from("products").upsert(rows, { onConflict: "store_id,sku" })
+    const { error: upsertError } = await supabase
+      .from("products")
+      .upsert(rows, { onConflict: "store_id,sku" })
+
+    if (upsertError) {
+      return NextResponse.json({ error: upsertError.message }, { status: 500 })
+    }
   }
 
   return NextResponse.json({

@@ -44,8 +44,10 @@ export function resolveProductImage(product?: Product | null, productState?: Pro
 
   return (
     usable(productState?.custom_image_url) ??
-    usable(productState?.override?.custom_image_url) ??
     usable(productState?.image_url) ??
+    // Backward-compatible bridge for older saved flyers that stored image
+    // overrides inside the nested override object.
+    usable(productState?.override?.custom_image_url) ??
     usable(productState?.override?.image_url) ??
     usable(product?.image_url) ??
     usable(cachedBankImage(productName)) ??

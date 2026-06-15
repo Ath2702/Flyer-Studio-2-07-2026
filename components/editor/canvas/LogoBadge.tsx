@@ -1,5 +1,7 @@
 "use client"
 
+import { useEffect, useState } from "react"
+
 import { cn } from "@/lib/utils"
 
 type LogoBadgeSize = "small" | "medium" | "large"
@@ -57,9 +59,15 @@ export function LogoBadge({
   testId = "logo-badge",
 }: LogoBadgeProps) {
   const logoUrl = logo_url?.trim()
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null)
   const sizeSpec = variant === "hero" ? heroSizeSpecs[size] : footerSizeSpecs[size]
+  const usableLogoUrl = logoUrl && logoUrl !== failedLogoUrl ? logoUrl : null
 
-  if (!logoUrl && export_mode && !show_placeholder) {
+  useEffect(() => {
+    setFailedLogoUrl(null)
+  }, [logoUrl])
+
+  if (!usableLogoUrl && export_mode && !show_placeholder) {
     return null
   }
 
@@ -80,13 +88,13 @@ export function LogoBadge({
       className={cn(
         "inline-flex shrink-0 items-center justify-center overflow-visible bg-transparent text-center font-black text-slate-500",
         sizeSpec.textClassName,
-        !logoUrl && "empty-logo-placeholder outline outline-1 outline-dashed outline-slate-300/70"
+        !usableLogoUrl && "empty-logo-placeholder outline outline-1 outline-dashed outline-slate-300/70"
       )}
     >
-      {logoUrl ? (
+      {usableLogoUrl ? (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img
-          src={logoUrl}
+          src={usableLogoUrl}
           alt={alt}
           className="block h-auto w-auto max-h-full max-w-full object-contain"
           style={{
@@ -96,6 +104,7 @@ export function LogoBadge({
           }}
           decoding="async"
           loading={variant === "hero" ? "eager" : "lazy"}
+          onError={() => setFailedLogoUrl(usableLogoUrl)}
         />
       ) : (
         <span className="leading-none">Logo</span>

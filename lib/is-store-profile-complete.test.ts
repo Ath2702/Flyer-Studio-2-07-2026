@@ -6,6 +6,7 @@ describe("isStoreProfileComplete", () => {
   it("requires store name, logo, address, and a real WhatsApp or phone contact", () => {
     expect(isStoreProfileComplete(null)).toBe(false)
     expect(isStoreProfileComplete({ name: "Fresh Mart" })).toBe(false)
+    expect(isStoreProfileComplete({ name: "My Store", logo_url: "data:image/png;base64,logo", address: "MG Road", whatsapp_number: "+91 9876543210" })).toBe(false)
     expect(isStoreProfileComplete({ name: "Fresh Mart", logo_url: "data:image/png;base64,logo", address: "MG Road", whatsapp_number: "+91 " })).toBe(false)
     expect(isStoreProfileComplete({ name: "Fresh Mart", logo_url: "data:image/png;base64,logo", address: "MG Road", whatsapp_number: "+91 9876543210" })).toBe(true)
     expect(isStoreProfileComplete({ name: "Fresh Mart", logo_url: "data:image/png;base64,logo", address: "MG Road", phone: "022 123456" })).toBe(true)

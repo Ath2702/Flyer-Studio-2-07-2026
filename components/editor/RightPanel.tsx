@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect } from "react"
 import dynamic from "next/dynamic"
 
 import { useEditorStore } from "@/lib/editor-store"
@@ -20,6 +21,24 @@ const ExportPanel = dynamic(() => import("@/components/editor/panels/ExportPanel
 
 export function RightPanel({ className }: { className?: string }) {
   const activeTool = useEditorStore((state) => state.activeTool)
+
+  useEffect(() => {
+    const warmPanels = () => {
+      void import("@/components/editor/panels/TemplatePicker")
+      void import("@/components/editor/panels/ImageEditor")
+      void import("@/components/editor/panels/TextEditor")
+      void import("@/components/editor/panels/GridEditor")
+      void import("@/components/editor/panels/StoreEditor")
+      void import("@/components/editor/panels/ExportPanel")
+    }
+    const canUseIdleCallback = "requestIdleCallback" in window
+    const idle = canUseIdleCallback ? window.requestIdleCallback(warmPanels, { timeout: 2500 }) : undefined
+    const timeout = canUseIdleCallback ? null : window.setTimeout(warmPanels, 1200)
+    return () => {
+      if (idle !== undefined) window.cancelIdleCallback?.(idle)
+      if (timeout) window.clearTimeout(timeout)
+    }
+  }, [])
 
   function panel() {
     switch (activeTool) {

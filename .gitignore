@@ -23,6 +23,10 @@
 .npm-cache/
 .codex-*.png
 
+# QA artifacts + local agent/session files (large, generated, not source)
+/artifacts/
+/.claude/
+
 # debug
 npm-debug.log*
 yarn-debug.log*
@@ -56,6 +60,7 @@ GIT-COMMIT-SCRIPT.sh
 GIT-PUSH-SCRIPT.sh
 PROGRESS.md
 PROGRESS-*.md
+!docs/PROGRESS.md
 PROJECT-BRIEFING.md
 RESUME.md
 RESUME-PROMPT.md

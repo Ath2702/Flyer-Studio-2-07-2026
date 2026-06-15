@@ -35,7 +35,9 @@ async function translateWithGemini(productName: string) {
   if (!apiKey) return null
 
   const prompt = `Translate this Indian grocery product name into natural Marathi for a supermarket flyer. Keep brand names in English (Amul, Lay's, Britannia, etc.). Use Arabic numerals for quantities. Keep it short and promotional. Product: ${productName}`
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
+  // gemini-1.5-flash was retired by Google; reuse the shared GEMINI_TEXT_MODEL env (see lib/ai-lab/gemini-client.ts).
+  const textModel = process.env.GEMINI_TEXT_MODEL || "gemini-2.5-flash"
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${textModel}:generateContent?key=${apiKey}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

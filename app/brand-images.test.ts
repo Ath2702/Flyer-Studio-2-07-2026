@@ -92,7 +92,7 @@ describe("brand and sample image demo guardrails", () => {
 
     expect(text).toContain("APP_BRAND.name")
     expect(text).toContain("APP_BRAND.shortName")
-    expect(text).toContain("APP_BRAND.logoSrc")
+    expect(text).toContain("APP_BRAND.logoMarkSrc")
   })
 
   it("generates stable local product images for every sample product", async () => {

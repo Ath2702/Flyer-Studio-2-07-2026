@@ -83,16 +83,38 @@ body.export-rendering .product-rnd-handle {
 
 body.export-rendering .product-card-toolbar,
 body.export-rendering .add-product-slot,
+body.export-rendering .editor-chrome,
 body.export-rendering [data-testid="edit-product-modal"],
 body.export-rendering [data-testid="edit-product-dialog"],
 body.export-rendering [data-testid="edit-date-modal"],
 body.export-rendering [data-testid="product-selector-modal"],
 body.export-rendering [data-testid="dialog-overlay"],
+body.export-rendering [data-testid="right-panel"],
+body.export-rendering [aria-label="Flyer editor tools"],
 body.export-rendering [data-slot="popover-content"],
 body.export-rendering [data-slot="dialog-content"],
 body.export-rendering [data-testid="canvas-zoom-controls"],
 body.export-rendering [data-editor-only="true"] {
   display: none !important;
+}
+
+.product-card-layout {
+  transition:
+    transform 220ms ease,
+    width 220ms ease,
+    height 220ms ease,
+    left 220ms ease,
+    top 220ms ease;
+}
+
+body.export-rendering .product-card-layout {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-card-layout {
+    transition: none;
+  }
 }
 
 body.export-rendering [data-product-card="true"] {
@@ -102,6 +124,34 @@ body.export-rendering [data-product-card="true"] {
 
 body.export-rendering .empty-logo-placeholder {
   display: none !important;
+}
+
+body.flyer-previewing .selection-chrome,
+body.flyer-previewing .product-rnd-handle,
+body.flyer-previewing .product-card-toolbar,
+body.flyer-previewing .add-product-slot,
+body.flyer-previewing .editor-chrome,
+body.flyer-previewing [data-testid="right-panel"],
+body.flyer-previewing [aria-label="Flyer editor tools"],
+body.flyer-previewing [data-editor-only="true"] {
+  display: none !important;
+}
+
+body.flyer-previewing [data-testid="studio-shell"] {
+  height: 100dvh !important;
+}
+
+body.flyer-previewing [data-testid="studio-layout-grid"] {
+  display: block !important;
+  height: 100% !important;
+}
+
+body.flyer-previewing [data-testid="studio-canvas-main"] {
+  height: 100% !important;
+}
+
+body.flyer-previewing [data-testid="canvas-scroll-container"] {
+  background: #eef0f3;
 }
 
 [lang="mr"] {

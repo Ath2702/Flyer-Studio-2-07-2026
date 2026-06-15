@@ -4,7 +4,7 @@ import { getDiscountPercent, getSaveAmount } from "@/lib/discount"
 import { resolveProductImage } from "@/lib/resolve-product-image"
 import { findProductImageMatch } from "@/lib/product-image-match"
 import { getProductImageUrl } from "@/lib/sample-images"
-import type { Product } from "@/lib/types"
+import type { Product, ProductState } from "@/lib/types"
 
 const product: Product = {
   id: "prod-fresh-tomato",
@@ -16,6 +16,33 @@ const product: Product = {
 }
 
 describe("resolveProductImage", () => {
+  it("uses the shared flyer image priority", () => {
+    expect(
+      resolveProductImage(product, {
+        custom_image_url: "custom-image",
+        image_url: "state-image",
+        override: {
+          custom_image_url: "legacy-custom",
+          image_url: "legacy-image",
+        },
+      })
+    ).toBe("custom-image")
+
+    expect(
+      resolveProductImage(product, {
+        custom_image_url: null,
+        image_url: "state-image",
+        override: {
+          custom_image_url: "legacy-custom",
+          image_url: "legacy-image",
+        },
+      })
+    ).toBe("state-image")
+
+    expect(resolveProductImage(product, { custom_image_url: null, image_url: null })).toBe("inventory-image")
+    expect(resolveProductImage({ ...product, name: "Tata namak", image_url: null }, { custom_image_url: null, image_url: null })).toBe(findProductImageMatch("Tata namak")?.image_url)
+  })
+
   it("prefers a flyer custom image over flyer, inventory, and generated fallbacks", () => {
     expect(
       resolveProductImage(product, {
@@ -48,6 +75,45 @@ describe("resolveProductImage", () => {
 
   it("is safe when product and product state are undefined", () => {
     expect(resolveProductImage(undefined, undefined)).toBe(getProductImageUrl("grocery product"))
+  })
+})
+
+describe("normalize product image state", () => {
+  it("writes selected and uploaded images to flyer-specific custom_image_url", async () => {
+    const { applyProductImageOverride } = await import("@/lib/normalize-product-state")
+    const state = {
+      productId: product.id,
+      positionIndex: 0,
+      override: {},
+    } as ProductState
+
+    const next = applyProductImageOverride(state, "selected-image")
+
+    expect(next.custom_image_url).toBe("selected-image")
+    expect(next.image_url).toBeUndefined()
+    expect(next.override.custom_image_url).toBe("selected-image")
+    expect(next.override.image_url).toBeUndefined()
+  })
+
+  it("removes flyer-specific image overrides when resetting to inventory image", async () => {
+    const { resetProductImageOverride } = await import("@/lib/normalize-product-state")
+    const state = {
+      productId: product.id,
+      positionIndex: 0,
+      custom_image_url: "custom-image",
+      image_url: "state-image",
+      override: {
+        custom_image_url: "legacy-custom",
+        image_url: "legacy-image",
+      },
+    } as ProductState
+
+    const next = resetProductImageOverride(state)
+
+    expect(next.custom_image_url).toBeNull()
+    expect(next.image_url).toBeNull()
+    expect(next.override.custom_image_url).toBeUndefined()
+    expect(next.override.image_url).toBeUndefined()
   })
 })
 

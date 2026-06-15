@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ImagePlus, Upload } from "lucide-react"
+import dynamic from "next/dynamic"
 
 import { ProductCard } from "@/components/editor/canvas/ProductCard"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
-import { ProductLookupDialog } from "@/components/product-lookup/ProductLookupDialog"
+import { Toggle } from "@/components/editor/controls/Toggle"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,12 +23,16 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
-import { Switch } from "@/components/ui/switch"
 import { getProductPriceValues, normalizePricingSettings, resolveProductPricingSettings } from "@/lib/discount"
 import { makeDefaultProductState } from "@/lib/flyer"
 import { saveLocalImage } from "@/lib/image-storage"
+import { applyProductImageOverride, resetProductImageOverride } from "@/lib/normalize-product-state"
+import { resolveProductCardBackground } from "@/lib/product-card-background"
+import { resolveProductImage } from "@/lib/resolve-product-image"
 import { DEFAULT_PRODUCT_CARD_BACKGROUND, normalizeProductControls } from "@/lib/product-controls"
 import type { FlyerZones, Lang, PricingSettings, Product, ProductState } from "@/lib/types"
+
+const ProductLookupDialog = dynamic(() => import("@/components/product-lookup/ProductLookupDialog").then((mod) => mod.ProductLookupDialog), { ssr: false })
 
 type PricingStyle = NonNullable<ProductState["pricing_container_style"]>
 type OfferBadgeType = NonNullable<ProductState["offer_badge_type"]>
@@ -176,6 +181,12 @@ export function EditProductModal({
     setDraft((current) => (current ? normalizeProductControls(updater(current), activeProduct) : current))
   }
 
+  function commitImage(updater: (current: ProductState) => ProductState) {
+    const nextState = normalizeProductControls(updater(activeDraft), activeProduct)
+    setDraft(nextState)
+    onChange(nextState)
+  }
+
   function updateOverride(override: Partial<ProductState["override"]>) {
     commit((current) => ({ ...current, override: { ...current.override, ...override } }))
   }
@@ -224,14 +235,24 @@ export function EditProductModal({
     const file = files?.[0]
     if (!file || !file.type.startsWith("image/")) return
     const dataUrl = await saveLocalImage(file, "editor-upload")
-    commit((current) => ({ ...current, custom_image_url: dataUrl }))
+    commitImage((current) => applyProductImageOverride(current, dataUrl))
   }
 
   const previewName = activeDraft.override.name ?? activeProduct.name
-  const previewImage = activeDraft.custom_image_url ?? activeDraft.override.image_url ?? activeDraft.image_url ?? activeProduct.image_url ?? null
+  const previewImage = resolveProductImage(activeProduct, activeDraft)
   const previewImageScale = productGrid.imageScale * ((activeDraft.image_scale ?? 100) / 100)
   const previewPricing = resolveProductPricingSettings(pricingSettings, activeDraft)
   const priceValues = getProductPriceValues(activeProduct, activeDraft)
+  const resolvedCardBackground = resolveProductCardBackground({
+    productOverrideBackground: activeDraft.card_background_color,
+    productOverrideEnabled: activeDraft.card_background_color_override,
+    globalCardBackground: productGrid.globalCardBackground,
+    templateCardBackground: productGrid.cardBackground,
+    fallback: DEFAULT_PRODUCT_CARD_BACKGROUND,
+  })
+  const cardBackgroundInputValue = activeDraft.card_background_color_override
+    ? activeDraft.card_background_color ?? DEFAULT_PRODUCT_CARD_BACKGROUND
+    : resolvedCardBackground
   const productNameLength = previewName?.length ?? 0
   const currentImageScale = activeDraft.image_scale ?? 100
   const badgeType = (activeDraft.offer_badge_type ?? "save") as OfferBadgeType
@@ -266,7 +287,7 @@ export function EditProductModal({
                     mrpBadgeColor={previewPricing.mrp_badge_color}
                     discountBadgeBg={previewPricing.offer_badge_color}
                     borderColor={productGrid.gridBorderColor}
-                    cardBackground={activeDraft.card_background_color ?? DEFAULT_PRODUCT_CARD_BACKGROUND}
+                    cardBackground={resolvedCardBackground}
                     cardTransparent={activeDraft.card_transparent}
                     cardRadius={productGrid.cardRadius}
                     imageScale={previewImageScale || 1}
@@ -279,6 +300,7 @@ export function EditProductModal({
                     offerBadgeType={previewPricing.offer_badge_type}
                     customOfferText={previewPricing.custom_offer_text}
                     offerBadgeSize={previewPricing.offer_badge_size}
+                    priceBlockPosition={previewPricing.price_block_position}
                     productNameFontSize={activeDraft.product_name_font_size}
                     showPrice={Boolean(previewPricing.show_price)}
                     showMRP={Boolean(previewPricing.show_mrp)}
@@ -328,6 +350,9 @@ export function EditProductModal({
                   }}
                 />
               </div>
+              <Button type="button" variant="ghost" size="sm" onClick={() => commitImage(resetProductImageOverride)}>
+                Reset to inventory image
+              </Button>
 
               <Label className="grid gap-1 text-xs font-semibold">
                 <span className="flex items-center justify-between">
@@ -344,34 +369,35 @@ export function EditProductModal({
 
               <div className="grid grid-cols-2 gap-3">
                 <Label className="grid content-start gap-1 text-xs font-semibold">
-                  Sale Price (₹)
+                  Sale Price
                   <Input
                     type="number"
                     min={0}
                     placeholder="0"
-                    aria-label="Sale Price"
+                    aria-label="Sale Price - price customer pays"
                     value={activeDraft.override.sale_price ?? (activeProduct.sale_price || "")}
                     onChange={(event) => updateOverride({ sale_price: numberValue(event.target.value) })}
                   />
-                  <span className="text-[10px] font-normal text-muted-foreground">Price customer will pay</span>
+                  <span className="text-[10px] font-normal text-muted-foreground">Price customer pays</span>
                 </Label>
                 <Label className="grid content-start gap-1 text-xs font-semibold">
-                  MRP (₹)
+                  MRP
                   <Input
                     type="number"
                     min={0}
                     placeholder="0"
-                    aria-label="MRP"
+                    aria-label="MRP - original printed/regular price"
                     value={activeDraft.override.regular_price ?? (activeProduct.regular_price ?? "")}
                     onChange={(event) => updateOverride({ regular_price: numberValue(event.target.value) })}
                   />
-                  <span className="text-[10px] font-normal text-muted-foreground">Printed/original price</span>
+                  <span className="text-[10px] font-normal text-muted-foreground">Original printed/regular price</span>
                 </Label>
               </div>
 
               <Label className="grid gap-1 text-xs font-semibold">
                 Unit
                 <Input
+                  aria-label="Unit - e.g. 1 kg, 500 g, 1 L"
                   placeholder="1 kg, 500 g, 1 L, pack"
                   value={activeDraft.override.unit ?? activeProduct.unit ?? ""}
                   onChange={(event) => updateOverride({ unit: event.target.value })}
@@ -382,36 +408,29 @@ export function EditProductModal({
 
             <section className="flex min-h-0 min-w-0 flex-col gap-3 overflow-x-hidden p-4 md:overflow-y-auto md:pr-3">
               <Section title="Visibility Settings">
-                <label className="flex items-center justify-between gap-3 text-sm font-medium">
-                  <span className="grid gap-0.5">
-                    Use flyer price settings
-                    <span className="text-[11px] font-normal text-muted-foreground">Turn off to customize only this product.</span>
-                  </span>
-                  <Switch checked={usesGlobalPricing} onCheckedChange={setUseGlobalPricing} />
-                </label>
+                <Toggle
+                  label="Use flyer price settings"
+                  description="Turn off to customize only this product."
+                  checked={usesGlobalPricing}
+                  onChange={setUseGlobalPricing}
+                />
                 {usesGlobalPricing ? null : (
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
-                    <label className="flex shrink-0 items-center gap-2 text-sm font-medium">
-                      <Switch
-                        checked={Boolean(activeDraft.show_price ?? true)}
-                        onCheckedChange={(show_price) => commitPricing((current) => ({ ...current, show_price }))}
-                      />
-                      Show Price
-                    </label>
-                    <label className="flex shrink-0 items-center gap-2 text-sm font-medium">
-                      <Switch
-                        checked={Boolean(activeDraft.show_mrp ?? true)}
-                        onCheckedChange={(show_mrp) => commitPricing((current) => ({ ...current, show_mrp }))}
-                      />
-                      Show MRP
-                    </label>
-                    <label className="flex shrink-0 items-center gap-2 text-sm font-medium">
-                      <Switch
-                        checked={Boolean(activeDraft.show_offer_badge ?? true)}
-                        onCheckedChange={(show_offer_badge) => commitPricing((current) => ({ ...current, show_offer_badge }))}
-                      />
-                      Show Offer Badge
-                    </label>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <Toggle
+                      label="Show Price"
+                      checked={Boolean(activeDraft.show_price ?? true)}
+                      onChange={(show_price) => commitPricing((current) => ({ ...current, show_price }))}
+                    />
+                    <Toggle
+                      label="Show MRP"
+                      checked={Boolean(activeDraft.show_mrp ?? true)}
+                      onChange={(show_mrp) => commitPricing((current) => ({ ...current, show_mrp }))}
+                    />
+                    <Toggle
+                      label="Show Offer Badge"
+                      checked={Boolean(activeDraft.show_offer_badge ?? true)}
+                      onChange={(show_offer_badge) => commitPricing((current) => ({ ...current, show_offer_badge }))}
+                    />
                   </div>
                 )}
                 <p className="text-[11px] text-muted-foreground">
@@ -521,22 +540,28 @@ export function EditProductModal({
                     type="color"
                     aria-label="Card background color"
                     className="h-9 w-11 rounded-md border bg-transparent p-1"
-                    value={activeDraft.card_background_color ?? DEFAULT_PRODUCT_CARD_BACKGROUND}
-                    onChange={(event) => commit((current) => ({ ...current, card_background_color: event.target.value }))}
+                    value={cardBackgroundInputValue}
+                    onChange={(event) => commit((current) => ({
+                      ...current,
+                      card_background_color: event.target.value,
+                      card_background_color_override: true,
+                    }))}
                   />
                   <Input
-                    value={activeDraft.card_background_color ?? DEFAULT_PRODUCT_CARD_BACKGROUND}
-                    onChange={(event) => commit((current) => ({ ...current, card_background_color: event.target.value }))}
+                    value={cardBackgroundInputValue}
+                    onChange={(event) => commit((current) => ({
+                      ...current,
+                      card_background_color: event.target.value,
+                      card_background_color_override: true,
+                    }))}
                     className="font-mono text-xs uppercase"
                   />
                 </Label>
-                <label className="flex items-center justify-between gap-3 text-sm font-medium">
-                  Transparent card
-                  <Switch
-                    checked={Boolean(activeDraft.card_transparent)}
-                    onCheckedChange={(card_transparent) => commit((current) => ({ ...current, card_transparent }))}
-                  />
-                </label>
+                <Toggle
+                  label="Transparent card"
+                  checked={Boolean(activeDraft.card_transparent)}
+                  onChange={(card_transparent) => commit((current) => ({ ...current, card_transparent }))}
+                />
                 <Button
                   type="button"
                   variant="outline"
@@ -545,6 +570,7 @@ export function EditProductModal({
                     commit((current) => ({
                       ...current,
                       card_background_color: DEFAULT_PRODUCT_CARD_BACKGROUND,
+                      card_background_color_override: false,
                       card_transparent: false,
                     }))
                   }
@@ -601,7 +627,7 @@ export function EditProductModal({
         open={lookupOpen}
         onOpenChange={setLookupOpen}
         onPick={(pick) => {
-          commit((current) => ({ ...current, custom_image_url: pick.image_url }))
+          commitImage((current) => applyProductImageOverride(current, pick.image_url))
         }}
       />
 

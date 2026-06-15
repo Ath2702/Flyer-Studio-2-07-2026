@@ -7,12 +7,23 @@ import { LogoBadge, resolveLogoUrl } from "@/components/editor/canvas/LogoBadge"
 import { SelectionOutline } from "@/components/editor/canvas/SelectionOutline"
 import { useStoreProfile } from "@/lib/store-profile"
 import { useEditorStore } from "@/lib/editor-store"
+import { cleanStoreProfileText, hasStoreContact, isPlaceholderStoreName } from "@/lib/is-store-profile-complete"
 import { pickLang, resolveCopy, useLang } from "@/lib/i18n"
 import { MARATHI_CTA } from "@/lib/marathi-copy-bank"
 import { getTemplateBySlug } from "@/lib/sample-templates"
 
 function clean(value?: string | null) {
   return value?.trim() || null
+}
+
+function cleanContact(value?: string | null) {
+  return hasStoreContact(value) ? cleanStoreProfileText(value) : null
+}
+
+function cleanStoreName(value?: string | null) {
+  const normalized = clean(value)
+  if (!normalized || isPlaceholderStoreName(normalized)) return null
+  return normalized
 }
 
 export function FooterZone() {
@@ -31,13 +42,13 @@ export function FooterZone() {
 
   const overrideStoreName = pickLang(storeOverrides?.store_name ?? undefined, storeOverrides?.store_name_mr ?? undefined, lang)
   const profileStoreName = pickLang(profile.name, profile.name_mr, lang) ?? profile.name
-  const storeName = clean(overrideStoreName) ?? clean(profileStoreName) ?? "My Store"
+  const storeName = cleanStoreName(overrideStoreName) ?? cleanStoreName(profileStoreName) ?? "Set up store"
   const overrideAddress = pickLang(storeOverrides?.address ?? undefined, storeOverrides?.address_mr ?? undefined, lang)
   const profileAddress = pickLang(profile.address, profile.address_mr, lang)
-  const address = clean(overrideAddress) ?? clean(profileAddress) ?? "Store address"
+  const address = clean(overrideAddress) ?? clean(profileAddress) ?? "Add address in Store settings"
   const tagline = pickLang(profile.tagline, profile.tagline_mr, lang)
-  const phone = clean(storeOverrides?.phone) ?? clean(profile.phone)
-  const whatsappNumber = clean(storeOverrides?.whatsapp_number) ?? clean(profile.whatsapp_number) ?? "+91"
+  const phone = cleanContact(storeOverrides?.phone) ?? cleanContact(profile.phone)
+  const whatsappNumber = cleanContact(storeOverrides?.whatsapp_number) ?? cleanContact(profile.whatsapp_number)
   const contactOverride = copyOverrides?.[`${lang}:footer.contactLabel`]
   const contactDefault = lang === "mr" ? template?.defaultCopy.mr?.["footer.contactLabel"] : template?.defaultCopy.en["footer.contactLabel"]
   const contactLabel = contactOverride ?? contactDefault ?? (lang === "mr" ? MARATHI_CTA["footer.contactLabel"] : "Contact Us")

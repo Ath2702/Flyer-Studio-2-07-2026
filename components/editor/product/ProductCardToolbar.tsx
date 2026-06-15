@@ -24,6 +24,7 @@ interface ProductCardToolbarProps {
   transparent: boolean
   visible: boolean
   onColorChange: (color: string) => void
+  onColorReset: () => void
   onTransparentChange: (transparent: boolean) => void
   onEdit: () => void
   onDelete: () => void
@@ -81,6 +82,7 @@ export function ProductCardToolbar({
   transparent,
   visible,
   onColorChange,
+  onColorReset,
   onTransparentChange,
   onEdit,
   onDelete,
@@ -95,7 +97,7 @@ export function ProductCardToolbar({
           // Anchored inside the card, just above the name strip, so it stays
           // clear of the price/badge row AND the centered edit overlay, and
           // nothing clips against the grid's overflow-hidden wrapper.
-          "selection-chrome product-card-toolbar absolute bottom-9 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full border border-[#2D3340]/15 bg-white/95 p-1 shadow-sm backdrop-blur transition",
+          "selection-chrome product-card-toolbar absolute bottom-9 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-1 rounded-full border border-[#2D3340]/15 bg-white/95 p-1 shadow-sm backdrop-blur transition",
           visible ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
         )}
         onMouseDown={stopToolbarEvent}
@@ -136,7 +138,7 @@ export function ProductCardToolbar({
                   onChange={(event) => onColorChange(event.target.value)}
                 />
               </label>
-              <Button type="button" size="sm" variant="outline" onClick={() => onColorChange(DEFAULT_PRODUCT_CARD_BACKGROUND)}>
+              <Button type="button" size="sm" variant="outline" onClick={onColorReset}>
                 Reset Background
               </Button>
             </div>

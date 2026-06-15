@@ -1,10 +1,11 @@
 "use client"
 
 import { ChangeEvent, FormEvent, useEffect, useState } from "react"
-import { ImageUp, RotateCcw, Save } from "lucide-react"
+import { AlertCircle, ImageUp, RotateCcw, Save } from "lucide-react"
 import { toast } from "sonner"
 
 import { LogoBadge } from "@/components/editor/canvas/LogoBadge"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -13,6 +14,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { APP_BRAND } from "@/lib/brand"
+import { fileToOptimizedDataUrl } from "@/lib/image-storage"
+import { getMissingStoreProfileFields } from "@/lib/is-store-profile-complete"
 import {
   DEFAULT_PROFILE,
   getStoreProfile,
@@ -32,9 +35,13 @@ function fieldValue(value: string | undefined) {
 
 export default function StorePage() {
   const [profile, setProfile] = useState<StoreProfile>(DEFAULT_PROFILE)
+  const [profileLoaded, setProfileLoaded] = useState(false)
+  const missingFields = getMissingStoreProfileFields(profile)
+  const profileComplete = missingFields.length === 0
 
   useEffect(() => {
     setProfile(getStoreProfile())
+    setProfileLoaded(true)
     void loadStoreProfileFromSupabase().then((remote) => {
       if (!remote) return
       const merged = saveStoreProfile(remote)
@@ -46,17 +53,16 @@ export default function StorePage() {
     setProfile((current) => ({ ...current, [key]: value }))
   }
 
-  function handleLogo(event: ChangeEvent<HTMLInputElement>) {
+  async function handleLogo(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
 
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        update("logo_url", reader.result)
-      }
+    try {
+      const imageUrl = await fileToOptimizedDataUrl(file, { maxDimension: 512, quality: 0.86 })
+      update("logo_url", imageUrl)
+    } catch {
+      toast.error("Could not read logo image")
     }
-    reader.readAsDataURL(file)
   }
 
   function resetColors() {
@@ -71,7 +77,11 @@ export default function StorePage() {
     event.preventDefault()
     const saved = saveStoreProfile(profile)
     setProfile(saved)
-    toast.success("Store profile saved")
+    if (profileComplete) {
+      toast.success("Store profile saved")
+    } else {
+      toast.error(`Store profile saved. Add ${missingFields.map((field) => field.label.toLowerCase()).join(", ")} before using live flyers.`)
+    }
   }
 
   return (
@@ -80,6 +90,16 @@ export default function StorePage() {
         <h1 className="text-3xl font-black">Store Settings</h1>
         <p className="text-sm text-muted-foreground">Your profile auto-fills flyer headers, footers, colors, and defaults.</p>
       </div>
+
+      {profileLoaded && !profileComplete ? (
+        <Alert data-testid="store-setup-warning" className="border-yellow-200 bg-yellow-50 text-yellow-950">
+          <AlertCircle aria-hidden className="size-4" />
+          <AlertTitle>Set up store before live flyers</AlertTitle>
+          <AlertDescription className="text-yellow-900">
+            Missing: {missingFields.map((field) => field.label).join(", ")}. These details keep exported flyers from showing placeholders.
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       <Card>
         <CardHeader>

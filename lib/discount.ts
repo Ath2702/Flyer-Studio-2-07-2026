@@ -6,7 +6,7 @@ export const DEFAULT_PRICING_SETTINGS: PricingSettings = {
   show_mrp: true,
   show_offer_badge: true,
   offer_badge_type: "save",
-  price_tag_style: "clean",
+  price_tag_style: "mrp_sale_save",
   price_position: "top-left",
   mrp_position: "left_block",
   offer_badge_position: "top-right",
@@ -17,6 +17,7 @@ export const DEFAULT_PRICING_SETTINGS: PricingSettings = {
   price_badge_size: 0,
   mrp_badge_size: 0,
   offer_badge_size: 0,
+  price_block_position: { x: 0, y: 0 },
 }
 
 type LegacyPricingGrid = {
@@ -55,6 +56,7 @@ export function normalizePricingSettings(settings?: Partial<PricingSettings> | n
     price_badge_color: settings?.price_badge_color ?? legacyGrid?.priceBadgeColor ?? DEFAULT_PRICING_SETTINGS.price_badge_color,
     offer_badge_color: settings?.offer_badge_color ?? legacyGrid?.discountBadgeBg ?? DEFAULT_PRICING_SETTINGS.offer_badge_color,
     price_badge_size: settings?.price_badge_size ?? legacyGrid?.priceBadgeSize ?? DEFAULT_PRICING_SETTINGS.price_badge_size,
+    price_block_position: clampPriceBlockPosition(settings?.price_block_position),
   }
 }
 
@@ -77,6 +79,67 @@ export function getDiscountPercent(regularPrice?: number | null, salePrice?: num
   return Math.round((getSaveAmount(regularPrice, salePrice) / regularPrice) * 100)
 }
 
+function validPrice(value?: number | null) {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+}
+
+export function clampPriceBlockPosition(position?: Partial<PricingSettings["price_block_position"]> | null) {
+  const x = Number(position?.x ?? DEFAULT_PRICING_SETTINGS.price_block_position.x)
+  const y = Number(position?.y ?? DEFAULT_PRICING_SETTINGS.price_block_position.y)
+  return {
+    x: Math.min(100, Math.max(0, Number.isFinite(x) ? Math.round(x) : 0)),
+    y: Math.min(100, Math.max(0, Number.isFinite(y) ? Math.round(y) : 0)),
+  }
+}
+
+export function getOfferBadgeLabel({
+  sale_price,
+  regular_price,
+  badge_type,
+  custom_offer_text,
+  currency = "INR",
+}: {
+  sale_price?: number | null
+  regular_price?: number | null
+  badge_type: OfferBadgeType
+  custom_offer_text?: string | null
+  currency?: string
+}) {
+  if (badge_type === "none") return null
+  if (badge_type === "custom") return custom_offer_text?.trim() || "OFFER"
+
+  const sale = validPrice(sale_price)
+  const regular = validPrice(regular_price)
+  if (!sale || !regular || regular <= sale) return null
+
+  const saveAmount = getSaveAmount(regular, sale)
+  if (saveAmount <= 0) return null
+
+  if (badge_type === "percentage") {
+    return `${getDiscountPercent(regular, sale)}% OFF`
+  }
+
+  return `SAVE ${currency === "INR" ? formatInr(saveAmount) : formatMoney(saveAmount, currency)}`
+}
+
+export function isInvalidDiscountPricing({
+  sale_price,
+  regular_price,
+  badge_type,
+}: {
+  sale_price?: number | null
+  regular_price?: number | null
+  badge_type: OfferBadgeType
+}) {
+  if (badge_type === "custom" || badge_type === "none") return false
+
+  const sale = validPrice(sale_price)
+  const regular = validPrice(regular_price)
+
+  return !sale || !regular || regular <= sale
+}
+
 export function calculateDiscount(regularPrice?: number | null, salePrice?: number | null) {
   return {
     percentage: getDiscountPercent(regularPrice, salePrice),
@@ -91,17 +154,13 @@ export function formatOfferBadge(
   currency = "INR",
   customText?: string
 ) {
-  if (type === "none") return ""
-  if (type === "custom") {
-    return customText?.trim() || "SPECIAL OFFER"
-  }
-
-  const discount = calculateDiscount(regularPrice, salePrice)
-  if (type === "save") {
-    return discount.saveAmount > 0 ? `SAVE ${currency === "INR" ? formatInr(discount.saveAmount) : formatMoney(discount.saveAmount, currency)}` : "BEST PRICE"
-  }
-
-  return discount.percentage > 0 ? `${discount.percentage}% OFF` : "TODAY DEAL"
+  return getOfferBadgeLabel({
+    sale_price: salePrice,
+    regular_price: regularPrice,
+    badge_type: type,
+    custom_offer_text: customText,
+    currency,
+  }) ?? ""
 }
 
 export function resolveProductPricingSettings(
@@ -125,6 +184,7 @@ export function resolveProductPricingSettings(
     price_badge_size: state.price_badge_size ?? state.pricing_container_size ?? normalized.price_badge_size,
     mrp_badge_size: state.mrp_badge_size ?? normalized.mrp_badge_size,
     offer_badge_size: state.offer_badge_size ?? state.offer_badge?.size_pct ?? normalized.offer_badge_size,
+    price_block_position: clampPriceBlockPosition(normalized.price_block_position),
   }
 }
 
@@ -138,15 +198,24 @@ export interface ProductPriceValues {
   discountPercent: number
 }
 
+function hasOverrideValue<T extends keyof ProductState["override"]>(
+  productState: Partial<ProductState> | null | undefined,
+  key: T
+) {
+  return Boolean(productState?.override && Object.prototype.hasOwnProperty.call(productState.override, key))
+}
+
 export function getProductPriceValues(
   product?: Partial<Pick<Product, "sale_price" | "regular_price" | "unit">> | null,
   productState?: Partial<ProductState> | null
 ): ProductPriceValues {
-  const rawSale = Number(productState?.override?.sale_price ?? product?.sale_price ?? 0)
-  const rawMrp = Number(productState?.override?.regular_price ?? product?.regular_price ?? 0)
+  const saleSource = hasOverrideValue(productState, "sale_price") ? productState?.override?.sale_price : product?.sale_price
+  const mrpSource = hasOverrideValue(productState, "regular_price") ? productState?.override?.regular_price : product?.regular_price
+  const rawSale = Number(saleSource ?? 0)
+  const rawMrp = Number(mrpSource ?? 0)
   const salePrice = Number.isFinite(rawSale) && rawSale > 0 ? rawSale : 0
   const mrp = Number.isFinite(rawMrp) && rawMrp > 0 ? rawMrp : 0
-  const unit = productState?.override?.unit ?? product?.unit ?? ""
+  const unit = hasOverrideValue(productState, "unit") ? productState?.override?.unit ?? "" : product?.unit ?? ""
 
   return {
     salePrice,
@@ -160,8 +229,8 @@ export function getProductPriceValues(
 }
 
 export function productHasValidSavings(product: ProductPricingInput, state?: Partial<ProductState> | null) {
-  const regular = state?.override?.regular_price ?? product.regular_price
-  const sale = state?.override?.sale_price ?? product.sale_price
+  const regular = hasOverrideValue(state, "regular_price") ? state?.override?.regular_price : product.regular_price
+  const sale = hasOverrideValue(state, "sale_price") ? state?.override?.sale_price : product.sale_price
   return getSaveAmount(regular, sale) > 0
 }
 
@@ -176,11 +245,11 @@ export function getOfferBadgeText(
   if (settings.offer_badge_type === "custom") {
     // Custom text is user-authored, so it can render without MRP — but never
     // fall back to a fake placeholder badge.
-    return productState?.custom_offer_text?.trim() || settings.custom_offer_text?.trim() || null
+    return productState?.custom_offer_text?.trim() || settings.custom_offer_text?.trim() || "OFFER"
   }
 
-  const regular = productState?.override?.regular_price ?? product.regular_price
-  const sale = productState?.override?.sale_price ?? product.sale_price
+  const regular = hasOverrideValue(productState, "regular_price") ? productState?.override?.regular_price : product.regular_price
+  const sale = hasOverrideValue(productState, "sale_price") ? productState?.override?.sale_price : product.sale_price
   const saveAmount = getSaveAmount(regular, sale)
   if (saveAmount <= 0) return null
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, Camera, Loader2, Plus, Save, X } from "lucide-react"
@@ -10,12 +10,15 @@ import { ProductLookupDialog } from "@/components/product-lookup/ProductLookupDi
 import { ProductNameAutocomplete } from "@/components/baskets/ProductNameAutocomplete"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { clearBasketDraft, readBasketDraft, writeBasketDraft, type BasketDraft } from "@/lib/basket-draft"
 import { MAX_ITEMS_PER_BASKET } from "@/lib/baskets"
 import { rememberRecentBasket } from "@/lib/basket-storage"
 import { cn } from "@/lib/utils"
 import type { BasketItem } from "@/lib/baskets"
+import type { ProductPick } from "@/lib/image-bank-api"
 
 type DraftItem = {
   product_name: string
@@ -25,6 +28,12 @@ type DraftItem = {
   image_url: string | null
   image_bank_id: string | null
 }
+
+const UNSAVED_BASKET_MESSAGE =
+  "You have an unsaved basket with selected products. Save/create the basket or discard it before leaving."
+
+const BASKET_LEAVE_TITLE = "Save basket before leaving?"
+const BASKET_LEAVE_DESCRIPTION = "You have unsaved basket changes. Save now so your products are not lost."
 
 function emptyItem(): DraftItem {
   return { product_name: "", price: "", mrp: "", unit: "", image_url: null, image_bank_id: null }
@@ -39,6 +48,21 @@ function toDraft(item: BasketItem): DraftItem {
     image_url: item.image_url,
     image_bank_id: item.image_bank_id,
   }
+}
+
+function draftToItems(draft: BasketDraft): DraftItem[] {
+  return draft.selected_products.map((item) => ({
+    product_name: item.product_name,
+    price: item.price,
+    mrp: item.mrp,
+    unit: item.unit,
+    image_url: item.image_url,
+    image_bank_id: item.image_bank_id,
+  }))
+}
+
+function isBlankDraft(item: DraftItem) {
+  return item.product_name.trim() === "" && !item.image_url && !item.image_bank_id
 }
 
 function toPayload(items: DraftItem[]) {
@@ -87,13 +111,24 @@ export function BasketEditor({
     return [emptyItem()]
   })
   const [lookupForIndex, setLookupForIndex] = useState<number | null>(null)
+  const [bulkLookupOpen, setBulkLookupOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [nameError, setNameError] = useState(false)
+  const [basketDraft, setBasketDraft] = useState<BasketDraft | null>(null)
+  const [leaveGuardOpen, setLeaveGuardOpen] = useState(false)
+  const [pendingLeaveHref, setPendingLeaveHref] = useState(backHref)
+  const [leaveError, setLeaveError] = useState<string | null>(null)
 
   // Refs for auto-save on unmount / back navigation.
   const persistedIdRef = useRef<string | null>(basketId ?? null)
   const persistedModeRef = useRef<"new" | "edit">(mode)
+  const createdRef = useRef(false)
+  const draftReadyRef = useRef(mode !== "new")
+  const draftRecoveryPendingRef = useRef(false)
+  const skipBackgroundFlushRef = useRef(false)
+  const lastSaveErrorRef = useRef<string | null>(null)
   const lastSavedSerializedRef = useRef<string>(
-    JSON.stringify({ name: initialName, items: initialItems.map(toDraft) })
+    JSON.stringify({ name: initialName, items: initialItems.length > 0 ? initialItems.map(toDraft) : [emptyItem()] })
   )
   const stateRef = useRef({ name, items })
   stateRef.current = { name, items }
@@ -121,6 +156,46 @@ export function BasketEditor({
     setItems((current) => [...current, emptyItem()])
   }
 
+  const selectedDraftItems = useCallback((nextItems = stateRef.current.items) => {
+    return nextItems.filter((item) => !isBlankDraft(item))
+  }, [])
+
+  function appendPicks(picks: ProductPick[]) {
+    setItems((current) => {
+      const existingIds = new Set(current.map((item) => item.image_bank_id).filter((id): id is string => Boolean(id)))
+      const fresh = picks.filter((pick) => !existingIds.has(pick.id))
+      const skipped = picks.length - fresh.length
+
+      // Drop trailing blank placeholder slots so new picks land in their place.
+      const pruned = [...current]
+      while (pruned.length > 0 && isBlankDraft(pruned[pruned.length - 1])) {
+        pruned.pop()
+      }
+
+      const newDrafts: DraftItem[] = fresh.map((pick) => ({
+        product_name: pick.display_name,
+        price: pick.price != null ? String(pick.price) : "",
+        mrp: pick.mrp != null ? String(pick.mrp) : "",
+        unit: "",
+        image_url: pick.image_url,
+        image_bank_id: pick.id,
+      }))
+
+      const combined = [...pruned, ...newDrafts].slice(0, MAX_ITEMS_PER_BASKET)
+
+      if (skipped > 0) {
+        toast.message(
+          `${skipped} product${skipped === 1 ? " was" : "s were"} already in the basket and ${skipped === 1 ? "was" : "were"} skipped.`
+        )
+      }
+      if (fresh.length > 0) {
+        toast.success(`Added ${fresh.length} product${fresh.length === 1 ? "" : "s"} to basket.`)
+      }
+
+      return combined.length === 0 ? [emptyItem()] : combined
+    })
+  }
+
   function buildSavePayload() {
     const current = stateRef.current
     const trimmedName = current.name.trim()
@@ -132,13 +207,35 @@ export function BasketEditor({
     return JSON.stringify(stateRef.current) !== lastSavedSerializedRef.current
   }
 
+  function navigateTo(href: string) {
+    router.push(href)
+    router.refresh()
+  }
+
+  function requestLeave(href = backHref) {
+    if (!isDirty()) {
+      navigateTo(href)
+      return
+    }
+    setPendingLeaveHref(href)
+    setLeaveError(null)
+    setLeaveGuardOpen(true)
+  }
+
   async function save({ silent = false }: { silent?: boolean } = {}) {
+    lastSaveErrorRef.current = null
     const { trimmedName, payloadItems } = buildSavePayload()
     if (!trimmedName) {
-      if (!silent) toast.error("Give the basket a name")
+      lastSaveErrorRef.current = "Please enter a basket name."
+      if (!silent) {
+        setNameError(true)
+        toast.error("Please enter a basket name.")
+      }
       return false
     }
+    setNameError(false)
     if (payloadItems.length === 0) {
+      lastSaveErrorRef.current = "Add at least one product"
       if (!silent) toast.error("Add at least one product")
       return false
     }
@@ -155,6 +252,7 @@ export function BasketEditor({
       })
       if (!response.ok) {
         const data = await response.json().catch(() => null)
+        lastSaveErrorRef.current = data?.error ?? "Could not save basket"
         if (!silent) toast.error(data?.error ?? "Could not save basket")
         return false
       }
@@ -163,6 +261,7 @@ export function BasketEditor({
       if (id) {
         persistedIdRef.current = id
         persistedModeRef.current = "edit"
+        createdRef.current = true
         rememberRecentBasket({
           id,
           name: trimmedName,
@@ -173,6 +272,11 @@ export function BasketEditor({
           item_image_urls: [],
         })
       }
+      if (mode === "new") {
+        clearBasketDraft()
+        setBasketDraft(null)
+        draftRecoveryPendingRef.current = false
+      }
       lastSavedSerializedRef.current = JSON.stringify(stateRef.current)
       if (!silent) toast.success(mode === "new" ? "Basket created" : "Basket saved")
       return true
@@ -182,18 +286,39 @@ export function BasketEditor({
   }
 
   async function saveAndExit() {
-    const { trimmedName, payloadItems } = buildSavePayload()
-    if (trimmedName && payloadItems.length > 0 && isDirty()) {
-      await save({ silent: true })
+    requestLeave(backHref)
+  }
+
+  async function saveAndLeave() {
+    setLeaveError(null)
+    const ok = await save({ silent: true })
+    if (!ok) {
+      const message = lastSaveErrorRef.current ?? "Could not save basket"
+      setLeaveError(message)
+      toast.error(message)
+      return
     }
-    router.push(backHref)
-    router.refresh()
+    setLeaveGuardOpen(false)
+    navigateTo(pendingLeaveHref)
+  }
+
+  function leaveWithoutSaving() {
+    skipBackgroundFlushRef.current = true
+    if (mode === "new") {
+      clearBasketDraft()
+      setBasketDraft(null)
+      draftRecoveryPendingRef.current = false
+    }
+    lastSavedSerializedRef.current = JSON.stringify(stateRef.current)
+    setLeaveGuardOpen(false)
+    navigateTo(pendingLeaveHref)
   }
 
   // Background auto-save on unmount or tab close. Uses keepalive so it
   // survives navigation. Skips when nothing has changed since the last save.
   useEffect(() => {
     function flush() {
+      if (skipBackgroundFlushRef.current) return
       if (!isDirty()) return
       const { trimmedName, payloadItems } = buildSavePayload()
       if (!trimmedName || payloadItems.length === 0) return
@@ -207,7 +332,6 @@ export function BasketEditor({
           body: JSON.stringify({ name: trimmedName, items: payloadItems }),
           keepalive: true,
         }).catch(() => {})
-        lastSavedSerializedRef.current = JSON.stringify(stateRef.current)
       } catch {
         // ignore
       }
@@ -220,12 +344,73 @@ export function BasketEditor({
     }
   }, [])
 
+  useEffect(() => {
+    if (mode !== "new" || initialItems.length > 0) return
+    const draft = readBasketDraft()
+    if (draft) {
+      setBasketDraft(draft)
+      draftRecoveryPendingRef.current = true
+    }
+    draftReadyRef.current = true
+  }, [initialItems.length, mode])
+
+  useEffect(() => {
+    if (mode !== "new" || !draftReadyRef.current || createdRef.current) return
+    const selected = selectedDraftItems(items)
+
+    if (selected.length === 0) {
+      if (!draftRecoveryPendingRef.current) clearBasketDraft()
+      return
+    }
+
+    const nextDraft = writeBasketDraft({ name, selected_products: selected })
+    if (nextDraft) {
+      setBasketDraft(null)
+      draftRecoveryPendingRef.current = false
+    }
+  }, [items, mode, name, selectedDraftItems])
+
+  useEffect(() => {
+    function warnBeforeUnload(event: BeforeUnloadEvent) {
+      if (!isDirty()) return
+      event.preventDefault()
+      event.returnValue = UNSAVED_BASKET_MESSAGE
+    }
+
+    window.addEventListener("beforeunload", warnBeforeUnload)
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload)
+  }, [])
+
+  useEffect(() => {
+    function onDocumentClick(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      const target = event.target as Element | null
+      const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null
+      if (!anchor || anchor.target && anchor.target !== "_self") return
+
+      const url = new URL(anchor.href, window.location.href)
+      if (url.origin !== window.location.origin) return
+      const href = `${url.pathname}${url.search}${url.hash}`
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
+      if (href === current || !isDirty()) return
+
+      event.preventDefault()
+      setPendingLeaveHref(href)
+      setLeaveError(null)
+      setLeaveGuardOpen(true)
+    }
+
+    document.addEventListener("click", onDocumentClick, true)
+    return () => document.removeEventListener("click", onDocumentClick, true)
+  }, [])
+
   async function handleManualSave() {
     const ok = await save()
     if (ok) router.push(backHref)
   }
 
   const visibleCount = items.filter((item) => item.product_name.trim() !== "").length
+  const draftProductCount = basketDraft?.selected_products.length ?? 0
 
   return (
     <div className="space-y-4">
@@ -249,18 +434,81 @@ export function BasketEditor({
         </div>
       </div>
 
-      <div className="grid w-full max-w-md gap-1">
-        <Label htmlFor="basket-name" className="text-xs">
-          Basket name
+      {mode === "new" && basketDraft ? (
+        <div
+          data-testid="basket-draft-recovery"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-amber-200 bg-amber-50 p-3 text-sm"
+        >
+          <div>
+            <div className="font-bold text-amber-950">Unsaved basket draft found</div>
+            <p className="text-xs font-medium text-amber-800">
+              You selected {draftProductCount} product{draftProductCount === 1 ? "" : "s"} but did not create the basket.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                const restoredItems = draftToItems(basketDraft)
+                setItems(restoredItems.length ? restoredItems : [emptyItem()])
+                if (!name.trim() && basketDraft.name.trim()) setName(basketDraft.name)
+                setBasketDraft(null)
+                draftRecoveryPendingRef.current = false
+              }}
+            >
+              Continue draft
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                clearBasketDraft()
+                setBasketDraft(null)
+                draftRecoveryPendingRef.current = false
+              }}
+            >
+              Discard draft
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      <div
+        data-testid="basket-name-section"
+        className={cn(
+          "w-full max-w-xl overflow-hidden rounded-[10px] border bg-white p-4 shadow-sm",
+          "border-l-4 border-t-4 border-l-[#ED1648] border-t-[#ED1648]",
+          nameError ? "border-[#ED1648]" : "border-slate-200"
+        )}
+      >
+        <Label htmlFor="basket-name" className="text-sm font-bold text-slate-900">
+          Basket Name <span className="text-[#ED1648]">*</span>
         </Label>
+        <p className="mt-0.5 text-xs text-muted-foreground">Name this product list so you can reuse it later.</p>
         <Input
           id="basket-name"
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value)
+            if (nameError) setNameError(false)
+          }}
           placeholder="e.g. Weekend Essentials"
           maxLength={80}
-          className="h-9"
+          aria-invalid={nameError}
+          className={cn(
+            "mt-2 h-11 text-base focus-visible:border-[#ED1648] focus-visible:ring-[#ED1648]/30",
+            nameError && "border-[#ED1648]"
+          )}
         />
+        {nameError ? (
+          <p data-testid="basket-name-error" className="mt-1.5 text-xs font-semibold text-[#ED1648]">
+            Please enter a basket name.
+          </p>
+        ) : (
+          <p className="mt-1.5 text-[11px] text-muted-foreground">Example: Weekend Offers, Monthly Grocery, Dairy Deals</p>
+        )}
       </div>
 
       <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
@@ -341,17 +589,35 @@ export function BasketEditor({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={addItem}
-          disabled={items.length >= MAX_ITEMS_PER_BASKET}
-        >
-          <Plus className="size-4" aria-hidden /> Add Product
-        </Button>
         <div className="flex items-center gap-2">
-          <Link href={backHref} className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setBulkLookupOpen(true)}
+            disabled={visibleCount >= MAX_ITEMS_PER_BASKET}
+            data-testid="basket-add-products"
+          >
+            <Plus className="size-4" aria-hidden /> Add Products
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={addItem}
+            disabled={items.length >= MAX_ITEMS_PER_BASKET}
+          >
+            <Plus className="size-4" aria-hidden /> Add Empty Slot
+          </Button>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link
+            href={backHref}
+            className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+            onClick={(event) => {
+              event.preventDefault()
+              requestLeave(backHref)
+            }}
+          >
             Cancel
           </Link>
           <Button type="button" size="sm" onClick={() => void handleManualSave()} disabled={saving}>
@@ -360,6 +626,7 @@ export function BasketEditor({
         </div>
       </div>
 
+      {/* Single-row replacement lookup (existing per-card flow). */}
       <ProductLookupDialog
         open={lookupForIndex !== null}
         onOpenChange={(open) => !open && setLookupForIndex(null)}
@@ -375,6 +642,45 @@ export function BasketEditor({
           setLookupForIndex(null)
         }}
       />
+
+      {/* Bulk multi-select lookup for adding many products at once. */}
+      <ProductLookupDialog
+        open={bulkLookupOpen}
+        onOpenChange={setBulkLookupOpen}
+        mode="multi"
+        maxSelection={Math.max(0, MAX_ITEMS_PER_BASKET - visibleCount)}
+        excludeIds={items.map((item) => item.image_bank_id).filter((id): id is string => Boolean(id))}
+        onPickMany={(picks) => {
+          appendPicks(picks)
+          setBulkLookupOpen(false)
+        }}
+      />
+
+      <Dialog open={leaveGuardOpen} onOpenChange={setLeaveGuardOpen}>
+        <DialogContent data-testid="basket-leave-guard" className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{BASKET_LEAVE_TITLE}</DialogTitle>
+            <DialogDescription>{BASKET_LEAVE_DESCRIPTION}</DialogDescription>
+          </DialogHeader>
+          {leaveError ? (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+              {leaveError}
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setLeaveGuardOpen(false)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button type="button" variant="outline" onClick={leaveWithoutSaving} disabled={saving}>
+              Leave without saving
+            </Button>
+            <Button type="button" onClick={() => void saveAndLeave()} disabled={saving}>
+              {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />}
+              Save and leave
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

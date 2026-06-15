@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Package, Search } from "lucide-react"
+import { Check, Package, Plus, Search, X } from "lucide-react"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -14,14 +15,28 @@ import {
   type ImageBankRow,
   type ProductPick,
 } from "@/lib/image-bank-api"
+import { searchImageBankItems } from "@/lib/image-bank-search"
 import { useLocalImages } from "@/lib/image-storage"
 import { cn } from "@/lib/utils"
+
+export type ProductLookupMode = "single" | "multi"
 
 interface ProductLookupDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onPick: (pick: ProductPick) => void
+  /** Defaults to "single" to preserve existing call sites (flyer editor, per-row replace). */
+  mode?: ProductLookupMode
+  /** Single-select callback. Required in single mode; ignored in multi. */
+  onPick?: (pick: ProductPick) => void
+  /** Multi-select callback. Required in multi mode. */
+  onPickMany?: (picks: ProductPick[]) => void
+  /** Hard cap on selection count in multi mode. Default 15. */
+  maxSelection?: number
+  /** Product ids already in the host collection (basket). Cannot be re-selected. */
+  excludeIds?: string[]
 }
+
+type CardState = "idle" | "selected" | "excluded" | "disabled"
 
 function ResultImage({ src, alt }: { src: string; alt: string }) {
   const [loaded, setLoaded] = useState(false)
@@ -34,14 +49,14 @@ function ResultImage({ src, alt }: { src: string; alt: string }) {
 
   if (failed) {
     return (
-      <div className="flex aspect-square w-full items-center justify-center rounded-[8px] bg-muted text-muted-foreground">
+      <div className="flex h-[120px] w-full items-center justify-center rounded-[8px] bg-muted text-muted-foreground">
         <Package className="size-8 opacity-45" aria-hidden />
       </div>
     )
   }
 
   return (
-    <div className="relative aspect-square w-full overflow-hidden rounded-[8px] bg-muted">
+    <div className="relative h-[120px] w-full overflow-hidden rounded-[8px] bg-muted">
       {!loaded ? <div className="absolute inset-0 animate-pulse rounded-[8px] bg-gradient-to-br from-muted to-muted/50" /> : null}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -59,23 +74,23 @@ function ResultImage({ src, alt }: { src: string; alt: string }) {
   )
 }
 
-function ResultsGrid({
-  results,
-  loading,
-  emptyText,
-  onPick,
-}: {
+interface ResultsGridProps {
   results: ImageBankRow[]
   loading: boolean
   emptyText: string
-  onPick: (pick: ProductPick) => void
-}) {
+  cardStateFor: (id: string) => CardState
+  onCardClick: (row: ImageBankRow) => void
+}
+
+function ResultsGrid({ results, loading, emptyText, cardStateFor, onCardClick }: ResultsGridProps) {
+  const gridClass = "grid max-h-[56vh] min-h-[340px] grid-cols-2 content-start gap-3 overflow-auto pr-1 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+
   if (loading) {
     return (
-      <div className="grid max-h-[50vh] grid-cols-2 gap-3 overflow-auto sm:grid-cols-3 md:grid-cols-4">
-        {Array.from({ length: 12 }).map((_, idx) => (
+      <div className={gridClass}>
+        {Array.from({ length: 15 }).map((_, idx) => (
           <div key={idx} className="rounded-[8px] border p-2">
-            <div className="aspect-square w-full animate-pulse rounded-[8px] bg-muted" />
+            <div className="h-[120px] w-full animate-pulse rounded-[8px] bg-muted" />
             <div className="mt-2 h-3 w-3/4 animate-pulse rounded bg-muted" />
           </div>
         ))}
@@ -92,26 +107,56 @@ function ResultsGrid({
   }
 
   return (
-    <div className="grid max-h-[50vh] grid-cols-2 gap-3 overflow-auto sm:grid-cols-3 md:grid-cols-4">
-      {results.map((row) => (
-        <button
-          key={row.id}
-          type="button"
-          className="rounded-[8px] border p-2 text-left transition hover:border-primary hover:bg-primary/5"
-          onClick={() => onPick(toProductPick(row))}
-        >
-          <ResultImage src={row.image_url} alt={row.display_name} />
-          <div className="mt-2 line-clamp-1 text-xs font-semibold">{row.display_name}</div>
-          {row.brand ? (
-            <div className="line-clamp-1 text-[10px] text-muted-foreground">{row.brand}</div>
-          ) : null}
-        </button>
-      ))}
+    <div className={gridClass}>
+      {results.map((row) => {
+        const state = cardStateFor(row.id)
+        const selected = state === "selected"
+        const excluded = state === "excluded"
+        const disabled = state === "disabled"
+        return (
+          <button
+            key={row.id}
+            type="button"
+            data-testid={`lookup-card-${row.id}`}
+            aria-pressed={selected}
+            disabled={excluded}
+            className={cn(
+              "group relative rounded-[8px] border p-2 text-left transition",
+              selected ? "border-[#ED1648] bg-red-50 ring-1 ring-[#ED1648]" : "border-slate-200 bg-white",
+              !excluded && !disabled && !selected && "hover:border-primary hover:bg-primary/5",
+              excluded && "cursor-not-allowed opacity-60",
+              disabled && !selected && "opacity-50"
+            )}
+            onClick={() => onCardClick(row)}
+          >
+            {selected ? (
+              <span className="absolute -right-1.5 -top-1.5 z-10 grid size-5 place-items-center rounded-full bg-[#ED1648] text-white shadow-sm">
+                <Check className="size-3" aria-hidden />
+              </span>
+            ) : null}
+            {excluded ? (
+              <span className="absolute right-1 top-1 z-10 rounded-full bg-muted px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-muted-foreground">
+                In basket
+              </span>
+            ) : null}
+            <ResultImage src={row.image_url} alt={row.display_name} />
+            <div className="mt-1.5 line-clamp-2 min-h-[28px] text-xs font-semibold leading-snug">{row.display_name}</div>
+            {row.brand ? (
+              <div className="line-clamp-1 text-[10px] text-muted-foreground">{row.brand}</div>
+            ) : null}
+          </button>
+        )
+      })}
     </div>
   )
 }
 
-function SearchTab({ onPick }: { onPick: (pick: ProductPick) => void }) {
+interface TabProps {
+  cardStateFor: (id: string) => CardState
+  onCardClick: (row: ImageBankRow) => void
+}
+
+function SearchTab({ cardStateFor, onCardClick }: TabProps) {
   const [query, setQuery] = useState("")
   const [debouncedQuery, setDebouncedQuery] = useState("")
   const [loading, setLoading] = useState(true)
@@ -131,7 +176,7 @@ function SearchTab({ onPick }: { onPick: (pick: ProductPick) => void }) {
     setError(null)
     searchImageBank({ q: debouncedQuery, offset: 0, limit: IMAGE_BANK_PAGE_SIZE }, controller.signal)
       .then(({ results, count }) => {
-        setResults(results)
+        setResults(searchImageBankItems(results.map((row) => ({ ...row, source: "system" as const })), { query: debouncedQuery, brandPriority: "branded-first" }))
         setCount(count)
       })
       .catch((err) => {
@@ -150,7 +195,8 @@ function SearchTab({ onPick }: { onPick: (pick: ProductPick) => void }) {
       const page = await searchImageBank({ q: debouncedQuery, offset: results.length, limit: IMAGE_BANK_PAGE_SIZE })
       setResults((current) => {
         const seen = new Set(current.map((row) => row.id))
-        return [...current, ...page.results.filter((row) => !seen.has(row.id))]
+        const merged = [...current, ...page.results.filter((row) => !seen.has(row.id))]
+        return searchImageBankItems(merged.map((row) => ({ ...row, source: "system" as const })), { query: debouncedQuery, brandPriority: "branded-first" })
       })
       setCount(page.count)
     } catch {
@@ -182,7 +228,8 @@ function SearchTab({ onPick }: { onPick: (pick: ProductPick) => void }) {
         results={results}
         loading={loading}
         emptyText={debouncedQuery ? "No matching products" : "Type to search the product catalog"}
-        onPick={onPick}
+        cardStateFor={cardStateFor}
+        onCardClick={onCardClick}
       />
       {!loading && results.length < count ? (
         <div className="flex justify-center">
@@ -202,7 +249,7 @@ function SearchTab({ onPick }: { onPick: (pick: ProductPick) => void }) {
   )
 }
 
-function LibraryTab({ onPick }: { onPick: (pick: ProductPick) => void }) {
+function LibraryTab({ cardStateFor, onCardClick }: TabProps) {
   const [loading, setLoading] = useState(true)
   const [results, setResults] = useState<ImageBankRow[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -210,7 +257,7 @@ function LibraryTab({ onPick }: { onPick: (pick: ProductPick) => void }) {
   useEffect(() => {
     setLoading(true)
     fetchMyLibraryImageBank()
-      .then(({ results }) => setResults(results))
+      .then(({ results }) => setResults(searchImageBankItems(results.map((row) => ({ ...row, source: "system" as const })), { brandPriority: "branded-first" })))
       .catch(() => setError("Could not load your library."))
       .finally(() => setLoading(false))
   }, [])
@@ -224,13 +271,14 @@ function LibraryTab({ onPick }: { onPick: (pick: ProductPick) => void }) {
         results={results}
         loading={loading}
         emptyText="Products you use in baskets show up here."
-        onPick={onPick}
+        cardStateFor={cardStateFor}
+        onCardClick={onCardClick}
       />
     </div>
   )
 }
 
-function UploadsTab({ onPick }: { onPick: (pick: ProductPick) => void }) {
+function UploadsTab({ cardStateFor, onCardClick }: TabProps) {
   const uploads = useLocalImages()
   const rows = useMemo<ImageBankRow[]>(
     () =>
@@ -245,6 +293,10 @@ function UploadsTab({ onPick }: { onPick: (pick: ProductPick) => void }) {
       })),
     [uploads]
   )
+  const sortedRows = useMemo(
+    () => searchImageBankItems(rows.map((row) => ({ ...row, source: "upload" as const })), { source: "upload", brandPriority: "branded-first" }),
+    [rows]
+  )
 
   return (
     <div className="grid gap-4">
@@ -252,10 +304,11 @@ function UploadsTab({ onPick }: { onPick: (pick: ProductPick) => void }) {
         {rows.length} uploaded image{rows.length === 1 ? "" : "s"}
       </div>
       <ResultsGrid
-        results={rows}
+        results={sortedRows}
         loading={false}
         emptyText="No uploads yet. Add photos from the Library page or paste them there with Ctrl+V."
-        onPick={onPick}
+        cardStateFor={cardStateFor}
+        onCardClick={onCardClick}
       />
     </div>
   )
@@ -274,19 +327,151 @@ function ProductRequestButton() {
   )
 }
 
-export function ProductLookupDialog({ open, onOpenChange, onPick }: ProductLookupDialogProps) {
-  const [tab, setTab] = useState<"search" | "library" | "uploads">("search")
+interface SelectedSidebarProps {
+  picks: ProductPick[]
+  max: number
+  onRemove: (id: string) => void
+}
 
-  function pick(p: ProductPick) {
-    onPick(p)
+function SelectedSidebar({ picks, max, onRemove }: SelectedSidebarProps) {
+  const count = picks.length
+  const full = count >= max
+  return (
+    <aside
+      data-testid="lookup-selected-sidebar"
+      className="flex h-full min-h-[300px] flex-col rounded-[8px] border bg-muted/30 p-3"
+    >
+      <div className="mb-2 flex items-center justify-between">
+        <div className="text-sm font-bold">Selected Products</div>
+        <div
+          data-testid="lookup-selected-count"
+          className={cn("text-xs font-semibold", full ? "text-[#ED1648]" : "text-muted-foreground")}
+        >
+          {count} / {max} selected{full ? " — Basket full" : ""}
+        </div>
+      </div>
+      {count === 0 ? (
+        <div className="grid flex-1 place-items-center text-center text-xs text-muted-foreground">
+          <p>
+            No products selected yet.
+            <br />
+            Click products to add them to this basket.
+          </p>
+        </div>
+      ) : (
+        <div className="flex-1 space-y-2 overflow-auto pr-1">
+          {picks.map((pick) => (
+            <div
+              key={pick.id}
+              data-testid={`lookup-selected-row-${pick.id}`}
+              className="flex items-center gap-2 rounded-[8px] border bg-background p-2"
+            >
+              <div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-[6px] bg-muted">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={pick.image_url} alt={pick.display_name} className="h-full w-full object-contain" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="line-clamp-1 text-xs font-semibold">{pick.display_name}</div>
+              </div>
+              <button
+                type="button"
+                aria-label={`Remove ${pick.display_name}`}
+                data-testid={`lookup-selected-remove-${pick.id}`}
+                onClick={() => onRemove(pick.id)}
+                className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
+              >
+                <X className="size-3.5" aria-hidden />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </aside>
+  )
+}
+
+export function ProductLookupDialog({
+  open,
+  onOpenChange,
+  mode = "single",
+  onPick,
+  onPickMany,
+  maxSelection = 15,
+  excludeIds,
+}: ProductLookupDialogProps) {
+  const [tab, setTab] = useState<"search" | "library" | "uploads">("search")
+  // Items + insertion order kept in ONE state object so each toggle is a single
+  // pure updater — StrictMode double-invocation safe (no side effects inside).
+  const [selection, setSelection] = useState<{ items: Record<string, ProductPick>; order: string[] }>({ items: {}, order: [] })
+
+  const excludedSet = useMemo(() => new Set(excludeIds ?? []), [excludeIds])
+
+  // Reset selection whenever the dialog is opened anew.
+  useEffect(() => {
+    if (open) setSelection({ items: {}, order: [] })
+  }, [open])
+
+  const selectedList = useMemo(
+    () => selection.order.map((id) => selection.items[id]).filter((pick): pick is ProductPick => Boolean(pick)),
+    [selection]
+  )
+  const selectedCount = selectedList.length
+  const atMax = selectedCount >= maxSelection
+
+  function cardStateFor(id: string): CardState {
+    if (excludedSet.has(id)) return "excluded"
+    if (selection.items[id]) return "selected"
+    if (mode === "multi" && atMax) return "disabled"
+    return "idle"
+  }
+
+  function handleCardClick(row: ImageBankRow) {
+    if (excludedSet.has(row.id)) return
+    const pick = toProductPick(row)
+    if (mode === "single") {
+      onPick?.(pick)
+      onOpenChange(false)
+      return
+    }
+    // multi mode: decide outside the updater (toast is a side effect),
+    // keep the updater pure and idempotent.
+    if (!selection.items[row.id] && selection.order.length >= maxSelection) {
+      toast.error(`Basket can contain maximum ${maxSelection} products. Remove one product to add another.`)
+      return
+    }
+    setSelection((current) => {
+      if (current.items[row.id]) {
+        const items = { ...current.items }
+        delete items[row.id]
+        return { items, order: current.order.filter((id) => id !== row.id) }
+      }
+      if (current.order.length >= maxSelection) return current
+      return { items: { ...current.items, [row.id]: pick }, order: [...current.order, row.id] }
+    })
+  }
+
+  function removeSelected(id: string) {
+    setSelection((current) => {
+      if (!current.items[id]) return current
+      const items = { ...current.items }
+      delete items[id]
+      return { items, order: current.order.filter((entry) => entry !== id) }
+    })
+  }
+
+  function commitMulti() {
+    if (selectedCount === 0) return
+    onPickMany?.(selectedList)
     onOpenChange(false)
   }
 
+  const multi = mode === "multi"
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl sm:max-w-4xl">
+      <DialogContent className="max-h-[90vh] w-[min(1180px,96vw)] max-w-none overflow-y-auto sm:max-w-none">
         <DialogHeader>
-          <DialogTitle>Product Lookup</DialogTitle>
+          <DialogTitle>{multi ? "Add Products to Basket" : "Product Lookup"}</DialogTitle>
         </DialogHeader>
         <div className="flex gap-2 rounded-[8px] bg-muted p-1">
           {[
@@ -307,12 +492,42 @@ export function ProductLookupDialog({ open, onOpenChange, onPick }: ProductLooku
             </button>
           ))}
         </div>
-        {tab === "search" ? <SearchTab onPick={pick} /> : tab === "uploads" ? <UploadsTab onPick={pick} /> : <LibraryTab onPick={pick} />}
+
+        <div className={cn("grid gap-4", multi && "md:grid-cols-[1fr_280px]")}>
+          <div>
+            {tab === "search" ? (
+              <SearchTab cardStateFor={cardStateFor} onCardClick={handleCardClick} />
+            ) : tab === "uploads" ? (
+              <UploadsTab cardStateFor={cardStateFor} onCardClick={handleCardClick} />
+            ) : (
+              <LibraryTab cardStateFor={cardStateFor} onCardClick={handleCardClick} />
+            )}
+          </div>
+          {multi ? (
+            <SelectedSidebar picks={selectedList} max={maxSelection} onRemove={removeSelected} />
+          ) : null}
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
           <ProductRequestButton />
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Close
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            {multi ? (
+              <Button
+                type="button"
+                onClick={commitMulti}
+                disabled={selectedCount === 0}
+                data-testid="lookup-add-selected"
+              >
+                <Plus className="size-4" aria-hidden />
+                {selectedCount === 0
+                  ? "Add Selected Products"
+                  : `Add ${selectedCount} ${selectedCount === 1 ? "Product" : "Products"}`}
+              </Button>
+            ) : null}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

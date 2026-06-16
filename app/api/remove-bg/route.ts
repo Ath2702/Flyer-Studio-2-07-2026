@@ -31,7 +31,7 @@ function isRateLimited(key: string) {
 async function authenticate() {
   if (isDevPreview()) return { rateKey: "dev" as const }
 
-  const supabase = getServerSupabase()
+  const supabase = await getServerSupabase()
   if (!supabase) return { error: "Supabase not configured" as const, status: 500 as const }
 
   const { data: userResult } = await supabase.auth.getUser()

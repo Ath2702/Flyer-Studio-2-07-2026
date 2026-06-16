@@ -70,21 +70,21 @@ export default function InventoryPage() {
         </Card>
       ) : null}
 
-      <Card>
+      <Card className="overflow-hidden border-border bg-card shadow-sm">
         <CardContent className="p-0">
           <Table>
-            <TableHeader>
+            <TableHeader className="bg-muted/50">
               <TableRow>
-                <TableHead>Product</TableHead>
-                <TableHead>SKU</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>MRP</TableHead>
-                <TableHead>Sale</TableHead>
-                <TableHead>Image Source</TableHead>
-                <TableHead>Actions</TableHead>
+                <TableHead className="font-bold text-foreground">Product</TableHead>
+                <TableHead className="font-bold text-foreground">SKU</TableHead>
+                <TableHead className="font-bold text-foreground">Category</TableHead>
+                <TableHead className="font-bold text-foreground">MRP</TableHead>
+                <TableHead className="font-bold text-foreground">Sale</TableHead>
+                <TableHead className="font-bold text-foreground">Image Source</TableHead>
+                <TableHead className="font-bold text-foreground">Actions</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="divide-y divide-border">
               {products.map((product) => (
                 <ProductRow
                   key={product.id}

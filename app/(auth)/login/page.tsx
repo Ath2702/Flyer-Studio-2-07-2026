@@ -12,9 +12,9 @@ export default function LoginPage() {
         subtitle="Pick up where you left off."
       />
       <LoginForm />
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="text-center text-sm text-slate-600">
         New to {APP_BRAND.name}?{" "}
-        <Link href="/signup" className="font-semibold text-primary hover:underline">
+        <Link href="/signup" className="font-semibold text-primary hover:text-primary/80 hover:underline">
           Create an account
         </Link>
       </p>

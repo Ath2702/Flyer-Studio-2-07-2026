@@ -10,7 +10,7 @@ interface CreateFlyerBody {
 }
 
 export async function POST(request: Request) {
-  const supabase = getServerSupabase()
+  const supabase = await getServerSupabase()
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
   }

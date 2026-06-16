@@ -19,9 +19,8 @@ export function FlyerStudioLogo({ className, markOnly = false, tone = "light" }:
           width={markOnly ? 512 : 320}
           height={markOnly ? 512 : 108}
           className={cn(
-            "h-full object-contain",
-            markOnly ? "w-full" : "w-full max-w-none object-left",
-            tone === "dark" && "drop-shadow-[0_2px_8px_rgba(0,0,0,0.28)]"
+            "h-full object-contain invert hue-rotate-180 saturate-200 dark:invert-0 dark:hue-rotate-0 dark:saturate-100 transition-all duration-300",
+            markOnly ? "w-full" : "w-full max-w-none object-left"
           )}
           priority
         />

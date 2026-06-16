@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation"
 
 import { AppShell } from "@/components/app/AppNav"
+import { PageTransition } from "@/components/app/PageTransition"
+import { SmoothScrollProvider } from "@/components/app/SmoothScrollProvider"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -11,7 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const devPreview = process.env.NEXT_PUBLIC_DEV_PREVIEW === "1"
 
   if (!devPreview) {
-    const supabase = getServerSupabase()
+    const supabase = await getServerSupabase()
 
     if (!supabase) {
       redirect("/login")
@@ -26,5 +28,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     }
   }
 
-  return <AppShell>{children}</AppShell>
+  return (
+    <AppShell>
+      <SmoothScrollProvider>
+        <PageTransition>{children}</PageTransition>
+      </SmoothScrollProvider>
+    </AppShell>
+  )
 }
+

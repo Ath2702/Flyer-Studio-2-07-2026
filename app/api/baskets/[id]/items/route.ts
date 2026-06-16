@@ -4,7 +4,7 @@ import { MAX_ITEMS_PER_BASKET } from "@/lib/baskets"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 async function getOwnedBasket(id: string) {
-  const supabase = getServerSupabase()
+  const supabase = await getServerSupabase()
   if (!supabase) return { error: "Supabase not configured" as const, status: 500 }
 
   const { data: userResult } = await supabase.auth.getUser()
@@ -32,7 +32,8 @@ async function getOwnedBasket(id: string) {
 }
 
 // Append a single item to a basket. Rejects with 403 when the basket is full.
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params
   const ctx = await getOwnedBasket(params.id)
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { supabase, basket } = ctx

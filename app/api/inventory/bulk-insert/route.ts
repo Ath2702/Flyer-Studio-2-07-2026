@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   const storeId = body.store_id
 
   if (storeId) {
-    const supabase = getServerSupabase()
+    const supabase = await getServerSupabase()
 
     if (!supabase) {
       return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })

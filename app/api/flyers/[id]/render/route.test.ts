@@ -30,8 +30,8 @@ describe("flyer render route", () => {
     })
   }
 
-  function params(id = "flyer-1") {
-    return { params: { id } }
+  function params(id = "flyer-1"): { params: Promise<{ id: string }> } {
+    return { params: Promise.resolve({ id }) }
   }
 
   function mockSupabase({

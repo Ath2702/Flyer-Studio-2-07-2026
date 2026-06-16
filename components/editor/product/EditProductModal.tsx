@@ -89,9 +89,9 @@ function LabeledSlider({
 }) {
   return (
     <div className="grid gap-1.5">
-      <div className="flex items-center justify-between gap-2 whitespace-nowrap text-sm font-semibold text-[#2D3340]">
+      <div className="flex items-center justify-between gap-2 whitespace-nowrap text-sm font-semibold text-foreground">
         <span>{label}</span>
-        <span className="font-mono text-xs font-semibold text-[#00AEEF]">
+        <span className="font-mono text-xs font-semibold text-[#00AEEF] dark:text-blue-400">
           {absolute ? `${value}${suffix}` : valueLabel(value, suffix)}
         </span>
       </div>
@@ -109,10 +109,10 @@ function LabeledSlider({
 }
 
 const SECTION_TONES = {
-  default: "border bg-white",
-  warm: "border-amber-100 border bg-amber-50/50",
-  tint: "border-emerald-100 border bg-emerald-50/40",
-  danger: "border border-[#ED1648]/25 bg-[#ED1648]/5",
+  default: "border bg-card",
+  warm: "border-amber-100 dark:border-amber-900/50 border bg-amber-50/50 dark:bg-amber-900/20",
+  tint: "border-emerald-100 dark:border-emerald-900/50 border bg-emerald-50/40 dark:bg-emerald-900/20",
+  danger: "border border-[#ED1648]/25 dark:border-[#ED1648]/40 bg-[#ED1648]/5 dark:bg-[#ED1648]/10",
 } as const
 
 function Section({
@@ -126,7 +126,7 @@ function Section({
 }) {
   return (
     <div className={`grid gap-3 rounded-2xl p-4 md:p-5 ${SECTION_TONES[tone]}`}>
-      <h3 className={tone === "danger" ? "text-sm font-bold text-[#ED1648]" : "text-sm font-bold text-[#2D3340]"}>
+      <h3 className={tone === "danger" ? "text-sm font-bold text-[#ED1648] dark:text-rose-500" : "text-sm font-bold text-foreground"}>
         {title}
       </h3>
       {children}
@@ -263,17 +263,17 @@ export function EditProductModal({
       <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : cancelAndClose())}>
         <DialogContent
           data-testid="edit-product-dialog"
-          className="grid max-h-[90vh] w-[min(1120px,96vw)] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden bg-white p-0 shadow-xl sm:max-w-none"
+          className="grid max-h-[90vh] w-[min(1120px,96vw)] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden bg-background p-0 shadow-xl sm:max-w-none"
         >
           <DialogHeader className="border-b px-6 py-4">
-            <DialogTitle className="text-lg font-bold text-[#2D3340]">Edit Product</DialogTitle>
+            <DialogTitle className="text-lg font-bold text-foreground">Edit Product</DialogTitle>
           </DialogHeader>
 
           <div className="grid min-h-0 overflow-x-hidden overflow-y-auto md:grid-cols-[340px_minmax(0,1fr)] md:gap-6 md:overflow-hidden">
             <aside className="flex min-h-0 min-w-0 flex-col gap-4 border-b p-5 md:overflow-y-auto md:border-b-0">
-              <div className="rounded-2xl border border-[#00AEEF]/25 bg-[#00AEEF]/[0.04] p-4">
-                <div className="text-center text-sm font-bold text-[#2D3340]">Live Preview</div>
-                <div className="mx-auto mt-3 h-[280px] w-[230px] rounded-xl border-2 border-dashed border-[#ED1648]/30 bg-white p-2">
+              <div className="rounded-2xl border border-[#00AEEF]/25 dark:border-blue-500/30 bg-[#00AEEF]/[0.04] dark:bg-blue-500/[0.05] p-4">
+                <div className="text-center text-sm font-bold text-foreground">Live Preview</div>
+                <div className="mx-auto mt-3 h-[280px] w-[230px] rounded-xl border-2 border-dashed border-[#ED1648]/30 dark:border-rose-500/30 bg-white dark:bg-zinc-950 p-2">
                   <ProductCard
                     id={activeProduct.id}
                     image_url={previewImage}
@@ -318,7 +318,7 @@ export function EditProductModal({
                 ) : null}
               </div>
 
-              <div className="rounded-2xl border bg-white p-4">
+              <div className="rounded-2xl border bg-card p-4">
                 <LabeledSlider
                   label="Image Scale"
                   min={50}
@@ -614,7 +614,7 @@ export function EditProductModal({
             </section>
           </div>
 
-          <footer className="flex justify-end gap-2 border-t bg-white px-5 py-3">
+          <footer className="flex justify-end gap-2 border-t bg-background px-5 py-3">
             <Button type="button" variant="outline" onClick={cancelAndClose}>Cancel</Button>
             <Button type="button" className="bg-[#ED1648] text-white hover:bg-[#d91442]" onClick={saveAndClose}>
               Save Changes

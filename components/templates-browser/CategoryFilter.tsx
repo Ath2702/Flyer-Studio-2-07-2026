@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { useState } from "react"
 import { ChevronDown, SlidersHorizontal, X } from "lucide-react"
+import { motion } from "motion/react"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -19,12 +20,12 @@ type ActiveFilter = {
 }
 
 const chipBase =
-  "h-8 shrink-0 rounded-[8px] border px-3 text-sm font-semibold text-[#2D3340] shadow-none transition hover:border-[#ED1648] hover:bg-white hover:text-[#ED1648]"
-const chipActive = "border-[#ED1648] bg-[#ED1648] text-white hover:border-[#ED1648] hover:bg-[#d81440] hover:text-white"
-const menuPanel = "absolute right-0 top-10 z-40 w-56 rounded-[8px] border border-[#E5E7EB] bg-white p-1 shadow-lg"
+  "h-10 shrink-0 rounded-full border-2 border-border/60 px-5 text-sm font-semibold text-foreground/80 shadow-sm transition-all duration-300 hover:border-primary/50 hover:bg-background hover:text-foreground hover:shadow-md hover:-translate-y-0.5"
+const chipActive = "border-primary bg-primary text-primary-foreground hover:border-primary hover:bg-primary/90 hover:text-primary-foreground shadow-md -translate-y-0.5 scale-[1.02]"
+const menuPanel = "absolute right-0 top-12 z-40 w-56 rounded-xl border-2 border-border/50 bg-background/95 backdrop-blur-md p-1.5 shadow-xl text-foreground transition-all duration-300 animate-in fade-in zoom-in-95"
 const menuItem =
-  "flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-left text-sm font-medium text-[#2D3340] transition hover:bg-[#FFF1F5] hover:text-[#ED1648]"
-const menuItemActive = "bg-[#ED1648] text-white hover:bg-[#ED1648] hover:text-white"
+  "flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-medium text-foreground/80 transition-all duration-200 hover:bg-accent/50 hover:text-accent-foreground"
+const menuItemActive = "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
 
 function FilterButton({
   active,
@@ -36,9 +37,25 @@ function FilterButton({
   onClick: () => void
 }) {
   return (
-    <Button type="button" size="sm" variant="outline" onClick={onClick} className={cn(chipBase, active && chipActive)}>
-      {children}
-    </Button>
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "relative h-10 shrink-0 rounded-full border-2 px-5 text-sm font-semibold transition-colors duration-200 ease-out z-10",
+        active
+          ? "border-primary text-primary-foreground"
+          : "border-border/60 text-foreground/80 hover:border-primary/50 hover:text-foreground"
+      )}
+    >
+      {active && (
+        <motion.span
+          layoutId="template-filter-pill"
+          className="absolute inset-0 rounded-full bg-primary shadow-md -z-10"
+          transition={{ type: "spring", stiffness: 380, damping: 36 }}
+        />
+      )}
+      <span className="relative z-10">{children}</span>
+    </button>
   )
 }
 
@@ -131,7 +148,7 @@ export function CompactTemplateFilters({
                 <button type="button" role="menuitem" onClick={() => selectProduct(null)} className={cn(menuItem, !productCategory && menuItemActive)}>
                   All Products
                 </button>
-                <div className="my-1 h-px bg-[#E5E7EB]" />
+                <div className="my-1 h-px bg-border" />
                 {productCategories.map((option) => (
                   <button key={option.value} type="button" role="menuitem" onClick={() => selectProduct(option.value)} className={cn(menuItem, productCategory === option.value && menuItemActive)}>
                     {option.label}
@@ -172,7 +189,7 @@ export function CompactTemplateFilters({
                     <span aria-hidden>{campaignType === option.value ? "✓" : ""}</span>
                   </button>
                 ))}
-                <div className="my-1 h-px bg-[#E5E7EB]" />
+                <div className="my-1 h-px bg-border" />
                 <div className="px-3 py-1 text-xs font-bold text-muted-foreground">Quick Filters</div>
                 {quickFilters.map((option) => (
                   <button
@@ -196,7 +213,7 @@ export function CompactTemplateFilters({
           </label>
           <select
             id="template-language"
-            className="h-8 rounded-[8px] border border-[#E5E7EB] bg-white px-3 text-sm font-semibold text-[#2D3340] outline-none transition hover:border-[#ED1648] focus:border-[#ED1648]"
+            className="h-10 rounded-full border-2 border-border/60 bg-background px-5 text-sm font-semibold text-foreground/80 outline-none transition-all duration-300 hover:border-primary/50 focus:border-primary hover:shadow-md hover:-translate-y-0.5"
             value={languageFilter}
             onChange={(event) => onLanguageChange(event.target.value)}
           >
@@ -209,21 +226,21 @@ export function CompactTemplateFilters({
 
       {activeFilters.length ? (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span className="font-semibold text-[#2D3340]">Active:</span>
+          <span className="font-semibold text-foreground">Active:</span>
           {activeFilters.map((filter) => (
             <button
               key={filter.key}
               type="button"
               onClick={filter.onRemove}
               aria-label={`Remove ${filter.label} filter`}
-              className="inline-flex h-7 items-center gap-1 rounded-[8px] border border-[#F7B7C8] bg-[#FFF1F5] px-2 font-semibold text-[#2D3340] transition hover:border-[#ED1648] hover:text-[#ED1648]"
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-3 font-semibold text-foreground transition-colors duration-300 hover:border-primary hover:text-primary"
             >
               {filter.label}
               <X className="size-3" aria-hidden />
             </button>
           ))}
           {activeFilters.length > 1 ? (
-            <button type="button" onClick={clearAll} className="h-7 px-2 font-semibold text-[#ED1648] hover:underline">
+            <button type="button" onClick={clearAll} className="h-7 px-2 font-semibold text-primary hover:underline transition-colors duration-300">
               Clear all
             </button>
           ) : null}

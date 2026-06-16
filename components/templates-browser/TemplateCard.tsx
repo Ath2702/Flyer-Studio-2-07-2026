@@ -141,7 +141,7 @@ const currentSrc = candidates[srcIndex] ?? candidates[0]
 
   return (
     <Link ref={cardRef} href={`/studio/${template.slug}`} data-testid="template-card" data-template-slug={template.slug} onClick={handleOpen} aria-busy={pending}>
-      <Card className="overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
+      <Card className="overflow-hidden bg-card transition-all duration-300 hover:-translate-y-1 hover:shadow-lg border-border">
         <div className="relative aspect-[16/10] overflow-hidden bg-muted">
           {shouldLoadImage && thumbnailSrc ? (
             <Image
@@ -187,7 +187,7 @@ const currentSrc = candidates[srcIndex] ?? candidates[0]
         </div>
       </Card>
       {pending ? (
-        <div className="fixed inset-0 z-50 bg-white" data-testid="template-opening-loader">
+        <div className="fixed inset-0 z-[100] bg-background" data-testid="template-opening-loader">
           <StudioLoadingVisual message="Opening your flyer template..." />
         </div>
       ) : null}

@@ -174,7 +174,7 @@ export async function POST(request: Request) {
   let supabase: SupabaseClient | null = null
   let userId: string | null = null
   if (!dev) {
-    supabase = getServerSupabase()
+    supabase = await getServerSupabase()
     if (!supabase) return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
     const { data: userResult } = await supabase.auth.getUser()
     if (!userResult.user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 })

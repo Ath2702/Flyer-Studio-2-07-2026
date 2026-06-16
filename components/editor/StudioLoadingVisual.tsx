@@ -1,6 +1,5 @@
-import { FileText, Sparkles } from "lucide-react"
-
-import { APP_BRAND } from "@/lib/brand"
+import { motion } from "motion/react"
+import { FlyerStudioLogo } from "@/components/brand/FlyerStudioLogo"
 import { cn } from "@/lib/utils"
 
 interface StudioLoadingVisualProps {
@@ -19,33 +18,56 @@ export function StudioLoadingVisual({
       role="status"
       aria-live="polite"
       className={cn(
-        "relative grid min-h-[320px] place-items-center overflow-hidden bg-[#FFF8E1]",
-        compact ? "min-h-[220px] rounded-[8px]" : "h-[calc(100vh-64px)]",
+        "relative flex flex-col items-center justify-center overflow-hidden bg-background text-foreground",
+        compact ? "min-h-[220px] rounded-[8px]" : "h-full min-h-[50vh]",
         className
       )}
     >
-      <div className="pointer-events-none absolute inset-0 opacity-70">
-        <span className="flying-flyer flying-flyer-a"><FileText aria-hidden /></span>
-        <span className="flying-flyer flying-flyer-b"><FileText aria-hidden /></span>
-        <span className="flying-flyer flying-flyer-c"><Sparkles aria-hidden /></span>
-      </div>
-
-      <div className="relative z-10 grid w-[min(420px,88vw)] justify-items-center gap-5 rounded-[10px] border border-[#ED1648]/15 bg-white/92 px-6 py-7 text-center shadow-xl shadow-[#ED1648]/10">
-        <div className="grid size-20 place-items-center rounded-full bg-[#0B0B0F] shadow-lg shadow-black/25 ring-8 ring-[#FFD700]/25">
-          {/* Logo art is white-on-transparent, so it needs the dark badge; crop to the left mark like FlyerStudioLogo markOnly */}
-          <div className="h-11 w-11 overflow-hidden">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={APP_BRAND.logoSrc} alt={APP_BRAND.logoAlt} className="h-full w-[130px] max-w-none object-contain object-left" />
-          </div>
+      <motion.div
+        className="relative mb-8"
+        initial={{ scale: 0.8, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: "spring", stiffness: 200, damping: 20 }}
+      >
+        <motion.div
+          className="absolute -inset-4 rounded-full bg-primary/20 blur-2xl"
+          animate={{ scale: [1, 1.2, 1], opacity: [0.5, 0.8, 0.5] }}
+          transition={{ duration: 2, repeat: Number.POSITIVE_INFINITY, ease: "easeInOut" }}
+        />
+        <div className="relative flex h-24 items-center justify-center rounded-[16px] border border-border/50 bg-background/80 px-8 shadow-2xl backdrop-blur-xl">
+          <FlyerStudioLogo className="h-10 w-auto" />
         </div>
-        <div>
-          <div className="text-lg font-black text-[#2D3340]">{message}</div>
-          <div className="mt-2 text-sm font-medium text-muted-foreground">Preparing template, products, images, and canvas.</div>
-        </div>
-        <div className="loading-track" aria-hidden>
-          <span />
-        </div>
-      </div>
+      </motion.div>
+      <motion.h2
+        className="text-xl font-bold tracking-tight text-foreground"
+        initial={{ y: 10, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 0.1, duration: 0.4 }}
+      >
+        {message}
+      </motion.h2>
+      <motion.p
+        className="mt-2 text-sm text-muted-foreground"
+        initial={{ y: 10, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 0.2, duration: 0.4 }}
+      >
+        Preparing template, products, images, and canvas.
+      </motion.p>
+      
+      <motion.div
+        className="mt-6 w-48 overflow-hidden rounded-full bg-muted/50 p-0.5"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.3, duration: 0.4 }}
+      >
+        <motion.div
+          className="h-1.5 rounded-full bg-primary"
+          initial={{ width: "0%" }}
+          animate={{ width: "100%" }}
+          transition={{ duration: 1.5, ease: "easeInOut", repeat: Number.POSITIVE_INFINITY }}
+        />
+      </motion.div>
     </div>
   )
 }

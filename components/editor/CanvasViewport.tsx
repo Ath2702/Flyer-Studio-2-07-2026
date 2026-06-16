@@ -154,7 +154,7 @@ export function CanvasViewport({
   }, [])
 
   return (
-    <div className={cn("relative h-full min-h-0 w-full bg-[#eef0f3]", className)}>
+    <div className={cn("relative h-full min-h-0 w-full bg-muted/40", className)}>
       <div
         ref={viewportRef}
         data-testid="canvas-scroll-container"
@@ -186,13 +186,13 @@ export function CanvasViewport({
       <div className="pointer-events-none absolute bottom-3 right-3 z-30 flex justify-end">
         <div
           data-testid="canvas-zoom-controls"
-          className="editor-chrome pointer-events-auto flex w-max max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-lg border border-zinc-200 bg-white/95 p-1 text-xs font-semibold text-zinc-800 shadow-sm backdrop-blur"
+          className="editor-chrome pointer-events-auto flex w-max max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-lg border border-border bg-background/95 p-1 text-xs font-semibold text-foreground shadow-sm backdrop-blur"
           aria-label="Canvas zoom controls"
         >
           <button
             type="button"
             data-testid="canvas-zoom-out"
-            className="inline-flex size-7 items-center justify-center rounded-md hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35"
+            className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
             onClick={() => setManualZoom(fit.scale - 0.05)}
             title="Zoom out"
             aria-label="Zoom out"
@@ -205,20 +205,20 @@ export function CanvasViewport({
           <button
             type="button"
             data-testid="canvas-zoom-in"
-            className="inline-flex size-7 items-center justify-center rounded-md hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35"
+            className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
             onClick={() => setManualZoom(fit.scale + 0.05)}
             title="Zoom in"
             aria-label="Zoom in"
           >
             <Plus className="size-3.5" aria-hidden />
           </button>
-          <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden />
+          <span className="mx-1 h-5 w-px bg-border" aria-hidden />
           <button
             type="button"
             data-testid="canvas-fit-page"
             className={cn(
-              "inline-flex h-7 items-center gap-1 rounded-md px-2 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35",
-              viewMode === "fit-page" && "bg-[#ED1648]/10 text-[#C70F39]"
+              "inline-flex h-7 items-center gap-1 rounded-md px-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35",
+              viewMode === "fit-page" && "bg-primary/10 text-primary"
             )}
             onClick={() => setModeAndResetScroll("fit-page")}
             title="Fit page"
@@ -229,8 +229,8 @@ export function CanvasViewport({
             type="button"
             data-testid="canvas-fit-width"
             className={cn(
-              "hidden h-7 rounded-md px-2 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35 2xl:inline-flex 2xl:items-center",
-              viewMode === "fit-width" && "bg-[#ED1648]/10 text-[#C70F39]"
+              "hidden h-7 rounded-md px-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 2xl:inline-flex 2xl:items-center",
+              viewMode === "fit-width" && "bg-primary/10 text-primary"
             )}
             onClick={() => setModeAndResetScroll("fit-width")}
             title="Fit width"
@@ -241,8 +241,8 @@ export function CanvasViewport({
             type="button"
             data-testid="canvas-actual-size"
             className={cn(
-              "hidden h-7 rounded-md px-2 tabular-nums hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/35 2xl:inline-flex 2xl:items-center",
-              viewMode === "actual-size" && "bg-[#ED1648]/10 text-[#C70F39]"
+              "hidden h-7 rounded-md px-2 tabular-nums hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 2xl:inline-flex 2xl:items-center",
+              viewMode === "actual-size" && "bg-primary/10 text-primary"
             )}
             onClick={() => setModeAndResetScroll("actual-size")}
             title="100%"

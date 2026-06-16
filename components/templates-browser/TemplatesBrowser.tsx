@@ -312,6 +312,17 @@ export function TemplatesBrowser() {
                 </motion.div>
               ))}
             </AnimatePresence>
+            <motion.div
+              initial={{ y: 20, opacity: 0 }}
+              whileInView={{ y: 0, opacity: 1 }}
+              viewport={{ once: false }}
+              transition={{ type: "spring", stiffness: 300, damping: 20 }}
+              className="col-span-full mt-12 flex flex-col items-center justify-center pb-24 pt-8"
+            >
+              <div className="h-1.5 w-16 rounded-full bg-primary/20 dark:bg-primary/10 mb-4" />
+              <div className="text-sm font-bold text-muted-foreground">End of Templates</div>
+              <p className="mt-1 text-xs text-muted-foreground/60">You've reached the bottom.</p>
+            </motion.div>
           </motion.div>
         </>
       ) : null}

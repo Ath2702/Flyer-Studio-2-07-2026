@@ -102,9 +102,9 @@ const currentSrc = candidates[srcIndex] ?? candidates[0]
       return
     }
     if (candidates[next] === heroFallbackUrl) {
-      console.error(`Missing local hero image for ${template.slug}; falling back to Pollinations.`)
+      console.info(`Missing local hero image for ${template.slug}; falling back to Pollinations.`)
     } else {
-      console.error(`Hero image failed for ${template.slug}; trying fallback image.`)
+      console.info(`Hero image failed for ${template.slug}; trying fallback image.`)
     }
     setSrcIndex(next)
   }

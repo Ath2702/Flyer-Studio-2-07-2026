@@ -20,13 +20,13 @@ export function QuickGridLayouts({ activeLayoutId, productCount = 15, onApply }:
   )
 
   return (
-    <section className="grid gap-3 rounded-lg border bg-[#F7FBFF] p-3">
+    <section className="grid gap-3 rounded-lg border border-border dark:border-zinc-800 bg-[#F7FBFF] dark:bg-zinc-900 p-3">
       <div className="grid gap-1">
-        <div className="flex items-center gap-2 text-sm font-bold text-[#2D3340]">
-          <LayoutGrid className="size-4 text-[#00AEEF]" />
+        <div className="flex items-center gap-2 text-sm font-bold text-[#2D3340] dark:text-zinc-100">
+          <LayoutGrid className="size-4 text-[#00AEEF] dark:text-blue-400" />
           Quick Layouts
         </div>
-        <p className="text-xs leading-snug text-[#3151B7]">Click a pattern to instantly arrange your products.</p>
+        <p className="text-xs leading-snug text-[#3151B7] dark:text-zinc-400">Click a pattern to instantly arrange your products.</p>
       </div>
       <div className="grid max-h-[360px] grid-cols-2 gap-2 overflow-y-auto pr-1">
         {QUICK_GRID_LAYOUTS.map((layout) => (

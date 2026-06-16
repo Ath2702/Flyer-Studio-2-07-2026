@@ -22,13 +22,19 @@ import {
   type GeneratedHeroPayload,
 } from "@/lib/ai-lab/hero-history"
 import { AI_LAB_LOCAL_BASKET_DRAFT_ID, getLocalBasketDraftWithItems } from "@/lib/ai-lab/local-basket"
-import { HERO_CATEGORY_CHIP_OPTIONS } from "@/lib/ai-lab/hero-category-rules"
+import { HERO_CATEGORY_CHIP_OPTIONS, type HeroLockCategory } from "@/lib/ai-lab/hero-category-rules"
+import {
+  getCuratedHeroById,
+  matchCuratedHeroes,
+  type CuratedHero,
+} from "@/lib/ai-lab/curated-heroes"
 import {
   AI_LAB_HERO_STYLE_OPTIONS,
   AI_LAB_TEXT_STYLE_OPTIONS,
   AI_LAB_VIBE_OPTIONS,
   buildContextualImproveChips,
   defaultImageDirection,
+  deriveBasketLockCategory,
 } from "@/lib/ai-lab/prompt-builder"
 import { createHeroThumbnail, persistAILabLocalDraft, writeAILabStudioHandoff } from "@/lib/ai-lab/studio-handoff"
 import type { AILabGenerationResult, AILabImageDirection, AILabInputs, AILabRegenerateReason, AILabSession } from "@/lib/ai-lab/types"
@@ -68,11 +74,17 @@ const COPY = {
     promptLabel: "What is this flyer for?",
     promptPlaceholder: "e.g. Weekend Sale, Diwali Offer, Monsoon Deals",
     promptHelper: "Type an occasion to steer the design. Required if you turn on the AI image.",
-    aiImageLabel: "Generate a premium AI background image",
-    aiImageHelper: "Uses 1 AI image. Off = a free background.",
+    aiImageLabel: "Generate custom AI hero image (Beta)",
+    aiImageHelper: "Best for experimentation. Curated heroes are more reliable for production flyers.",
     aiImageOn: "AI will create a custom background from your description",
-    aiImageOff: "Free background (no AI image)",
+    aiImageOff: "Using your selected curated hero",
     promptRequired: "Please describe your flyer so the AI knows what background to create.",
+    curatedHeading: "Recommended heroes",
+    curatedSub: "Matched to your basket. We auto-pick the best — switch any time.",
+    curatedFallbackMsg: "Using best available hero. You can generate a custom AI hero if needed.",
+    curatedEmpty: "Pick a basket to see curated hero options.",
+    recommendedBadge: "Recommended",
+    generatedImagesHeading: "Generated Images",
     generate: "Generate Preview",
     helper: "Preview the hero first, then use it in Flyer Studio.",
     lockedTitle: "AI Lab is included with Pro",
@@ -92,11 +104,17 @@ const COPY = {
     promptLabel: "यह फ्लायर किसके लिए है?",
     promptPlaceholder: "जैसे वीकेंड सेल, दिवाली ऑफर, मानसून डील",
     promptHelper: "डिज़ाइन के लिए कोई मौका टाइप करें। AI इमेज ऑन करने पर ज़रूरी है।",
-    aiImageLabel: "प्रीमियम AI बैकग्राउंड इमेज बनाएं",
-    aiImageHelper: "1 AI इमेज इस्तेमाल होगी। बंद = फ्री बैकग्राउंड।",
+    aiImageLabel: "कस्टम AI हीरो इमेज बनाएं (बीटा)",
+    aiImageHelper: "प्रयोग के लिए बेहतर। प्रोडक्शन फ्लायर के लिए क्यूरेटेड हीरो ज़्यादा भरोसेमंद हैं।",
     aiImageOn: "AI आपके विवरण से एक कस्टम बैकग्राउंड बनाएगा",
-    aiImageOff: "फ्री बैकग्राउंड (कोई AI इमेज नहीं)",
+    aiImageOff: "आपका चुना हुआ क्यूरेटेड हीरो इस्तेमाल हो रहा है",
     promptRequired: "कृपया अपना फ्लायर बताएं ताकि AI को पता चले कि कौन सा बैकग्राउंड बनाना है।",
+    curatedHeading: "सुझाए गए हीरो",
+    curatedSub: "आपकी बास्केट से मैच किए गए। सबसे अच्छा अपने आप चुना — कभी भी बदलें।",
+    curatedFallbackMsg: "सबसे अच्छा उपलब्ध हीरो इस्तेमाल हो रहा है। ज़रूरत हो तो कस्टम AI हीरो बना सकते हैं।",
+    curatedEmpty: "क्यूरेटेड हीरो विकल्प देखने के लिए बास्केट चुनें।",
+    recommendedBadge: "सुझाया गया",
+    generatedImagesHeading: "जनरेट की गई इमेज",
     generate: "मेरा फ्लायर बनाएं",
     helper: "AI आज के लिए सबसे अच्छा डिजाइन चुनता है - करीब 15 सेकंड",
     lockedTitle: "AI Lab Pro प्लान में शामिल है",
@@ -116,11 +134,17 @@ const COPY = {
     promptLabel: "हा फ्लायर कशासाठी आहे?",
     promptPlaceholder: "उदा. वीकेंड सेल, दिवाळी ऑफर, मान्सून डील",
     promptHelper: "डिझाइनसाठी एखादा प्रसंग टाइप करा. AI इमेज चालू केल्यास आवश्यक.",
-    aiImageLabel: "प्रीमियम AI बॅकग्राउंड इमेज तयार करा",
-    aiImageHelper: "1 AI इमेज वापरली जाईल. बंद = मोफत बॅकग्राउंड.",
+    aiImageLabel: "कस्टम AI हीरो इमेज तयार करा (बीटा)",
+    aiImageHelper: "प्रयोगासाठी उत्तम. प्रोडक्शन फ्लायरसाठी क्युरेटेड हीरो अधिक विश्वासार्ह आहेत.",
     aiImageOn: "AI तुमच्या वर्णनातून कस्टम बॅकग्राउंड तयार करेल",
-    aiImageOff: "मोफत बॅकग्राउंड (AI इमेज नाही)",
+    aiImageOff: "तुम्ही निवडलेला क्युरेटेड हीरो वापरला जात आहे",
     promptRequired: "कृपया तुमचा फ्लायर सांगा म्हणजे AI ला कोणते बॅकग्राउंड तयार करायचे ते कळेल.",
+    curatedHeading: "शिफारस केलेले हीरो",
+    curatedSub: "तुमच्या बास्केटशी जुळवले. सर्वोत्तम आपोआप निवडले — कधीही बदला.",
+    curatedFallbackMsg: "उपलब्ध सर्वोत्तम हीरो वापरला जात आहे. गरज असल्यास कस्टम AI हीरो तयार करू शकता.",
+    curatedEmpty: "क्युरेटेड हीरो पर्याय पाहण्यासाठी बास्केट निवडा.",
+    recommendedBadge: "शिफारस",
+    generatedImagesHeading: "तयार केलेल्या इमेज",
     generate: "माझा फ्लायर तयार करा",
     helper: "AI आजसाठी सर्वोत्तम डिजाइन निवडतो - साधारण 15 सेकंद",
     lockedTitle: "AI Lab Pro प्लानमध्ये आहे",
@@ -237,7 +261,12 @@ export default function AILabPage() {
   const [language, setLanguage] = useState<string>(store.default_language ?? "en")
   const [basket, setBasket] = useState<BasketSummary | null>(null)
   const [promptHint, setPromptHint] = useState("")
+  // Curated-hero-first: live AI image generation is an opt-in beta, OFF by default.
   const [aiImage, setAiImage] = useState(false)
+  const [basketCategory, setBasketCategory] = useState<HeroLockCategory | null>(null)
+  const [curatedHeroes, setCuratedHeroes] = useState<CuratedHero[]>([])
+  const [curatedFallback, setCuratedFallback] = useState(false)
+  const [selectedCuratedHeroId, setSelectedCuratedHeroId] = useState<string | null>(null)
   const [imageDirection, setImageDirection] = useState<AILabImageDirection>(() =>
     defaultImageDirection({ language: store.default_language ?? "en" })
   )
@@ -259,6 +288,10 @@ export default function AILabPage() {
   const text = COPY[language as keyof typeof COPY] ?? COPY.en
   const countryCode = store.country_code || "IN"
   const loading = imageGenerationStatus === "generating"
+  // The basket is authoritative for category; an explicit chip override wins over
+  // the auto-detected basket category. The user prompt never changes this.
+  const effectiveCategory: HeroLockCategory = imageDirection.category_lock ?? basketCategory ?? "MIXED_SUPERMARKET"
+  const selectedCuratedHero = getCuratedHeroById(selectedCuratedHeroId)
 
   useEffect(() => {
     setLanguage((current) => current || store.default_language || "en")
@@ -276,6 +309,48 @@ export default function AILabPage() {
   useEffect(() => {
     setGeneratedHeroes(readGeneratedHeroHistory())
   }, [])
+
+  // Auto-detect the basket's dominant supermarket category so the category chip
+  // and curated heroes default correctly (e.g. a personal-care basket -> Personal
+  // Care, not Daily Staples). Derived from the basket name on selection (no extra
+  // fetch); the full product list refines this at generate time.
+  useEffect(() => {
+    if (!basket) {
+      setBasketCategory(null)
+      setCuratedHeroes([])
+      setCuratedFallback(false)
+      setSelectedCuratedHeroId(null)
+      return
+    }
+    // The local basket draft has its products available synchronously, so derive
+    // from the full product list immediately. Saved baskets derive from the name
+    // here and are refined from products at generate time.
+    if (basket.id === AI_LAB_LOCAL_BASKET_DRAFT_ID) {
+      const localBasket = getLocalBasketDraftWithItems()
+      setBasketCategory(deriveBasketLockCategory(localBasket ?? { name: basket.name }))
+    } else {
+      setBasketCategory(deriveBasketLockCategory({ name: basket.name }))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [basket?.id])
+
+  // Match curated heroes to the effective category + occasion/theme from the
+  // prompt. Category is authoritative; the prompt only re-ranks within it. We
+  // auto-select the recommended hero but keep the user's pick if it survives.
+  useEffect(() => {
+    if (!basket) return
+    const { heroes, recommended, usedFallback } = matchCuratedHeroes({
+      category: effectiveCategory,
+      promptHint,
+      language,
+    })
+    setCuratedHeroes(heroes)
+    setCuratedFallback(usedFallback)
+    setSelectedCuratedHeroId((current) =>
+      current && heroes.some((hero) => hero.id === current) ? current : recommended?.id ?? null
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [basket?.id, effectiveCategory, promptHint, language])
 
   useEffect(() => {
     if (!loading) return
@@ -311,6 +386,11 @@ export default function AILabPage() {
   const premiumHeroImageUrl = aiImage && preview?.premiumHeroImage ? generatedHeroImageUrl : null
   const heroImageLoadFailed = Boolean(aiImage && premiumHeroImageUrl && heroPreviewImageStatus === "failed")
   const previewImageUrl = heroImageLoadFailed ? null : premiumHeroImageUrl
+  // Curated (non-AI) preview: show the selected curated hero even before the user
+  // clicks Generate, then the assembled preview image once generated.
+  const curatedPreviewUrl = !aiImage
+    ? validHeroImageUrl(preview?.result.hero_image_url) ?? selectedCuratedHero?.hero_image_url ?? null
+    : null
   const hasGeneratedHeroImage = Boolean(premiumHeroImageUrl && !heroImageLoadFailed)
   const hasAcceptedValidPremiumHero = Boolean(
     aiImage &&
@@ -378,6 +458,35 @@ export default function AILabPage() {
     setAiImage(checked)
     resetPreview()
     setError(null)
+  }
+
+  function switchToCuratedHero() {
+    // Quality guard: never force a weak AI image on the user. Drop back to the
+    // curated-hero path (selection is preserved) so Cook stays available.
+    setAiImage(false)
+    resetPreview()
+    setError(null)
+  }
+
+  function selectCuratedHero(hero: CuratedHero) {
+    setSelectedCuratedHeroId(hero.id)
+    setError(null)
+    // Switching curated hero is instant: if a curated (non-AI) preview already
+    // exists, swap its background image + matching palette live so Cook stays ready.
+    if (!aiImage) {
+      setPreview((current) =>
+        current && !current.premiumHeroImage
+          ? {
+              ...current,
+              result: {
+                ...current.result,
+                hero_image_url: hero.hero_image_url,
+                palette: hero.palette,
+              },
+            }
+          : current
+      )
+    }
   }
 
   function applySuggestion(suggestion: string) {
@@ -595,6 +704,22 @@ export default function AILabPage() {
         ...data.copy,
         palette: data.copy?.palette ?? data.palette,
         hero_image_url: heroImageUrl,
+      }
+      // Curated-hero-first: when the user has NOT opted into the AI image beta, use
+      // the selected (or recommended) curated hero as the background, with its
+      // matching palette. The AI still wrote the title/subtitle/copy above.
+      if (!effectiveAiImage) {
+        // Refine the chip from the full product list now that we have it (no
+        // explicit override is touched — effectiveCategory still prefers the chip).
+        setBasketCategory(deriveBasketLockCategory(fullBasket))
+        const category = requestImageDirection.category_lock ?? deriveBasketLockCategory(fullBasket)
+        const curated =
+          getCuratedHeroById(selectedCuratedHeroId) ??
+          matchCuratedHeroes({ category, promptHint: effectivePrompt, language: inputs.language }).recommended
+        if (curated) {
+          result.hero_image_url = curated.hero_image_url
+          result.palette = curated.palette
+        }
       }
       const nextPreview: AILabPreviewState = {
         inputs,
@@ -852,14 +977,18 @@ export default function AILabPage() {
                 <legend className="mb-1.5 text-xs font-black uppercase tracking-wide text-[#6B7280]">Category (locks the hero)</legend>
                 <div className="flex flex-wrap gap-2">
                   {HERO_CATEGORY_CHIP_OPTIONS.map((option) => {
-                    const active = imageDirection.category_lock === option.value
+                    const active = Boolean(basket) && effectiveCategory === option.value
                     return (
                       <button
                         key={option.value}
                         type="button"
                         aria-pressed={active}
                         data-testid={`ai-lab-category-${option.value}`}
-                        onClick={() => updateImageDirection({ category_lock: active ? null : option.value })}
+                        onClick={() =>
+                          updateImageDirection({
+                            category_lock: imageDirection.category_lock === option.value ? null : option.value,
+                          })
+                        }
                         className={
                           active
                             ? "rounded-[8px] border border-[#ED1648] bg-[#FFF1F3] px-3 py-1.5 text-xs font-black text-[#C8103A]"
@@ -872,7 +1001,8 @@ export default function AILabPage() {
                   })}
                 </div>
                 <p className="mt-1.5 text-[11px] font-medium text-muted-foreground">
-                  Auto-detected from your basket. Pick a category to override unclear descriptions.
+                  Auto-detected from your basket. The basket decides the category — your prompt only sets the
+                  occasion/theme. Pick a chip to override.
                 </p>
               </fieldset>
               <fieldset>
@@ -940,9 +1070,75 @@ export default function AILabPage() {
               </fieldset>
             </div>
           </div>
-          {/* Right: AI image option + preview placeholder */}
+          {/* Right: curated hero selection + preview + AI beta opt-in */}
           <div data-testid="ai-lab-hero-preview-card" className="flex flex-col gap-3 rounded-[8px] bg-[#FAFAFA] p-4">
-            <label className="flex cursor-pointer items-start gap-2.5">
+            {/* Curated-hero-first: recommended heroes are the default, production-safe path. */}
+            <section data-testid="ai-lab-curated-heroes" className="grid gap-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-black text-[#111827]">{text.curatedHeading}</h3>
+                {curatedHeroes.length ? (
+                  <span className="rounded-full bg-[#F3F4F6] px-2 py-0.5 text-[11px] font-bold text-[#4B5563]">
+                    {curatedHeroes.length}
+                  </span>
+                ) : null}
+              </div>
+              <p className="text-xs font-medium text-muted-foreground">{text.curatedSub}</p>
+              {curatedHeroes.length ? (
+                <div className="grid grid-cols-3 gap-2">
+                  {curatedHeroes.map((hero) => {
+                    const selected = selectedCuratedHeroId === hero.id
+                    return (
+                      <button
+                        key={hero.id}
+                        type="button"
+                        aria-pressed={selected}
+                        data-testid={`ai-lab-curated-hero-${hero.id}`}
+                        onClick={() => selectCuratedHero(hero)}
+                        title={hero.name}
+                        className={
+                          selected
+                            ? "relative overflow-hidden rounded-[8px] border-2 border-[#ED1648] bg-white text-left shadow-sm"
+                            : "relative overflow-hidden rounded-[8px] border border-[#E5E7EB] bg-white text-left hover:border-[#ED1648]/50"
+                        }
+                      >
+                        <div className="relative aspect-video bg-[#F3F4F6]">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={hero.preview_image_url} alt={hero.name} className="h-full w-full object-cover" />
+                          {hero.recommended ? (
+                            <span className="absolute left-1 top-1 rounded-full bg-[#ED1648] px-1.5 py-0.5 text-[9px] font-black uppercase text-white">
+                              {text.recommendedBadge}
+                            </span>
+                          ) : null}
+                          {selected ? (
+                            <span className="absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-emerald-600 text-white">
+                              <CheckCircle2 className="size-3" aria-hidden />
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="line-clamp-2 px-1.5 py-1 text-[10px] font-bold leading-tight text-[#374151]">
+                          {language === "mr" ? hero.name_mr : hero.name}
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-[8px] border border-dashed border-[#D1D5DB] bg-white p-3 text-xs font-semibold text-muted-foreground">
+                  {text.curatedEmpty}
+                </div>
+              )}
+              {curatedFallback ? (
+                <p
+                  data-testid="ai-lab-curated-fallback-note"
+                  className="rounded-[8px] border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-900"
+                >
+                  {text.curatedFallbackMsg}
+                </p>
+              ) : null}
+            </section>
+
+            {/* AI image generation is an opt-in beta, not the default path. */}
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-[8px] border border-[#E5E7EB] bg-white p-2.5">
               <input
                 type="checkbox"
                 checked={aiImage}
@@ -974,6 +1170,20 @@ export default function AILabPage() {
                   ) : null}
                 </>
               ) : null}
+              {!aiImage && curatedPreviewUrl ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={curatedPreviewUrl}
+                    alt="Selected curated hero preview"
+                    data-testid="ai-lab-curated-hero-image"
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#111827]/85 px-2.5 py-1 text-xs font-black text-white shadow-sm">
+                    {selectedCuratedHero ? (language === "mr" ? selectedCuratedHero.name_mr : selectedCuratedHero.name) : "Curated hero"}
+                  </div>
+                </>
+              ) : null}
               {aiImage && imageGenerationStatus === "generating" ? (
                 <div data-testid="ai-lab-hero-generating" className="absolute inset-0 z-20 grid place-items-center bg-[#FFF7F7]/90 p-4 text-center backdrop-blur-[2px]">
                   <div data-testid="ai-lab-reveal-skeleton" className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.92)_0%,rgba(237,22,72,0.14)_45%,rgba(255,255,255,0.82)_100%)] opacity-95 animate-pulse" />
@@ -988,7 +1198,7 @@ export default function AILabPage() {
                 <div data-testid="ai-lab-hero-error" className="absolute inset-0 z-20 grid place-items-center bg-red-50 p-4 text-center text-sm font-bold text-red-800">
                   {error ?? AI_IMAGE_GENERATION_ERROR}
                 </div>
-              ) : !previewImageUrl ? (
+              ) : !previewImageUrl && !curatedPreviewUrl ? (
                 <div data-testid="ai-lab-hero-preview-placeholder" className="grid h-full place-items-center border-2 border-dashed border-muted-foreground/25 px-3 text-center text-xs font-semibold text-muted-foreground">
                   {aiImage ? text.aiImageOn : text.aiImageOff}
                 </div>
@@ -1020,6 +1230,17 @@ export default function AILabPage() {
                     </Button>
                   ) : null}
                   {hasMultipleHeroVersions ? <span className="inline-flex items-center rounded-full bg-[#F3F4F6] px-2.5 text-xs font-bold text-[#4B5563]">{heroHistory.length} versions</span> : null}
+                  {aiImage ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      data-testid="ai-lab-use-curated-instead"
+                      onClick={switchToCuratedHero}
+                    >
+                      Use curated hero instead
+                    </Button>
+                  ) : null}
                 </div>
                 {hasGeneratedHeroImage ? (
                   <div className="rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
@@ -1121,9 +1342,10 @@ export default function AILabPage() {
 
       <section className="rounded-[8px] border border-[#E5E7EB] bg-white p-5 shadow-sm">
         <div className="mb-4">
-          <h2 className="text-lg font-black text-[#111827]">Generated Images</h2>
+          <h2 className="text-lg font-black text-[#111827]">{text.generatedImagesHeading}</h2>
           <p className="mt-1 text-sm font-semibold text-muted-foreground">
-            Your recent AI hero images. Reuse one or generate another version.
+            Your recent custom AI (Beta) hero images. Reuse one or generate another version. Separate from the
+            curated heroes above.
           </p>
         </div>
         {generatedHeroes.length ? (

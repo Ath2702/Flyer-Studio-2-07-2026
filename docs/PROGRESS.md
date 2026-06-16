@@ -1,6 +1,26 @@
 # Progress
 
-Last updated: 2026-06-15
+Last updated: 2026-06-16
+
+## AI Lab Production-Safe Curated-Hero-First Flow - 2026-06-16
+
+Problem: live AI hero generation was the default path but its quality is inconsistent and can make a flyer look worse (generic/weak image, wrong locked category — e.g. a personal-care + Valentine prompt still locking Daily Staples).
+
+Change: curated hero templates are now the default, production-safe path. Live AI image generation is an opt-in Beta, OFF by default.
+
+- New `lib/ai-lab/curated-heroes.ts`: a self-contained curated hero library with guaranteed coverage (>=3 heroes) for personal care, snacks, daily staples, cleaning, fresh produce, dairy/breakfast, beverages, mixed hypermarket; festival grocery shipped as a theme on mixed. `matchCuratedHeroes()` is category-strict (a personal-care basket only ever returns personal-care heroes) and re-ranks within the category by occasion detected from the prompt (Valentine, festival, monsoon, summer, match, weekend, school). Returns 3–6 options + a recommended hero + a matching palette. Hero image URLs use the existing deterministic `heroImage()` source — no live AI call.
+- `lib/ai-lab/prompt-builder.ts`: exported `deriveBasketLockCategory()` (and `mapDominantToLock`) so the AI Lab category chip auto-selects the basket's dominant supermarket category. The user prompt is never an input to category derivation, so an occasion like "Valentine's Day" cannot flip a personal-care basket to a grocery hero.
+- `app/(app)/ai-lab/page.tsx`: category chip auto-selects from the basket; a "Recommended heroes" panel shows matched curated heroes (best auto-selected, user can switch); the AI checkbox is relabeled **Generate custom AI hero image (Beta)** with helper "Best for experimentation. Curated heroes are more reliable for production flyers." and stays OFF by default; the curated hero drives the preview + Cook (image + matching palette); the AI Beta path keeps the QA checklist + "Regenerate cleaner" chips and adds a "Use curated hero instead" escape hatch; "Recommended heroes" and "Generated Images" are separate sections.
+- Controlled-overlay behaviour preserved: curated heroes are text-free backgrounds and the assembled flyer keeps the app-rendered hero overlay off, so there is no duplicate overlay and Marathi/Hindi titles stay app-rendered.
+
+Verification:
+
+- `npx tsc --noEmit` passed.
+- `npm run test -- "app/(app)/ai-lab" "components/ai-lab" "lib/ai-lab"` passed: 18 files / 157 tests.
+- `npm run test` passed: 84 files / 569 tests.
+- `npm run build` passed (33 static pages; `/ai-lab` route built). One transient stale-`.next` collect-page-data error cleared on a clean retry.
+
+Artifacts: `artifacts/ai-lab-curated-hero-first-flow/` (`qa-results.json`, `MANUAL-QA.md`). Pixel screenshots require a live authenticated Pro session and are captured manually per `MANUAL-QA.md`.
 
 ## AI Hero Category + Language Lock - 2026-06-15
 

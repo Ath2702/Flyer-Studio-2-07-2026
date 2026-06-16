@@ -62,6 +62,23 @@ This repository contains the `shelfsnap` Next.js app for Flyer Studio, a templat
 - Do not upload 4:3, square, or portrait hero images because they will crop or look oversized in the flyer hero zone.
 - Image generation prompt rule: "Create exactly one standalone 16:9 landscape supermarket flyer hero image. No store name, no phone, no address, no product grid, no footer. Keep important title/text inside the center-safe area with enough top/bottom margin."
 
+## AI Lab Curated-Hero-First Flow (2026-06-16)
+
+- The default AI Lab path is **curated-hero-first**, not live AI image generation. On basket select:
+  detect the dominant supermarket category, show 3–6 matching curated hero templates, auto-select the
+  best, and use curated hero image + basket products + AI-generated title/copy + matching palette, then
+  Cook into the editor. No live AI image call is required.
+- Curated heroes come from a self-contained, category-matched library (`lib/ai-lab/curated-heroes.ts`)
+  with guaranteed coverage for personal care, snacks, daily staples, cleaning, fresh produce,
+  dairy/breakfast, beverages, mixed hypermarket; festival grocery is a theme on mixed. Matching is
+  category-strict and re-ranks within the category by occasion detected from the prompt.
+- The basket decides the category; the prompt decides only occasion/theme/mood
+  (`deriveBasketLockCategory` in `lib/ai-lab/prompt-builder.ts`). A personal-care basket auto-selects
+  Personal Care even when the prompt is "Valentine's Day" — never Daily Staples.
+- Live AI image generation is an opt-in **Beta**, OFF by default (`Generate custom AI hero image (Beta)`).
+  A `Use curated hero instead` action keeps the curated fallback obvious; users are never forced onto a
+  weak AI image.
+
 ## AI Lab Premium Image Rule
 
 - AI Lab premium image generation must produce only standalone 16:9 supermarket flyer hero/header images.

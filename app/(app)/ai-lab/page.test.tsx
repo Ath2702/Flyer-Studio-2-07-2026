@@ -495,7 +495,11 @@ describe("AI Lab preview-first hero workflow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Generate Hero Image" }))
 
     expect(await screen.findByText("Generated Images")).toBeInTheDocument()
-    expect(screen.getByText("Your recent AI hero images. Reuse one or generate another version.")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Your recent custom AI (Beta) hero images. Reuse one or generate another version. Separate from the curated heroes above."
+      )
+    ).toBeInTheDocument()
     expect(screen.getByTestId("ai-lab-history-card")).toHaveTextContent("holi special offer")
     expect(screen.getByTestId("ai-lab-history-card")).toHaveTextContent("Generated")
     expect(screen.getByTestId("ai-lab-history-image")).toHaveAttribute("src", "data:image/jpeg;base64,thumb")
@@ -672,11 +676,13 @@ describe("AI Lab preview-first hero workflow", () => {
     expect(screen.queryByText("Accepted")).not.toBeInTheDocument()
     expect(screen.queryByTestId("ai-lab-generated-hero-preview")).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Generate Another Version" })).not.toBeInTheDocument()
-    expect(screen.getByTestId("ai-lab-hero-preview-placeholder")).toHaveTextContent("Free background (no AI image)")
+    // Curated-hero-first: turning the AI beta off drops back to the auto-selected
+    // curated hero (not an empty free-background placeholder).
+    expect(screen.getByTestId("ai-lab-curated-hero-image")).toBeInTheDocument()
     expect(screen.getByTestId("ai-lab-history-card")).toBeInTheDocument()
   })
 
-  it("premium off can cook with the free background instead of a stale AI hero", async () => {
+  it("premium off cooks with the curated hero (not a live AI image)", async () => {
     mockSuccess("https://example.com/free-background.png")
     render(<AILabPage />)
     fireEvent.click(screen.getByTestId("select-busicuit-basket"))
@@ -686,7 +692,8 @@ describe("AI Lab preview-first hero workflow", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
     await screen.findByTestId("ai-lab-cook-into-studio")
     expect(screen.queryByTestId("ai-lab-generated-hero-preview")).not.toBeInTheDocument()
-    expect(screen.getByTestId("ai-lab-hero-preview-placeholder")).toHaveTextContent("Free background (no AI image)")
+    // The curated hero is the background on the AI-off path.
+    expect(screen.getByTestId("ai-lab-curated-hero-image")).toBeInTheDocument()
     const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body))
     expect(body.generateImage).toBe(false)
 
@@ -694,7 +701,70 @@ describe("AI Lab preview-first hero workflow", () => {
 
     await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/studio\/ai-/)))
     const [, payload] = writeAILabStudioHandoff.mock.calls[0]
-    expect(JSON.stringify(payload)).toContain("https://example.com/free-background.png")
+    // Cooked flyer uses the curated hero image, never the raw free-background mock.
+    expect(JSON.stringify(payload)).toContain("pollinations")
+    expect(JSON.stringify(payload)).not.toContain("free-background.png")
     expect(JSON.stringify(payload)).not.toContain("toggle-off-hero")
+  })
+
+  it("keeps custom AI image generation OFF by default (curated-hero-first)", () => {
+    render(<AILabPage />)
+    fireEvent.click(screen.getByTestId("select-busicuit-basket"))
+
+    expect(screen.getByTestId("ai-lab-image-toggle")).not.toBeChecked()
+    // The default action is the curated/free preview, not a live AI image.
+    expect(screen.getByRole("button", { name: "Generate Preview" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Generate Hero Image" })).not.toBeInTheDocument()
+  })
+
+  it("auto-selects the Snacks category and snack curated heroes for a biscuit basket", async () => {
+    render(<AILabPage />)
+    fireEvent.click(screen.getByTestId("select-busicuit-basket"))
+
+    expect(screen.getByTestId("ai-lab-category-SNACKS")).toHaveAttribute("aria-pressed", "true")
+    expect(screen.getByTestId("ai-lab-category-DAILY_STAPLES")).toHaveAttribute("aria-pressed", "false")
+    // At least one snack curated hero is offered and recommended.
+    expect(await screen.findByTestId("ai-lab-curated-hero-snack-party-flash-sale")).toBeInTheDocument()
+    expect(screen.queryByTestId("ai-lab-curated-hero-beauty-hygiene-premium-flash")).not.toBeInTheDocument()
+  })
+
+  it("cooks a curated hero into the editor preserving products and applying the curated palette", async () => {
+    mockSuccess("https://example.com/free-background.png")
+    render(<AILabPage />)
+    fireEvent.click(screen.getByTestId("select-busicuit-basket"))
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate Preview" }))
+    await screen.findByTestId("ai-lab-cook-into-studio")
+    fireEvent.click(screen.getByTestId("ai-lab-cook-into-studio"))
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/studio\/ai-/)))
+    const [, payload] = writeAILabStudioHandoff.mock.calls[0]
+    const serialized = JSON.stringify(payload)
+    // Basket products are preserved into the editor handoff.
+    expect(serialized).toContain("Biscuit Pack 1")
+    // The curated SNACKS palette is applied (footer bg differs from the API copy's #7F1D1D).
+    expect(serialized).toContain("#78350F")
+    // Grid + footer are app-rendered zones (not baked into the hero image).
+    const zones = (payload as { zones?: { productGrid?: unknown; footer?: unknown } }).zones
+    expect(zones?.productGrid).toBeTruthy()
+    expect(zones?.footer).toBeTruthy()
+  })
+
+  it("offers a curated-hero escape hatch on the AI beta path", async () => {
+    mockSuccess("data:image/png;base64,weak-ai-hero")
+    selectBasketAndPremiumPrompt()
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate Hero Image" }))
+    const preview = await screen.findByTestId("ai-lab-generated-hero-preview")
+    fireEvent.load(preview)
+
+    const useCurated = screen.getByTestId("ai-lab-use-curated-instead")
+    expect(useCurated).toBeInTheDocument()
+    fireEvent.click(useCurated)
+
+    // Back on the curated path: AI toggle is off and curated options are shown again.
+    expect(screen.getByTestId("ai-lab-image-toggle")).not.toBeChecked()
+    expect(screen.getByTestId("ai-lab-curated-heroes")).toBeInTheDocument()
+    expect(screen.queryByTestId("ai-lab-generated-hero-preview")).not.toBeInTheDocument()
   })
 })

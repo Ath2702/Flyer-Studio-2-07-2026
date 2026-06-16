@@ -572,7 +572,7 @@ export function defaultImageDirection(input: DirectionDefaultsInput): AILabImage
 
 // Map the existing basket-derived dominant category onto the canonical
 // supermarket category-lock used by the deterministic hero prompt builder.
-function mapDominantToLock(dominant: AILabDominantCategory): HeroLockCategory {
+export function mapDominantToLock(dominant: AILabDominantCategory): HeroLockCategory {
   switch (dominant) {
     case "beauty_personal_care":
     case "soap_shampoo_hygiene":
@@ -596,6 +596,41 @@ function mapDominantToLock(dominant: AILabDominantCategory): HeroLockCategory {
       // festival_grocery, monsoon_essentials, mixed_hypermarket
       return "MIXED_SUPERMARKET"
   }
+}
+
+/**
+ * Auto-detect the canonical supermarket category-lock for a basket using only
+ * the basket name + product names (no AI, no live network). Used to default the
+ * AI Lab category chip so a personal-care basket selects PERSONAL_CARE instead of
+ * the previous fallback that drifted to DAILY_STAPLES. The user can still override
+ * the chip; raw user prompt text never reaches this derivation, so an occasion
+ * such as "Valentine's Day" cannot flip a personal-care basket to a grocery hero.
+ */
+export function deriveBasketLockCategory(
+  basket: { name?: string | null; items?: Array<{ product_name: string }> } | null | undefined
+): HeroLockCategory {
+  if (!basket) return "MIXED_SUPERMARKET"
+  const recipe = detectBasketCategoryRecipe({
+    basket: {
+      id: "",
+      store_id: "",
+      name: basket.name ?? "",
+      created_at: "",
+      preview_image_url: null,
+      items: (basket.items ?? []).map((item, index) => ({
+        id: `derive-${index}`,
+        basket_id: "",
+        position: index,
+        product_name: item.product_name,
+        price: null,
+        mrp: null,
+        unit: null,
+        image_url: null,
+        image_bank_id: null,
+      })),
+    },
+  })
+  return mapDominantToLock(recipe.dominantCategory)
 }
 
 export function normalizeImageDirection(

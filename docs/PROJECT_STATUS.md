@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-06-15
+Last updated: 2026-06-16
 
 ## New Session Read-First Rule
 
@@ -12,6 +12,30 @@ For every new Codex or Claude session, read these files before changing code or 
 - `docs/PROGRESS.md`
 
 `docs/PROJECT_STATUS.md` is the detailed completed-work ledger. `docs/PROGRESS.md` is the shorter rolling summary for current state, latest verification, next work, and handoff notes.
+
+## AI Lab Curated-Hero-First Rule (2026-06-16)
+
+- For MVP/public launch, **live AI hero image generation is NOT the default path**. The default,
+  production-safe flow is: detect basket category → show 3–6 matching curated hero templates →
+  auto-select the best → use curated hero image + basket products + AI-generated title/copy + matching
+  palette → Cook into Flyer Studio. This works without any live AI image call.
+- Live AI image generation is an **opt-in Beta**, OFF by default. Checkbox label:
+  `Generate custom AI hero image (Beta)`; helper: `Best for experimentation. Curated heroes are more
+  reliable for production flyers.` When a custom AI image is weak/broken, a `Use curated hero instead`
+  escape hatch keeps the curated fallback obvious; the user is never forced to use a bad AI image.
+- **The basket decides the category; the prompt only decides occasion/theme/mood.**
+  `deriveBasketLockCategory()` (`lib/ai-lab/prompt-builder.ts`) auto-selects the chip from the basket's
+  dominant supermarket category. A personal-care basket selects Personal Care (never Daily Staples) even
+  when the prompt says "Valentine's Day". The user can manually override the chip.
+- Curated hero matching (`lib/ai-lab/curated-heroes.ts`, `matchCuratedHeroes()`) is **category-strict**:
+  a personal-care basket never returns staples/snacks/monsoon heroes; a snacks basket never returns a
+  beauty hero. Within the category, options re-rank by occasion detected from the prompt. Minimum
+  coverage is guaranteed (>=3 heroes) for personal care, snacks, daily staples, cleaning, fresh produce,
+  dairy/breakfast, beverages, mixed hypermarket; festival grocery is a theme on mixed. Under-covered
+  categories fall back to flagged mixed heroes — no automatic live AI.
+- Curated heroes are text-free backgrounds; the app-rendered hero overlay stays controlled (off by
+  default) so there is no duplicate overlay and Marathi/Hindi titles are app-rendered, not baked into the
+  image.
 
 ## Inventory-First Price Memory Rule (2026-06-15)
 

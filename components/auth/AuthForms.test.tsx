@@ -57,7 +57,7 @@ describe("auth forms", () => {
 
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "owner@example.com" } })
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } })
-    fireEvent.click(screen.getByRole("button", { name: /sign in/i }))
+    fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }))
 
     expect(await screen.findByText("Connection error. Please refresh and try again.")).toBeInTheDocument()
     expect(window.location.href).toBe("http://localhost/")
@@ -76,7 +76,7 @@ describe("auth forms", () => {
 
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "owner@example.com" } })
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } })
-    fireEvent.click(screen.getByRole("button", { name: /sign in/i }))
+    fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }))
 
     await waitFor(() => {
       expect(signInWithPassword).toHaveBeenCalledWith({

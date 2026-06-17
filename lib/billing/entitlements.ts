@@ -10,6 +10,7 @@ export type EntitlementState = {
   clean_exports_limit: number | "unlimited"
   watermarked_exports_used: number
   watermarked_exports_limit: number | "unlimited"
+  flyersCount?: number
 }
 
 export type Entitlements = {
@@ -31,12 +32,12 @@ export const BILLING_ENTITLEMENT_STORAGE_KEY = "alphenta_demo_billing_entitlemen
 export const BILLING_ENTITLEMENT_CHANGED_EVENT = "billing-entitlements-changed"
 export const AI_LAB_ENABLED_PLANS: PlanId[] = ["pro"]
 
-export const CLEAN_EXPORT_STARTER_MESSAGE = "Clean export is available on Growth and Pro. Your free plan exports include a watermark."
-export const STARTER_WATERMARK_LIMIT_MESSAGE = "Free exports include a Flyer Studio watermark."
+export const CLEAN_EXPORT_STARTER_MESSAGE = "Clean export is enabled on all plans. Starter plan is limited to 5 customized templates."
+export const STARTER_WATERMARK_LIMIT_MESSAGE = "Starter plan allows up to 5 customized templates."
 export const GROWTH_CLEAN_LIMIT_MESSAGE = "You have used all 10 clean exports this month. Upgrade to Pro for unlimited exports."
 
 const PLAN_LIMITS: Record<PlanId, Pick<EntitlementState, "clean_exports_limit" | "watermarked_exports_limit">> = {
-  starter: { clean_exports_limit: 0, watermarked_exports_limit: "unlimited" },
+  starter: { clean_exports_limit: "unlimited", watermarked_exports_limit: "unlimited" },
   growth: { clean_exports_limit: 10, watermarked_exports_limit: "unlimited" },
   pro: { clean_exports_limit: "unlimited", watermarked_exports_limit: 0 },
 }
@@ -67,6 +68,7 @@ export function normalizeEntitlementState(value: Partial<EntitlementState> = {})
     clean_exports_limit: PLAN_LIMITS[plan].clean_exports_limit,
     watermarked_exports_used: cleanCount(value.watermarked_exports_used),
     watermarked_exports_limit: PLAN_LIMITS[plan].watermarked_exports_limit,
+    flyersCount: value.flyersCount,
   }
 }
 
@@ -75,16 +77,19 @@ export function getEntitlements(state: EntitlementState): Entitlements {
   const cleanRemaining = remaining(normalized.clean_exports_used, normalized.clean_exports_limit)
 
   if (normalized.plan === "starter") {
+    const count = state.flyersCount ?? 0
+    const canCreate = count < 5
     return {
       plan: "starter",
-      can_create_draft: true,
-      can_export_clean_png: false,
-      can_export_clean_pdf: false,
-      can_export_watermarked: true,
+      can_create_draft: canCreate,
+      can_export_clean_png: true,
+      can_export_clean_pdf: true,
+      can_export_watermarked: false,
       can_share_whatsapp: true,
-      watermark_required_on_preview: true,
-      watermark_required_on_export: true,
-      clean_exports_remaining: 0,
+      watermark_required_on_preview: false,
+      watermark_required_on_export: false,
+      clean_exports_remaining: "unlimited",
+      export_limit_message: canCreate ? undefined : "You have reached the limit of 5 customized templates on the Free plan. Upgrade to Growth or Pro to create more.",
     }
   }
 
@@ -163,21 +168,41 @@ export function incrementExportUsage(kind: ExportUsageKind): EntitlementState {
 
 export function useLocalEntitlements() {
   const [state, setState] = useState<EntitlementState>(() => normalizeEntitlementState())
+  const [flyersCount, setFlyersCount] = useState(0)
 
   useEffect(() => {
-    const sync = () => setState(readLocalEntitlementState())
+    const sync = async () => {
+      setState(readLocalEntitlementState())
+      try {
+        const { listUserFlyers } = await import("@/lib/flyer-db")
+        const list = await listUserFlyers()
+        setFlyersCount(list.length)
+      } catch {
+        let count = 0
+        if (typeof window !== "undefined") {
+          for (let i = 0; i < localStorage.length; i++) {
+            if (localStorage.key(i)?.startsWith("shelfsnap_flyer_zones_v1:")) {
+              count++
+            }
+          }
+        }
+        setFlyersCount(count)
+      }
+    }
     window.addEventListener(BILLING_ENTITLEMENT_CHANGED_EVENT, sync)
     window.addEventListener("storage", sync)
+    window.addEventListener("shelfsnap:flyer-history-changed", sync)
     sync()
     return () => {
       window.removeEventListener(BILLING_ENTITLEMENT_CHANGED_EVENT, sync)
       window.removeEventListener("storage", sync)
+      window.removeEventListener("shelfsnap:flyer-history-changed", sync)
     }
   }, [])
 
   return {
     state,
-    entitlements: getEntitlements(state),
+    entitlements: getEntitlements({ ...state, flyersCount }),
     setPlan: setLocalDemoPlan,
   }
 }

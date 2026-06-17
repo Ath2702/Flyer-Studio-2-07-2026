@@ -12,6 +12,8 @@ import { Card } from "@/components/ui/card"
 import { resolveHeroFallbackUrl, supabaseSlugHeroUrl } from "@/lib/template-assets"
 import { BROKEN_TEMPLATE_IMAGE_URLS_KEY, getCustomerCardImageCandidates } from "@/lib/sample-templates"
 import type { TemplateDefinition } from "@/lib/types"
+import { useLocalEntitlements } from "@/lib/billing/entitlements"
+import { toast } from "sonner"
 
 function templateThumbnailSrc(src?: string | null) {
   if (!src || src.startsWith("data:") || src.endsWith(".svg")) return src ?? undefined
@@ -38,6 +40,7 @@ export function TemplateCard({ template, priority = false }: { template: Templat
   const cardRef = useRef<HTMLAnchorElement>(null)
   const [pending, setPending] = useState(false)
   const [shouldLoadImage, setShouldLoadImage] = useState(priority)
+  const { entitlements } = useLocalEntitlements()
   // Index into the ordered image-candidate chain; `hidden` once every source fails.
   const [srcIndex, setSrcIndex] = useState(0)
   const [hidden, setHidden] = useState(false)
@@ -114,6 +117,12 @@ const currentSrc = candidates[srcIndex] ?? candidates[0]
   async function handleOpen(event: MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
     event.preventDefault()
+
+    if (!entitlements.can_create_draft) {
+      toast.error(entitlements.export_limit_message || "You have reached the limit of 5 customized templates on the Free plan. Please upgrade to customize more.")
+      return
+    }
+
     setPending(true)
     const controller = new AbortController()
     const timeoutId = window.setTimeout(() => controller.abort(), 5000)

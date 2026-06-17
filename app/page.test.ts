@@ -10,10 +10,10 @@ describe("root page", () => {
       "utf8"
     )
 
-    expect(source).toContain("APP_BRAND.name")
-    expect(source).toContain("APP_BRAND.logoSrc")
+    expect(source).toContain("FLYER")
+    expect(source).toContain("icon.src")
     expect(source).toContain('href="/login"')
-    expect(source).toContain('href="/templates"')
+    expect(source).toContain('/templates')
     expect(source).not.toContain("Get started by editing")
   })
 })

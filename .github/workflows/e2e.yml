@@ -25,10 +25,40 @@ jobs:
         run: npx playwright install --with-deps
 
       - name: Unit tests
-        run: npm run test
+        run: npm run test -- --pool=forks --maxWorkers=1
 
       - name: Build
         run: npm run build
+
+      - name: Create E2E environment
+        env:
+          E2E_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          E2E_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+          E2E_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_ROLE_KEY }}
+          E2E_SUPABASE_PROJECT_REF: ${{ secrets.E2E_SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in E2E_SUPABASE_URL E2E_SUPABASE_ANON_KEY E2E_SUPABASE_SERVICE_ROLE_KEY E2E_SUPABASE_PROJECT_REF; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::${name} GitHub secret is required for Playwright E2E. Use a dedicated Supabase test project, never production."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+          cat > .env.test <<EOF
+          NEXT_PUBLIC_APP_URL=http://localhost:3010
+          NEXT_PUBLIC_AI_LAB_ENABLED=1
+          NEXT_PUBLIC_SUPABASE_URL=${E2E_SUPABASE_URL}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY=${E2E_SUPABASE_ANON_KEY}
+          SUPABASE_SERVICE_ROLE_KEY=${E2E_SUPABASE_SERVICE_ROLE_KEY}
+          E2E_DATABASE_SAFETY_ACK=test-only
+          E2E_SUPABASE_PROJECT_REF=${E2E_SUPABASE_PROJECT_REF}
+          E2E_REAL_AI=false
+          EOF
 
       - name: E2E tests
         run: npm run test:e2e
@@ -38,5 +68,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-report
-          path: e2e/report
+          path: |
+            playwright-report
+            test-results
           if-no-files-found: ignore

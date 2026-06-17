@@ -173,7 +173,7 @@ describe("TemplateCard", () => {
     fireEvent.click(screen.getByTestId("template-card"))
 
     expect(screen.getByTestId("template-opening-loader")).toBeInTheDocument()
-    expect(screen.getByText("Opening your flyer template...")).toBeInTheDocument()
+    expect(screen.getByText("Opening template...")).toBeInTheDocument()
     expect(screen.getByRole("status")).toBeInTheDocument()
   })
 

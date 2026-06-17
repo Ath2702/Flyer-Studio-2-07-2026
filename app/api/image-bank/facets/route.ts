@@ -5,7 +5,7 @@ import { getServerSupabase } from "@/lib/supabase/server"
 // Distinct categories/brands plus the total row count, read from the full
 // image_bank table so filter dropdowns never depend on which page is loaded.
 export async function GET() {
-  const supabase = getServerSupabase()
+  const supabase = await getServerSupabase()
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
   }

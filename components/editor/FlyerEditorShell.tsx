@@ -158,7 +158,7 @@ function localDraftShouldWin(
 }
 
 function persistAILabStudioPayload(flyerId: string, payload: AILabStudioPayload) {
-  if (typeof window === "undefined" || !flyerId.startsWith("ai-")) return
+  if (typeof window === "undefined" || typeof flyerId !== "string" || !flyerId.startsWith("ai-")) return
   const products = payload.products ?? payload.basket?.items.slice(0, 15).map(aiLabBasketItemToProduct) ?? []
   try {
     localStorage.setItem(localStorageKey(flyerId), JSON.stringify(payload.zones))
@@ -170,7 +170,7 @@ function persistAILabStudioPayload(flyerId: string, payload: AILabStudioPayload)
 }
 
 function readCachedAILabStudioPayload(flyerId: string): AILabStudioPayload | null {
-  if (typeof window === "undefined" || !flyerId.startsWith("ai-")) return null
+  if (typeof window === "undefined" || typeof flyerId !== "string" || !flyerId.startsWith("ai-")) return null
   try {
     const zonesRaw = localStorage.getItem(localStorageKey(flyerId))
     const statesRaw = localStorage.getItem(productStatesKey(flyerId))
@@ -187,7 +187,7 @@ function readCachedAILabStudioPayload(flyerId: string): AILabStudioPayload | nul
 }
 
 async function readAILabStudioPayload(flyerId: string): Promise<AILabStudioPayload | null> {
-  if (typeof window === "undefined" || !flyerId.startsWith("ai-")) return null
+  if (typeof window === "undefined" || typeof flyerId !== "string" || !flyerId.startsWith("ai-")) return null
   const cachedPayload = readCachedAILabStudioPayload(flyerId)
   if (cachedPayload?.zones && Array.isArray(cachedPayload.productStates)) {
     try {
@@ -309,7 +309,7 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
       // Guard: an `ai-` flyer that already loaded must NOT fall back to the default demo
       // when a re-hydrate finds the consumed one-shot payload gone. Keep the in-memory
       // AI flyer (it still lives in the Zustand store from the first load).
-      if (flyerId.startsWith("ai-") && aiPayloadLoadedRef.current) {
+      if (typeof flyerId === "string" && flyerId.startsWith("ai-") && aiPayloadLoadedRef.current) {
         setReady(true)
         finishLoadTiming()
         return
@@ -402,7 +402,7 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
   }
 
   return (
-    <div data-testid="studio-shell" className="flex h-[calc(100dvh-64px)] min-h-0 flex-col bg-[#eef0f3] md:h-dvh">
+    <div data-testid="studio-shell" className="flex h-[calc(100dvh-64px)] min-h-0 flex-col bg-muted/40 md:h-dvh">
       <TopEditorBar title={title} onTitleChange={setTitle} />
       {externalUpdateAvailable ? (
         <div className="editor-chrome flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950">

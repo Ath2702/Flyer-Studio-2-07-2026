@@ -39,7 +39,7 @@ async function readPayload(request: Request) {
 async function authorizeFlyer(flyerId: string) {
   if (isDevPreview()) return { rateKey: `dev:${flyerId}` }
 
-  const supabase = getServerSupabase()
+  const supabase = await getServerSupabase()
   if (!supabase) return { error: "Supabase not configured" as const, status: 500 as const }
 
   const { data: userResult } = await supabase.auth.getUser()
@@ -61,8 +61,9 @@ async function authorizeFlyer(flyerId: string) {
   return { rateKey: user.id }
 }
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
-  const auth = await authorizeFlyer(params.id)
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+  const { id } = await props.params
+  const auth = await authorizeFlyer(id)
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
   if (isRateLimited(auth.rateKey)) {
@@ -73,7 +74,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if ("error" in payload) return NextResponse.json({ error: payload.error }, { status: payload.status })
 
   return NextResponse.json({
-    flyer_id: params.id,
+    flyer_id: id,
     png_url: payload.png_base64,
     pdf_url: null
   })

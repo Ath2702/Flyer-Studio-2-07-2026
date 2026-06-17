@@ -213,7 +213,7 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
         Close preview
       </button>
     ) : null}
-    <header className="editor-chrome flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white px-3 py-2 lg:flex-nowrap">
+    <header className="editor-chrome flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-2 lg:flex-nowrap">
       <div className="flex min-w-0 items-center gap-2.5">
         <button type="button" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-muted" aria-label="Back to templates" onClick={requestLeave}>
           <ArrowLeft className="size-4" aria-hidden />
@@ -225,7 +225,7 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
           <span className="hidden text-xs font-bold text-zinc-900 2xl:inline">{APP_BRAND.shortName}</span>
         </div>
         <input
-          className="min-w-0 bg-transparent text-sm font-semibold text-zinc-900 outline-none sm:w-44 lg:w-48 xl:w-52"
+          className="min-w-0 bg-transparent text-sm font-semibold text-foreground outline-none sm:w-44 lg:w-48 xl:w-52"
           value={title}
           onChange={(event) => {
             onTitleChange(event.target.value)

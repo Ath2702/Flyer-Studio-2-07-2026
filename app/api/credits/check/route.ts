@@ -4,7 +4,7 @@ import { resolveCreditsForUser } from "@/lib/credits"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 export async function GET() {
-  const supabase = getServerSupabase()
+  const supabase = await getServerSupabase()
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
   }

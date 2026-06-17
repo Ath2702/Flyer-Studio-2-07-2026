@@ -9,7 +9,7 @@ const MAX_LIMIT = 200
 const MAX_SEARCH_CANDIDATES = 3000
 
 export async function GET(request: Request) {
-  const supabase = getServerSupabase()
+  const supabase = await getServerSupabase()
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
   }

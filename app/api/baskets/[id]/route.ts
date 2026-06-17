@@ -4,7 +4,7 @@ import { MAX_ITEMS_PER_BASKET, type BasketItemInput } from "@/lib/baskets"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 async function getOwnedBasket(id: string) {
-  const supabase = getServerSupabase()
+  const supabase = await getServerSupabase()
   if (!supabase) return { error: "Supabase not configured" as const, status: 500 }
 
   const { data: userResult } = await supabase.auth.getUser()
@@ -55,8 +55,9 @@ function sanitizeItems(items: unknown): BasketItemInput[] {
   return sanitized.slice(0, MAX_ITEMS_PER_BASKET)
 }
 
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
-  const ctx = await getOwnedBasket(params.id)
+export async function GET(_request: Request, props: { params: Promise<{ id: string }> }) {
+  const { id } = await props.params
+  const ctx = await getOwnedBasket(id)
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { supabase, basket } = ctx
 
@@ -71,8 +72,9 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   return NextResponse.json({ basket: { ...basket, items: items ?? [] } })
 }
 
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
-  const ctx = await getOwnedBasket(params.id)
+export async function PUT(request: Request, props: { params: Promise<{ id: string }> }) {
+  const { id } = await props.params
+  const ctx = await getOwnedBasket(id)
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { supabase, basket } = ctx
 
@@ -122,8 +124,9 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   return NextResponse.json({ ok: true })
 }
 
-export async function DELETE(_request: Request, { params }: { params: { id: string } }) {
-  const ctx = await getOwnedBasket(params.id)
+export async function DELETE(_request: Request, props: { params: Promise<{ id: string }> }) {
+  const { id } = await props.params
+  const ctx = await getOwnedBasket(id)
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { supabase, basket } = ctx
 

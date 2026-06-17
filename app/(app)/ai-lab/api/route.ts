@@ -15,6 +15,7 @@ import {
 import { MAX_ITEMS_PER_BASKET, type BasketItem, type BasketWithItems } from "@/lib/baskets"
 import { getCurrencySymbol } from "@/lib/currency"
 import { getServerSupabase } from "@/lib/supabase/server"
+import { isAILabEnabled } from "@/lib/feature-flags"
 import type { AILabInputs } from "@/lib/ai-lab/types"
 import type { StoreCurrency, StoreProfile } from "@/lib/store-profile"
 import type { Lang, PaperSize } from "@/lib/types"
@@ -170,6 +171,11 @@ function mapStoreRowToProfile(data: Record<string, unknown> | null): StoreProfil
 }
 
 export async function POST(request: Request) {
+  // AI Lab is hidden from the public until it's ready (see lib/feature-flags.ts).
+  if (!isAILabEnabled()) {
+    return NextResponse.json({ error: "AI Lab is not available yet.", code: "feature_disabled" }, { status: 503 })
+  }
+
   const dev = isDevPreview()
 
   let supabase: SupabaseClient | null = null

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react"
 import { useState } from "react"
-import { ChevronDown, SlidersHorizontal, X } from "lucide-react"
+import { Check, ChevronDown, SlidersHorizontal, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -19,12 +19,12 @@ type ActiveFilter = {
 }
 
 const chipBase =
-  "h-8 shrink-0 rounded-[8px] border px-3 text-sm font-semibold text-[#2D3340] shadow-none transition hover:border-[#ED1648] hover:bg-white hover:text-[#ED1648]"
-const chipActive = "border-[#ED1648] bg-[#ED1648] text-white hover:border-[#ED1648] hover:bg-[#d81440] hover:text-white"
-const menuPanel = "absolute right-0 top-10 z-40 w-56 rounded-[8px] border border-[#E5E7EB] bg-white p-1 shadow-lg"
+  "h-8 shrink-0 rounded-[8px] border px-3 text-sm font-semibold text-foreground shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:border-primary hover:bg-card hover:text-primary"
+const chipActive = "border-primary bg-primary text-primary-foreground hover:border-primary hover:bg-primary/90 hover:text-primary-foreground"
+const menuPanel = "absolute right-0 top-10 z-40 w-56 rounded-[8px] border border-border bg-popover p-1 text-popover-foreground shadow-lg animate-scale-in"
 const menuItem =
-  "flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-left text-sm font-medium text-[#2D3340] transition hover:bg-[#FFF1F5] hover:text-[#ED1648]"
-const menuItemActive = "bg-[#ED1648] text-white hover:bg-[#ED1648] hover:text-white"
+  "flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-left text-sm font-medium text-foreground transition hover:bg-accent/50 hover:text-accent-foreground"
+const menuItemActive = "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground"
 
 function FilterButton({
   active,
@@ -131,7 +131,7 @@ export function CompactTemplateFilters({
                 <button type="button" role="menuitem" onClick={() => selectProduct(null)} className={cn(menuItem, !productCategory && menuItemActive)}>
                   All Products
                 </button>
-                <div className="my-1 h-px bg-[#E5E7EB]" />
+                <div className="my-1 h-px bg-border" />
                 {productCategories.map((option) => (
                   <button key={option.value} type="button" role="menuitem" onClick={() => selectProduct(option.value)} className={cn(menuItem, productCategory === option.value && menuItemActive)}>
                     {option.label}
@@ -169,10 +169,10 @@ export function CompactTemplateFilters({
                     className={cn(menuItem, campaignType === option.value && menuItemActive)}
                   >
                     {option.label}
-                    <span aria-hidden>{campaignType === option.value ? "✓" : ""}</span>
+                    {campaignType === option.value ? <Check className="size-3.5" aria-hidden /> : null}
                   </button>
                 ))}
-                <div className="my-1 h-px bg-[#E5E7EB]" />
+                <div className="my-1 h-px bg-border" />
                 <div className="px-3 py-1 text-xs font-bold text-muted-foreground">Quick Filters</div>
                 {quickFilters.map((option) => (
                   <button
@@ -184,7 +184,7 @@ export function CompactTemplateFilters({
                     className={cn(menuItem, quickFilter === option.value && menuItemActive)}
                   >
                     {option.label}
-                    <span aria-hidden>{quickFilter === option.value ? "✓" : ""}</span>
+                    {quickFilter === option.value ? <Check className="size-3.5" aria-hidden /> : null}
                   </button>
                 ))}
               </div>
@@ -196,7 +196,7 @@ export function CompactTemplateFilters({
           </label>
           <select
             id="template-language"
-            className="h-8 rounded-[8px] border border-[#E5E7EB] bg-white px-3 text-sm font-semibold text-[#2D3340] outline-none transition hover:border-[#ED1648] focus:border-[#ED1648]"
+            className="h-8 rounded-[8px] border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition hover:border-primary focus:border-primary"
             value={languageFilter}
             onChange={(event) => onLanguageChange(event.target.value)}
           >
@@ -209,21 +209,21 @@ export function CompactTemplateFilters({
 
       {activeFilters.length ? (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span className="font-semibold text-[#2D3340]">Active:</span>
+          <span className="font-semibold text-foreground">Active:</span>
           {activeFilters.map((filter) => (
             <button
               key={filter.key}
               type="button"
               onClick={filter.onRemove}
               aria-label={`Remove ${filter.label} filter`}
-              className="inline-flex h-7 items-center gap-1 rounded-[8px] border border-[#F7B7C8] bg-[#FFF1F5] px-2 font-semibold text-[#2D3340] transition hover:border-[#ED1648] hover:text-[#ED1648]"
+              className="inline-flex h-7 items-center gap-1 rounded-[8px] border border-primary/25 bg-primary/10 px-2 font-semibold text-foreground transition hover:border-primary hover:text-primary"
             >
               {filter.label}
               <X className="size-3" aria-hidden />
             </button>
           ))}
           {activeFilters.length > 1 ? (
-            <button type="button" onClick={clearAll} className="h-7 px-2 font-semibold text-[#ED1648] hover:underline">
+            <button type="button" onClick={clearAll} className="h-7 px-2 font-semibold text-primary hover:underline">
               Clear all
             </button>
           ) : null}

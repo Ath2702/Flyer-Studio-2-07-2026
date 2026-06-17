@@ -19,20 +19,30 @@ export async function saveStoreSettings(page: Page, data: E2ETestData) {
   await page.goto("/store")
   await expect(page.getByRole("heading", { name: /store settings/i })).toBeVisible()
 
-  await fillIfPresent(page.locator("#store-name"), data.updatedStoreName)
-  await fillIfPresent(page.locator("#store-phone"), data.storePhone)
-  await fillIfPresent(page.locator("#store-whatsapp"), "9876543210")
-  await fillIfPresent(page.locator("#store-address"), data.storeAddress)
-  await fillIfPresent(page.locator("#primary-color"), data.brandPrimaryColor)
-  await fillIfPresent(page.locator("#accent-color"), data.brandAccentColor)
+  const storeName = page.getByTestId("store-name")
+  await expect(storeName).toBeVisible({ timeout: 15_000 })
+  await storeName.fill(data.updatedStoreName)
+  await expect(storeName).toHaveValue(data.updatedStoreName)
 
+  await page.getByTestId("store-phone").fill(data.storePhone)
+  await page.getByTestId("store-whatsapp").fill(data.storeWhatsApp.replace(/^\+91\s?/, ""))
+  await page.getByTestId("store-address").fill(data.storeAddress)
+  await page.getByTestId("store-primary-color").fill(data.brandPrimaryColor)
+  await page.getByTestId("store-accent-color").fill(data.brandAccentColor)
+
+  if ((await storeName.inputValue()) !== data.updatedStoreName) {
+    await storeName.fill(data.updatedStoreName)
+  }
+  await expect(storeName).toHaveValue(data.updatedStoreName)
   await page.getByTestId("save-store").click()
 }
 
 export async function createBasketViaUi(page: Page, data: E2ETestData, name = data.basketTitle) {
   await page.goto("/baskets/new")
-  await expect(page.getByRole("heading", { name: /create basket/i })).toBeVisible()
-  await page.getByTestId("basket-name").fill(name)
+  await expect(page.getByRole("heading", { name: /new basket|create basket/i })).toBeVisible()
+  const basketName = page.getByTestId("basket-name")
+  await basketName.fill(name)
+  await expect(basketName).toHaveValue(name)
 
   for (let index = 0; index < 3; index += 1) {
     if (index > 0) {
@@ -43,6 +53,10 @@ export async function createBasketViaUi(page: Page, data: E2ETestData, name = da
     await page.getByTestId("product-mrp").nth(index).fill(String(data.products[index].regular_price))
   }
 
+  if ((await basketName.inputValue()) !== name) {
+    await basketName.fill(name)
+  }
+  await expect(basketName).toHaveValue(name)
   await page.getByTestId("save-basket").click()
   await expect(page).toHaveURL(/\/baskets$/)
 }

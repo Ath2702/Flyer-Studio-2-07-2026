@@ -347,7 +347,7 @@ export default function LibraryPage() {
 
   return (
     <div
-      className="space-y-4 overflow-x-hidden"
+      className="space-y-4 overflow-x-hidden animate-fade-in"
       onDragEnter={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return
         dragDepth.current += 1
@@ -399,7 +399,7 @@ export default function LibraryPage() {
         </div>
       </div>
 
-      <div className="sticky top-0 z-20 -mx-2 grid gap-2 border-y bg-background/95 px-2 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+      <div className="sticky top-0 z-20 -mx-2 grid gap-2 border-y bg-background/95 px-2 py-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex min-w-[260px] flex-1 items-center gap-2 rounded-[8px] border bg-white px-3 shadow-sm">
             <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -532,7 +532,7 @@ export default function LibraryPage() {
 
       {showUploadTarget ? (
         <Card
-          className="border-2 border-dashed border-[#ED1648]/60 bg-red-50/60 p-4 text-center"
+          className="border-2 border-dashed border-primary/60 bg-primary/10 p-4 text-center animate-rise-in"
           onClick={() => inputRef.current?.click()}
         >
           <Upload className="mx-auto mb-1 h-6 w-6 text-[#ED1648]" aria-hidden />
@@ -579,7 +579,7 @@ export default function LibraryPage() {
       {tab === "needs_details" ? (
         <NeedsDetailsList items={needsDetailsItems} />
       ) : bankLoading && visibleItems.length === 0 ? (
-        <div className={gridClass}>
+        <div className={cn(gridClass, "stagger-reveal")}>
           {Array.from({ length: displayMode === "compact" ? 24 : 12 }).map((_, idx) => (
             <div key={idx} className="rounded-[8px] border bg-white p-2">
               <div className={cn("w-full animate-pulse rounded-[6px] bg-muted", displayMode === "compact" ? "h-32" : "h-44")} />
@@ -594,7 +594,7 @@ export default function LibraryPage() {
               <h2 className="mb-2 text-sm font-black text-[#2D3340]">
                 {group.label} <span className="text-xs font-semibold text-muted-foreground">({group.items.length})</span>
               </h2>
-              <div className={gridClass}>
+              <div className={cn(gridClass, "stagger-reveal")}>
                 {group.items.map((item) => (
                   <LibraryImageCard key={item.id} item={item} displayMode={displayMode} editable={false} />
                 ))}
@@ -603,7 +603,7 @@ export default function LibraryPage() {
           ))}
         </div>
       ) : visibleItems.length > 0 ? (
-        <div className={gridClass}>
+        <div className={cn(gridClass, "stagger-reveal")}>
           {visibleItems.map((item) => (
             <LibraryImageCard key={item.id} item={item} displayMode={displayMode} editable={tab === "uploads" && item.source === "upload"} />
           ))}
@@ -644,7 +644,7 @@ function LibraryImageCard({ item, displayMode, editable }: { item: LibraryItem; 
   const missing = item.local ? needsDetails(item.local) : !item.brand || !item.category
 
   return (
-    <Card data-testid={item.source === "upload" ? "library-image" : "library-bank-image"} className="group relative overflow-visible rounded-[8px] border bg-white shadow-none">
+    <Card data-testid={item.source === "upload" ? "library-image" : "library-bank-image"} className="group relative overflow-visible rounded-[8px] border bg-card shadow-none transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10">
       <div
         className={cn(
           "relative overflow-hidden rounded-t-[8px] bg-[repeating-conic-gradient(#f4f4f5_0%_25%,#ffffff_0%_50%)] bg-[length:14px_14px]",

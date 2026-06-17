@@ -19,6 +19,33 @@ const schema = z.object({
 
 type Values = z.infer<typeof schema>;
 
+function sleep(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function waitForSupabaseAuthCookie() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!url) return;
+
+  let projectRef: string | null = null;
+  try {
+    projectRef = new URL(url).hostname.split(".")[0] ?? null;
+  } catch {
+    return;
+  }
+
+  if (!projectRef) return;
+
+  const cookieName = `sb-${projectRef}-auth-token=`;
+  const deadline = Date.now() + 2_000;
+  while (Date.now() < deadline) {
+    if (document.cookie.split("; ").some((cookie) => cookie.startsWith(cookieName))) {
+      return;
+    }
+    await sleep(50);
+  }
+}
+
 export function LoginForm() {
   const [hydrated, setHydrated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -65,6 +92,7 @@ export function LoginForm() {
       return;
     }
 
+    await waitForSupabaseAuthCookie();
     window.location.href = "/templates";
   }
 

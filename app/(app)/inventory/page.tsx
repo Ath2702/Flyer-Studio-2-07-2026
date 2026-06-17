@@ -46,7 +46,7 @@ export default function InventoryPage() {
   }
 
   return (
-    <div>
+    <div className="animate-fade-in">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-black">Inventory</h1>
@@ -63,14 +63,14 @@ export default function InventoryPage() {
       </div>
 
       {reviewOpen ? (
-        <Card className="mb-5">
+        <Card className="mb-5 animate-rise-in">
           <CardContent className="p-4">
             <ImageMatchReview products={products} onConfirm={confirmImage} />
           </CardContent>
         </Card>
       ) : null}
 
-      <Card>
+      <Card className="overflow-hidden shadow-sm">
         <CardContent className="p-0">
           <Table>
             <TableHeader>

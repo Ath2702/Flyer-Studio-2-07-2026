@@ -1,6 +1,6 @@
 "use client"
 
-import { ChangeEvent, FormEvent, useEffect, useState } from "react"
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react"
 import { AlertCircle, ImageUp, RotateCcw, Save } from "lucide-react"
 import { toast } from "sonner"
 
@@ -36,6 +36,7 @@ function fieldValue(value: string | undefined) {
 export default function StorePage() {
   const [profile, setProfile] = useState<StoreProfile>(DEFAULT_PROFILE)
   const [profileLoaded, setProfileLoaded] = useState(false)
+  const profileDirtyRef = useRef(false)
   const missingFields = getMissingStoreProfileFields(profile)
   const profileComplete = missingFields.length === 0
 
@@ -43,13 +44,14 @@ export default function StorePage() {
     setProfile(getStoreProfile())
     setProfileLoaded(true)
     void loadStoreProfileFromSupabase().then((remote) => {
-      if (!remote) return
+      if (!remote || profileDirtyRef.current) return
       const merged = saveStoreProfile(remote)
       setProfile(merged)
-    })
+    }).catch(() => {})
   }, [])
 
   function update<K extends keyof StoreProfile>(key: K, value: StoreProfile[K]) {
+    profileDirtyRef.current = true
     setProfile((current) => ({ ...current, [key]: value }))
   }
 
@@ -85,7 +87,7 @@ export default function StorePage() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto flex max-w-5xl flex-col gap-5">
+    <form onSubmit={handleSubmit} className="stagger-reveal mx-auto flex max-w-5xl flex-col gap-5">
       <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-black">Store Settings</h1>
         <p className="text-sm text-muted-foreground">Your profile auto-fills flyer headers, footers, colors, and defaults.</p>
@@ -101,7 +103,7 @@ export default function StorePage() {
         </Alert>
       ) : null}
 
-      <Card>
+      <Card className="shadow-sm transition-shadow duration-300 hover:shadow-md">
         <CardHeader>
           <CardTitle>Store Identity</CardTitle>
         </CardHeader>
@@ -152,7 +154,7 @@ export default function StorePage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="shadow-sm transition-shadow duration-300 hover:shadow-md">
         <CardHeader>
           <CardTitle>Contact Info</CardTitle>
         </CardHeader>
@@ -215,7 +217,7 @@ export default function StorePage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="shadow-sm transition-shadow duration-300 hover:shadow-md">
         <CardHeader>
           <CardTitle>Brand Colors</CardTitle>
         </CardHeader>
@@ -243,7 +245,7 @@ export default function StorePage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="shadow-sm transition-shadow duration-300 hover:shadow-md">
         <CardHeader>
           <CardTitle>Defaults</CardTitle>
         </CardHeader>
@@ -294,7 +296,7 @@ export default function StorePage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="shadow-sm transition-shadow duration-300 hover:shadow-md">
         <CardHeader>
           <CardTitle>Disclaimer Text</CardTitle>
         </CardHeader>

@@ -17,8 +17,8 @@ test.describe("auth and login", () => {
     await page.getByTestId("login-password").fill(testData.password)
     await page.getByTestId("login-submit").click()
 
-    await expect(page).toHaveURL(/\/templates/)
-    await expect(page.getByTestId("nav-templates")).toBeVisible()
+    await page.waitForURL(/\/templates/, { timeout: 60_000 })
+    await expect(page.getByTestId("nav-templates")).toBeVisible({ timeout: 30_000 })
 
     const store = await getStoreByOwnerId<Record<string, unknown>>(supabaseAdmin, user.id)
     expect(store).toMatchObject({

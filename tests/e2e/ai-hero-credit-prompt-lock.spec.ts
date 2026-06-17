@@ -29,6 +29,9 @@ const mockedCopy = {
   recommended_layout: "uniform-grid",
 }
 
+const transparentPngDataUrl =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII="
+
 test.describe("AI hero generation credit and prompt lock", () => {
   test("mocks AI provider by default and verifies basket/category data is sent to the AI route", async ({
     page,
@@ -48,7 +51,7 @@ test.describe("AI hero generation credit and prompt lock", () => {
         contentType: "application/json",
         body: JSON.stringify({
           copy: mockedCopy,
-          heroImageUrl: "data:image/png;base64,e2e-hero",
+          heroImageUrl: transparentPngDataUrl,
           heroImagePrompt:
             "Create a 16:9 Indian supermarket daily-staples hero with atta, rice, dal and oil. No cosmetics, jewellery, electronics or fashion.",
           palette: mockedCopy.palette,

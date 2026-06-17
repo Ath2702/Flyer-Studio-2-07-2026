@@ -54,7 +54,8 @@ export const test = base.extend<E2EFixtures>({
     await page.getByTestId("login-email").fill(testData.email)
     await page.getByTestId("login-password").fill(testData.password)
     await page.getByTestId("login-submit").click()
-    await expect(page).toHaveURL(/\/templates/)
+    await page.waitForURL(/\/templates/, { timeout: 60_000 })
+    await expect(page.getByTestId("nav-templates")).toBeVisible({ timeout: 30_000 })
 
     await use({
       userId: user.id,

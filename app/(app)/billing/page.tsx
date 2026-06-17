@@ -112,7 +112,7 @@ const PLANS: Plan[] = [
 ]
 
 function formatInr(value: number) {
-  return `₹${value.toLocaleString("en-IN")}`
+  return `Rs. ${value.toLocaleString("en-IN")}`
 }
 
 function getSavings(plan: Plan, period: Period) {
@@ -140,8 +140,8 @@ export default function BillingPage() {
   const currentPlan = entitlements.plan
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <div className="flex flex-col gap-2 text-center">
+    <div className="mx-auto max-w-6xl animate-fade-in">
+      <div className="flex flex-col gap-2 text-center animate-rise-in">
         <h1 className="text-4xl font-black">Pick a plan</h1>
         <p className="text-sm text-muted-foreground">
           Visual pricing preview only. Payment and subscription collection are not connected yet.
@@ -149,7 +149,7 @@ export default function BillingPage() {
       </div>
 
       {showDemoSwitcher ? (
-        <div className="mx-auto mt-6 max-w-xl rounded-lg border border-dashed bg-card p-4 text-center">
+        <div className="mx-auto mt-6 max-w-xl rounded-lg border border-dashed bg-card p-4 text-center shadow-sm animate-rise-in">
           <div className="text-sm font-black">Demo plan switcher - payment not connected</div>
           <p className="mt-1 text-xs text-muted-foreground">Use this for local QA of watermark and export limits.</p>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
@@ -170,7 +170,7 @@ export default function BillingPage() {
       ) : null}
 
       <div className="mt-8 flex justify-center">
-        <div role="tablist" aria-label="Billing period" className="flex flex-wrap gap-2 rounded-full border bg-card p-1">
+        <div role="tablist" aria-label="Billing period" className="flex flex-wrap gap-2 rounded-full border bg-card p-1 shadow-sm">
           {PERIODS.map((p) => {
             const active = p.key === period
             return (
@@ -182,7 +182,7 @@ export default function BillingPage() {
                 onClick={() => setPeriod(p.key)}
                 className={cn(
                   "flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
-                  active ? "bg-foreground text-background shadow" : "text-muted-foreground hover:text-foreground"
+                  active ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
                 )}
               >
                 {p.label}
@@ -197,7 +197,7 @@ export default function BillingPage() {
         </div>
       </div>
 
-      <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
+      <div className="stagger-reveal mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
         {PLANS.map((plan) => {
           const price = plan.prices[period]
           const savings = getSavings(plan, activePeriod)
@@ -210,7 +210,7 @@ export default function BillingPage() {
           const showGrowthUsage = plan.id === "growth" && isCurrent
 
           return (
-            <Card key={plan.id} className={cn("relative h-full", (plan.highlight || isCurrent) && "overflow-visible pt-6", ringClass)}>
+            <Card key={plan.id} className={cn("relative h-full transition-all duration-300 hover:-translate-y-1 hover:shadow-lg", (plan.highlight || isCurrent) && "overflow-visible pt-6", ringClass)}>
               {topBadgeText ? (
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                   <Badge className={cn("px-3", topBadgeClass)}>{topBadgeText}</Badge>

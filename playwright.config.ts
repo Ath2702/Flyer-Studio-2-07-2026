@@ -9,6 +9,8 @@ if (existsSync(envPath)) {
   dotenv.config({ path: envPath, override: true })
 }
 
+process.env.NEXT_PUBLIC_AI_LAB_ENABLED ??= "1"
+
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3010"
 const parsedBaseUrl = new URL(BASE_URL)
 const port = parsedBaseUrl.port || "3010"
@@ -22,7 +24,7 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  workers: 1,
   globalSetup: "./tests/helpers/global-setup.ts",
   reporter: [
     ["list"],

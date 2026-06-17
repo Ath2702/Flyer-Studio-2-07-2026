@@ -136,7 +136,7 @@ function FlyerCard({ flyer }: { flyer: FlyerListItem }) {
 
   return (
     <Card
-      className="overflow-hidden rounded-lg"
+      className="overflow-hidden rounded-lg transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10"
       data-flyer-source={SHOW_DEV_DIAGNOSTICS ? diagnostics?.source ?? flyer.source : undefined}
       data-flyer-id={SHOW_DEV_DIAGNOSTICS ? flyer.id : undefined}
       data-template-slug={SHOW_DEV_DIAGNOSTICS ? flyer.template_slug ?? undefined : undefined}
@@ -233,7 +233,7 @@ export default function FlyersPage() {
     return (
       <div className="space-y-6">
         <FlyersHeader />
-        <div className="p-2 text-sm text-muted-foreground">Loading your flyers...</div>
+        <div className="p-2 text-sm text-muted-foreground animate-fade-in">Loading your flyers...</div>
       </div>
     )
   }
@@ -244,7 +244,7 @@ export default function FlyersPage() {
         <FlyersHeader>
           <FlyerFilterTabs activeFilter={activeFilter} counts={filterCounts} onChange={setActiveFilter} />
         </FlyersHeader>
-        <div className="mx-auto grid max-w-lg place-items-center gap-4 py-16 text-center">
+        <div className="mx-auto grid max-w-lg place-items-center gap-4 py-16 text-center animate-rise-in">
           <div className="flex size-14 items-center justify-center rounded-full bg-[#ED1648]/10 text-[#ED1648]">
             <FileText className="size-7" aria-hidden />
           </div>
@@ -271,7 +271,7 @@ export default function FlyersPage() {
         <FlyerFilterTabs activeFilter={activeFilter} counts={filterCounts} onChange={setActiveFilter} />
       </FlyersHeader>
       {filteredFlyers.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="stagger-reveal grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {filteredFlyers.map((flyer) => (
             <FlyerCard key={flyer.id} flyer={flyer} />
           ))}
@@ -303,8 +303,8 @@ function FlyerFilterTabs({
             className={cn(
               "rounded-full border px-3 py-1.5 text-sm font-bold transition",
               active
-                ? "border-[#ED1648] bg-[#ED1648] text-white shadow-sm"
-                : "border-zinc-200 bg-white text-zinc-700 hover:border-[#ED1648]/40 hover:bg-[#ED1648]/5 hover:text-[#C70F39]"
+                ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
             )}
             aria-pressed={active}
             onClick={() => onChange(filter.id)}
@@ -319,7 +319,7 @@ function FlyerFilterTabs({
 
 function FilteredEmptyState({ message }: { message: string }) {
   return (
-    <div className="rounded-lg border border-dashed bg-white p-8 text-center">
+    <div className="rounded-lg border border-dashed bg-card p-8 text-center animate-rise-in">
       <p className="text-sm font-bold text-muted-foreground">{message}</p>
     </div>
   )

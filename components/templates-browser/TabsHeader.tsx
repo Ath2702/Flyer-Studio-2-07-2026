@@ -12,17 +12,23 @@ interface TabsHeaderProps {
 
 export function TabsHeader({ activeTab, onChange }: TabsHeaderProps) {
   return (
-    <div className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-[8px] bg-muted p-1">
+    <div className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-[8px] border bg-card p-1 shadow-sm">
       <button
         type="button"
-        className={cn("rounded-[8px] px-3 py-2 text-sm font-semibold", activeTab === "templates" ? "bg-background shadow-sm" : "text-muted-foreground")}
+        className={cn(
+          "rounded-[8px] px-3 py-2 text-sm font-semibold transition-all duration-200",
+          activeTab === "templates" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground"
+        )}
         onClick={() => onChange("templates")}
       >
         Templates
       </button>
       <button
         type="button"
-        className={cn("rounded-[8px] px-3 py-2 text-sm font-semibold", activeTab === "flyers" ? "bg-background shadow-sm" : "text-muted-foreground")}
+        className={cn(
+          "rounded-[8px] px-3 py-2 text-sm font-semibold transition-all duration-200",
+          activeTab === "flyers" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground"
+        )}
         onClick={() => onChange("flyers")}
       >
         My Flyers

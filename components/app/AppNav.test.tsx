@@ -25,4 +25,17 @@ describe("DesktopAppSidebar", () => {
     const labels = screen.getAllByRole("link").map((link) => link.textContent)
     expect(labels).toEqual(["AI Lab", "Templates", "Baskets", "Inventory", "Library", "My Flyers", "Store", "Billing"])
   })
+
+  it("hides the AI Lab link when the feature is disabled", () => {
+    vi.stubEnv("NEXT_PUBLIC_AI_LAB_ENABLED", "")
+    vi.stubEnv("NEXT_PUBLIC_DEV_PREVIEW", "")
+    try {
+      render(<DesktopAppSidebar />)
+      const labels = screen.getAllByRole("link").map((link) => link.textContent)
+      expect(labels).not.toContain("AI Lab")
+      expect(labels).toEqual(["Templates", "Baskets", "Inventory", "Library", "My Flyers", "Store", "Billing"])
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 })

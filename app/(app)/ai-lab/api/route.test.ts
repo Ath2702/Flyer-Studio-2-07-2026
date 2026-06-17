@@ -97,6 +97,14 @@ describe("/ai-lab/api POST", () => {
     vi.clearAllMocks()
   })
 
+  it("returns 503 when AI Lab is disabled (hidden from the public)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AI_LAB_ENABLED", "")
+    vi.stubEnv("NEXT_PUBLIC_DEV_PREVIEW", "")
+    const res = await POST(postRequest({ basketId: "ai-lab-local-basket-draft", items }))
+    expect(res.status).toBe(503)
+    expect((await res.json()).code).toBe("feature_disabled")
+  })
+
   it("rejects unauthenticated requests with 401", async () => {
     vi.mocked(getServerSupabase).mockReturnValue(fakeSupabase(null) as never)
     const res = await POST(postRequest({ basketId: "ai-lab-local-basket-draft", items }))

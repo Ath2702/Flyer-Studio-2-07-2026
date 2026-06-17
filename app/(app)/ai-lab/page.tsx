@@ -897,13 +897,13 @@ export default function AILabPage() {
   if (!entitlement.canAccess) {
     return (
       <div className="mx-auto flex max-w-5xl flex-col gap-6">
-        <section className="rounded-[8px] border bg-white p-8 shadow-sm">
+        <section className="rounded-[8px] border bg-card p-8 shadow-sm">
           <div className="flex items-start gap-4">
-            <div className="grid size-11 shrink-0 place-items-center rounded-[8px] bg-[#FFF1F3] text-[#ED1648]">
+            <div className="grid size-11 shrink-0 place-items-center rounded-[8px] bg-[#FFF1F3] text-[#ED1648] dark:bg-[#ED1648]/10 dark:text-rose-500">
               <Lock className="size-5" aria-hidden />
             </div>
             <div>
-              <h1 className="text-2xl font-black text-[#111827]">{text.lockedTitle}</h1>
+              <h1 className="text-2xl font-black text-foreground">{text.lockedTitle}</h1>
               <p className="mt-2 max-w-2xl text-sm font-medium text-muted-foreground">{text.lockedBody}</p>
             </div>
           </div>

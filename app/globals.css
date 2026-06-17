@@ -71,6 +71,12 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Safe CSS-only smooth scroll. Replaces the dropped locomotive-scroll provider
+     from intern PR #2 without any JS dependency. Only animates programmatic/anchor
+     scrolls; wheel scrolling and studio canvas drag are unaffected. */
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 body.export-rendering .selection-chrome {
@@ -363,6 +369,9 @@ body.flyer-previewing [data-testid="canvas-scroll-container"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .flying-flyer,
   .loading-track span,
   .animate-page-enter,

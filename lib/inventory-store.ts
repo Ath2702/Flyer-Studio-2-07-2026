@@ -24,6 +24,12 @@ function dispatchInventoryChanged() {
   }
 }
 
+// The owner's saved inventory only (no sample/demo base merged in). Used by CSV
+// import so a fresh import writes exactly the imported rows.
+export function readStoredInventoryProducts(): Product[] {
+  return readStoredProducts()
+}
+
 export function getInventoryProducts(baseProducts: Product[]): Product[] {
   const stored = readStoredProducts()
   if (!stored.length) return baseProducts

@@ -160,6 +160,7 @@ export function SignupForm() {
             return (
               <Input
                 id="storeName"
+                data-testid="signup-store-name"
                 type="text"
                 placeholder="GreenBasket Supermarket"
                 autoComplete="organization"
@@ -184,6 +185,7 @@ export function SignupForm() {
             return (
               <Input
                 id="email"
+                data-testid="signup-email"
                 type="email"
                 placeholder="you@yourstore.com"
                 autoComplete="email"
@@ -214,6 +216,7 @@ export function SignupForm() {
               <div className="relative">
                 <Input
                   id="password"
+                  data-testid="signup-password"
                   type={showPassword ? "text" : "password"}
                   placeholder="At least 8 characters"
                   autoComplete="new-password"
@@ -277,6 +280,7 @@ export function SignupForm() {
 
       <button
         type="button"
+        data-testid="signup-submit"
         onClick={() => void handleSubmit(onSubmit)()}
         className={buttonVariants({ className: "h-12 w-full text-base font-semibold shadow-md transition-all hover:scale-[1.02]" })}
         disabled={submitting}

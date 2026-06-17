@@ -41,10 +41,10 @@ export function TemplateCard({ template, priority = false }: { template: Templat
   // Index into the ordered image-candidate chain; `hidden` once every source fails.
   const [srcIndex, setSrcIndex] = useState(0)
   const [hidden, setHidden] = useState(false)
-  const languageLabel = template.language_label ?? (template.language === "mr" ? "मराठी" : "English")
+  const languageLabel = template.language_label ?? (template.language === "mr" ? "Marathi" : "English")
 
   const heroFallbackUrl = resolveHeroFallbackUrl(template.hero_source)
-  // Convention URL: header-images/<slug>.png — lets a hero be swapped by upload only.
+  // Convention URL: header-images/<slug>.png lets a hero be swapped by upload only.
   const slugHeroUrl = template.is_supabase ? supabaseSlugHeroUrl(template.slug) : null
   // Marathi cards fall back to the English hero so a missing Marathi image isn't blank.
   // Local PNG fallback only when this template actually has a local hero asset.
@@ -61,7 +61,7 @@ export function TemplateCard({ template, priority = false }: { template: Templat
     [heroFallbackUrl, slugHeroUrl, template]
   )
 
-const currentSrc = candidates[srcIndex] ?? candidates[0]
+  const currentSrc = candidates[srcIndex] ?? candidates[0]
   const thumbnailSrc = templateThumbnailSrc(currentSrc)
 
   useEffect(() => {
@@ -141,7 +141,7 @@ const currentSrc = candidates[srcIndex] ?? candidates[0]
 
   return (
     <Link ref={cardRef} href={`/studio/${template.slug}`} data-testid="template-card" data-template-slug={template.slug} onClick={handleOpen} aria-busy={pending}>
-      <Card className="overflow-hidden bg-card transition-all duration-300 hover:-translate-y-1 hover:shadow-lg border-border">
+      <Card className="group overflow-hidden border-border bg-card transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10">
         <div className="relative aspect-[16/10] overflow-hidden bg-muted">
           {shouldLoadImage && thumbnailSrc ? (
             <Image
@@ -149,10 +149,11 @@ const currentSrc = candidates[srcIndex] ?? candidates[0]
               alt={template.name}
               fill
               sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 100vw"
+              priority={priority}
               loading={priority ? "eager" : "lazy"}
               decoding="async"
               unoptimized
-              className="object-cover"
+              className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
               onError={handleHeroError}
             />
           ) : null}
@@ -187,7 +188,7 @@ const currentSrc = candidates[srcIndex] ?? candidates[0]
         </div>
       </Card>
       {pending ? (
-        <div className="fixed inset-0 z-[100] bg-background" data-testid="template-opening-loader">
+        <div className="fixed inset-0 z-50 bg-background" data-testid="template-opening-loader">
           <StudioLoadingVisual message="Opening your flyer template..." />
         </div>
       ) : null}

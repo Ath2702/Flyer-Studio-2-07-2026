@@ -110,9 +110,9 @@ function LabeledSlider({
 
 const SECTION_TONES = {
   default: "border bg-card",
-  warm: "border-amber-100 dark:border-amber-900/50 border bg-amber-50/50 dark:bg-amber-900/20",
-  tint: "border-emerald-100 dark:border-emerald-900/50 border bg-emerald-50/40 dark:bg-emerald-900/20",
-  danger: "border border-[#ED1648]/25 dark:border-[#ED1648]/40 bg-[#ED1648]/5 dark:bg-[#ED1648]/10",
+  warm: "border-amber-100 border bg-amber-50/50 dark:border-amber-900/50 dark:bg-amber-900/20",
+  tint: "border-emerald-100 border bg-emerald-50/40 dark:border-emerald-900/50 dark:bg-emerald-900/20",
+  danger: "border border-[#ED1648]/25 bg-[#ED1648]/5 dark:border-[#ED1648]/40 dark:bg-[#ED1648]/10",
 } as const
 
 function Section({
@@ -271,9 +271,9 @@ export function EditProductModal({
 
           <div className="grid min-h-0 overflow-x-hidden overflow-y-auto md:grid-cols-[340px_minmax(0,1fr)] md:gap-6 md:overflow-hidden">
             <aside className="flex min-h-0 min-w-0 flex-col gap-4 border-b p-5 md:overflow-y-auto md:border-b-0">
-              <div className="rounded-2xl border border-[#00AEEF]/25 dark:border-blue-500/30 bg-[#00AEEF]/[0.04] dark:bg-blue-500/[0.05] p-4">
+              <div className="rounded-2xl border border-[#00AEEF]/25 bg-[#00AEEF]/[0.04] p-4 dark:border-blue-500/30 dark:bg-blue-500/[0.05]">
                 <div className="text-center text-sm font-bold text-foreground">Live Preview</div>
-                <div className="mx-auto mt-3 h-[280px] w-[230px] rounded-xl border-2 border-dashed border-[#ED1648]/30 dark:border-rose-500/30 bg-white dark:bg-zinc-950 p-2">
+                <div className="mx-auto mt-3 h-[280px] w-[230px] rounded-xl border-2 border-dashed border-[#ED1648]/30 bg-white p-2 dark:border-rose-500/30 dark:bg-zinc-950">
                   <ProductCard
                     id={activeProduct.id}
                     image_url={previewImage}

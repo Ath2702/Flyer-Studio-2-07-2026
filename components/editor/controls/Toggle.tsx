@@ -14,7 +14,7 @@ export function Toggle({ label, description, checked, onChange }: ToggleProps) {
   return (
     <div
       className={cn(
-        "flex items-start justify-between gap-4 rounded-lg border border-border dark:border-zinc-800 bg-background dark:bg-zinc-900 p-3 text-sm transition-colors",
+        "flex items-start justify-between gap-4 rounded-lg border border-border bg-background p-3 text-sm transition-colors dark:border-zinc-800 dark:bg-zinc-900",
         checked ? "text-foreground dark:text-zinc-100" : "text-muted-foreground dark:text-zinc-400"
       )}
     >

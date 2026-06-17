@@ -236,12 +236,18 @@ export interface StoreProfile {
   default_language: Lang
 }
 
+// How an inventory product's price was last set. "manual" = a price the owner
+// typed in a basket; "import" = a CSV import; "catalog" = inherited from the
+// image-bank/sample seed; null = never explicitly priced.
+export type PriceSource = "manual" | "import" | "catalog" | null
+
 export interface Product {
   id: string
   store_id?: string
   name: string
   name_mr?: string | null
   sku?: string | null
+  barcode?: string | null
   category?: string | null
   category_mr?: string | null
   regular_price?: number | null
@@ -249,8 +255,14 @@ export interface Product {
   unit?: string | null
   unit_mr?: string | null
   image_url?: string | null
+  // Links an inventory row to an image-bank entry so picks made from the same
+  // catalog item resolve back to the stored price without name matching.
+  image_bank_id?: string | null
   is_custom_image?: boolean
   image_source?: "bank" | "library" | "sample" | "custom-upload" | "fallback" | null
+  // Store-specific price memory metadata.
+  price_source?: PriceSource
+  last_price_updated_at?: string | null
   updated_at?: string
 }
 

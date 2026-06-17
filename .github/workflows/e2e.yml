@@ -21,22 +21,72 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps
-
       - name: Unit tests
-        run: npm run test
+        run: npm run test -- --pool=forks --maxWorkers=1
 
       - name: Build
         run: npm run build
 
+      # Secrets are not available to runs triggered from forks, and may simply
+      # not be configured yet. Detect that here and skip the E2E suite gracefully
+      # instead of failing the whole check. Unit tests + build above still gate.
+      - name: Check E2E secrets
+        id: e2e_secrets
+        env:
+          E2E_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          E2E_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+          E2E_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_ROLE_KEY }}
+          E2E_SUPABASE_PROJECT_REF: ${{ secrets.E2E_SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          configured=true
+          for name in E2E_SUPABASE_URL E2E_SUPABASE_ANON_KEY E2E_SUPABASE_SERVICE_ROLE_KEY E2E_SUPABASE_PROJECT_REF; do
+            if [ -z "${!name:-}" ]; then
+              echo "::warning::${name} secret is not configured."
+              configured=false
+            fi
+          done
+          echo "configured=${configured}" >> "$GITHUB_OUTPUT"
+          if [ "$configured" = "true" ]; then
+            echo "All E2E secrets present; running the Playwright suite."
+          else
+            echo "::notice::Skipping Playwright E2E because the Supabase test secrets are not configured. To enable it, add repository secrets E2E_SUPABASE_URL, E2E_SUPABASE_ANON_KEY, E2E_SUPABASE_SERVICE_ROLE_KEY and E2E_SUPABASE_PROJECT_REF. Use a dedicated Supabase test project, never production."
+          fi
+
+      - name: Install Playwright browsers
+        if: steps.e2e_secrets.outputs.configured == 'true'
+        run: npx playwright install --with-deps
+
+      - name: Create E2E environment
+        if: steps.e2e_secrets.outputs.configured == 'true'
+        env:
+          E2E_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          E2E_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+          E2E_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_ROLE_KEY }}
+          E2E_SUPABASE_PROJECT_REF: ${{ secrets.E2E_SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          cat > .env.test <<EOF
+          NEXT_PUBLIC_APP_URL=http://localhost:3010
+          NEXT_PUBLIC_AI_LAB_ENABLED=1
+          NEXT_PUBLIC_SUPABASE_URL=${E2E_SUPABASE_URL}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY=${E2E_SUPABASE_ANON_KEY}
+          SUPABASE_SERVICE_ROLE_KEY=${E2E_SUPABASE_SERVICE_ROLE_KEY}
+          E2E_DATABASE_SAFETY_ACK=test-only
+          E2E_SUPABASE_PROJECT_REF=${E2E_SUPABASE_PROJECT_REF}
+          E2E_REAL_AI=false
+          EOF
+
       - name: E2E tests
+        if: steps.e2e_secrets.outputs.configured == 'true'
         run: npm run test:e2e
 
       - name: Upload E2E report
-        if: always()
+        if: always() && steps.e2e_secrets.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: e2e-report
-          path: e2e/report
+          path: |
+            playwright-report
+            test-results
           if-no-files-found: ignore

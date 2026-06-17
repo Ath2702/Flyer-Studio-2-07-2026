@@ -27,12 +27,12 @@ describe("TemplatesBrowser", () => {
   it("shows the store setup banner only while required store profile fields are incomplete", async () => {
     const { rerender } = render(<TemplatesBrowser />)
 
-    expect(await screen.findByText("Unlock Auto-Fill Magic")).toBeInTheDocument()
+    expect(await screen.findByText("Add your store info first - flyers auto-fill your logo, address, and contact.")).toBeInTheDocument()
 
     saveStoreProfile({ name: "Name Only Mart", address: "MG Road" })
     rerender(<TemplatesBrowser />)
 
-    expect(await screen.findByText("Unlock Auto-Fill Magic")).toBeInTheDocument()
+    expect(await screen.findByText("Add your store info first - flyers auto-fill your logo, address, and contact.")).toBeInTheDocument()
 
     saveStoreProfile({
       name: "Complete Mart",
@@ -43,7 +43,7 @@ describe("TemplatesBrowser", () => {
     rerender(<TemplatesBrowser />)
 
     await waitFor(() => {
-      expect(screen.queryByText("Unlock Auto-Fill Magic")).toBeNull()
+      expect(screen.queryByText("Add your store info first - flyers auto-fill your logo, address, and contact.")).toBeNull()
     })
 
     expect(JSON.parse(localStorage.getItem(STORE_PROFILE_KEY) ?? "{}")).toMatchObject({

@@ -46,7 +46,7 @@ export default function InventoryPage() {
   }
 
   return (
-    <div>
+    <div className="animate-fade-in">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-black">Inventory</h1>
@@ -63,28 +63,28 @@ export default function InventoryPage() {
       </div>
 
       {reviewOpen ? (
-        <Card className="mb-5">
+        <Card className="mb-5 animate-rise-in">
           <CardContent className="p-4">
             <ImageMatchReview products={products} onConfirm={confirmImage} />
           </CardContent>
         </Card>
       ) : null}
 
-      <Card className="overflow-hidden border-border bg-card shadow-sm">
+      <Card className="overflow-hidden shadow-sm">
         <CardContent className="p-0">
           <Table>
-            <TableHeader className="bg-muted/50">
+            <TableHeader>
               <TableRow>
-                <TableHead className="font-bold text-foreground">Product</TableHead>
-                <TableHead className="font-bold text-foreground">SKU</TableHead>
-                <TableHead className="font-bold text-foreground">Category</TableHead>
-                <TableHead className="font-bold text-foreground">MRP</TableHead>
-                <TableHead className="font-bold text-foreground">Sale</TableHead>
-                <TableHead className="font-bold text-foreground">Image Source</TableHead>
-                <TableHead className="font-bold text-foreground">Actions</TableHead>
+                <TableHead>Product</TableHead>
+                <TableHead>SKU</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>MRP</TableHead>
+                <TableHead>Sale</TableHead>
+                <TableHead>Image Source</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody className="divide-y divide-border">
+            <TableBody>
               {products.map((product) => (
                 <ProductRow
                   key={product.id}

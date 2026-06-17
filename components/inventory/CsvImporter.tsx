@@ -2,71 +2,40 @@
 
 import { DragEvent, useMemo, useState } from "react"
 import Papa from "papaparse"
-import { Upload } from "lucide-react"
+import { Download, Upload } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { saveInventoryProducts } from "@/lib/inventory-store"
-import type { Product } from "@/lib/types"
+import {
+  CSV_TARGET_FIELDS,
+  guessColumnMapping,
+  mapRows,
+  SAMPLE_CSV_CONTENT,
+  type CsvTargetField,
+} from "@/lib/inventory-csv-helpers"
+import { buildImportPlan, type ImportSummary } from "@/lib/inventory-csv-import"
+import { readStoredInventoryProducts, saveInventoryProducts } from "@/lib/inventory-store"
 
-const targetFields = [
-  { key: "name", label: "Product Name", hints: ["name", "product", "item"] },
-  { key: "name_mr", label: "Marathi Name", hints: ["name_mr", "marathi name", "मराठी नाव", "मराठी"] },
-  { key: "sku", label: "SKU", hints: ["sku", "barcode", "code"] },
-  { key: "category", label: "Category", hints: ["category", "department", "group"] },
-  { key: "category_mr", label: "Marathi Category", hints: ["category_mr", "marathi category"] },
-  { key: "regular_price", label: "MRP", hints: ["mrp", "regular", "price before", "list"] },
-  { key: "sale_price", label: "Sale Price", hints: ["sale", "offer", "selling", "price"] },
-  { key: "unit", label: "Unit", hints: ["unit", "pack", "size", "weight"] },
-  { key: "unit_mr", label: "Marathi Unit", hints: ["unit_mr", "marathi unit", "मराठी युनिट"] },
-  { key: "image_url", label: "Image URL", hints: ["image", "image_url", "photo", "url"] },
-] as const
-
-type TargetField = (typeof targetFields)[number]["key"]
-
-function normalizeHeader(value: string) {
-  return value.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim()
-}
-
-function slugify(value: string) {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-}
-
-function numericValue(value: string | undefined): number | null {
-  if (!value) return null
-  const parsed = Number(value.replace(/[^\d.-]/g, ""))
-  return Number.isFinite(parsed) ? parsed : null
-}
-
-function guessMapping(headers: string[]) {
-  const used = new Set<string>()
-
-  return targetFields.reduce<Record<TargetField, string>>((mapping, field) => {
-    const exactKey = normalizeHeader(field.key)
-    const exact = headers.find((header) => !used.has(header) && normalizeHeader(header) === exactKey)
-    const match =
-      exact ??
-      headers.find((header) => {
-        if (used.has(header)) return false
-        const normalized = normalizeHeader(header)
-        return field.hints.some((hint) => normalized.includes(normalizeHeader(hint)))
-      })
-    mapping[field.key] = match ?? ""
-    if (match) used.add(match)
-    return mapping
-  }, {} as Record<TargetField, string>)
+function downloadSampleCsv() {
+  const blob = new Blob([SAMPLE_CSV_CONTENT], { type: "text/csv;charset=utf-8;" })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = "shelfsnap-inventory-sample.csv"
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
 }
 
 export function CsvImporter() {
   const router = useRouter()
   const [rows, setRows] = useState<Record<string, string>[]>([])
   const [headers, setHeaders] = useState<string[]>([])
-  const [mapping, setMapping] = useState<Record<TargetField, string>>(guessMapping([]))
+  const [mapping, setMapping] = useState<Record<CsvTargetField, string>>(guessColumnMapping([]))
+  const [summary, setSummary] = useState<ImportSummary | null>(null)
 
   const previewRows = useMemo(() => rows.slice(0, 5), [rows])
 
@@ -75,11 +44,12 @@ export function CsvImporter() {
       header: true,
       skipEmptyLines: true,
       complete: (result) => {
-        const nextRows = result.data.filter((row) => Object.values(row).some(Boolean)).slice(0, 25)
+        const nextRows = result.data.filter((row) => Object.values(row).some(Boolean))
         const nextHeaders = result.meta.fields ?? Object.keys(nextRows[0] ?? {})
         setRows(nextRows)
         setHeaders(nextHeaders)
-        setMapping(guessMapping(nextHeaders))
+        setMapping(guessColumnMapping(nextHeaders))
+        setSummary(null)
       },
     })
   }
@@ -90,61 +60,39 @@ export function CsvImporter() {
     if (file) parseFile(file)
   }
 
-  function mappedValue(row: Record<string, string>, field: TargetField) {
-    const header = mapping[field]
-    return header ? row[header]?.trim() : ""
-  }
-
-  function mapRowsToProducts(): Product[] {
-    return rows.reduce<Product[]>((products, row, index) => {
-      const name = mappedValue(row, "name")
-      if (!name) return products
-
-      const sku = mappedValue(row, "sku") || null
-      const regularPrice = numericValue(mappedValue(row, "regular_price"))
-      const salePrice = numericValue(mappedValue(row, "sale_price")) ?? regularPrice ?? 0
-      const imageUrl = mappedValue(row, "image_url") || null
-      const idStem = slugify(sku || name) || `row-${index + 1}`
-
-      products.push({
-        id: `csv-${idStem}-${index + 1}`,
-        name,
-        name_mr: mappedValue(row, "name_mr") || null,
-        sku,
-        category: mappedValue(row, "category") || null,
-        category_mr: mappedValue(row, "category_mr") || null,
-        regular_price: regularPrice,
-        sale_price: salePrice,
-        unit: mappedValue(row, "unit") || null,
-        unit_mr: mappedValue(row, "unit_mr") || null,
-        image_url: imageUrl,
-        image_source: imageUrl ? "custom-upload" : null,
-        is_custom_image: Boolean(imageUrl),
-        updated_at: new Date().toISOString(),
-      })
-
-      return products
-    }, [])
-  }
-
   function confirmImport() {
-    const products = mapRowsToProducts()
-    if (!products.length) return
+    if (!rows.length) return
+    const existing = readStoredInventoryProducts()
+    const mapped = mapRows(rows, mapping)
+    const { products, summary: result } = buildImportPlan(existing, mapped)
     saveInventoryProducts(products)
-    router.push("/inventory")
+    setSummary(result)
+    toast.success(
+      `Imported: ${result.created} new, ${result.updated} updated${result.skipped.length ? `, ${result.skipped.length} skipped` : ""}.`
+    )
   }
 
   return (
     <Card>
       <CardContent className="grid gap-4 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground">
+            Upload a product list to update prices in bulk. Matching items are updated; new items are added.
+            Bilingual columns (Marathi Name, Marathi Category, Marathi Unit) are supported.
+          </p>
+          <Button type="button" variant="outline" size="sm" data-testid="download-sample-csv" onClick={downloadSampleCsv}>
+            <Download className="size-4" aria-hidden /> Download sample CSV
+          </Button>
+        </div>
+
         <label
-          className="flex min-h-48 cursor-pointer flex-col items-center justify-center rounded-[8px] border-2 border-dashed bg-slate-50 text-center"
+          className="flex min-h-44 cursor-pointer flex-col items-center justify-center rounded-[8px] border-2 border-dashed bg-slate-50 text-center"
           onDragOver={(event) => event.preventDefault()}
           onDrop={onDrop}
         >
           <Upload className="mb-3 size-8 text-muted-foreground" />
-          <div className="font-semibold">Drop CSV or Excel file here</div>
-          <div className="text-sm text-muted-foreground">CSV parsing is active; Excel import uses the same mapping screen.</div>
+          <div className="font-semibold">Drop CSV file here or click to browse</div>
+          <div className="text-sm text-muted-foreground">Columns are auto-matched; adjust the mapping before importing.</div>
           <input
             data-testid="csv-dropzone"
             type="file"
@@ -165,10 +113,14 @@ export function CsvImporter() {
               <p className="mt-1 text-sm font-semibold" data-testid="csv-row-count">{rows.length} rows detected</p>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
-              {targetFields.map((field) => (
+              {CSV_TARGET_FIELDS.map((field) => (
                 <label key={field.key} className="grid gap-2 text-sm font-semibold">
-                  {field.label}
+                  <span>
+                    {field.label}
+                    {"required" in field && field.required ? <span className="ml-1 text-[#ED1648]">*</span> : null}
+                  </span>
                   <select
+                    data-testid={`csv-map-${field.key}`}
                     className="h-9 rounded-[8px] border bg-background px-3 text-sm"
                     value={mapping[field.key]}
                     onChange={(event) => setMapping((current) => ({ ...current, [field.key]: event.target.value }))}
@@ -212,8 +164,71 @@ export function CsvImporter() {
             </table>
           </div>
         ) : null}
-        <Button data-testid="confirm-import" disabled={!rows.length} onClick={confirmImport}>Confirm Import</Button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button data-testid="confirm-import" disabled={!rows.length} onClick={confirmImport}>
+            Confirm Import
+          </Button>
+          {summary ? (
+            <Button type="button" variant="outline" onClick={() => router.push("/inventory")}>
+              View Inventory
+            </Button>
+          ) : null}
+        </div>
+
+        {summary ? (
+          <div data-testid="import-summary" className="grid gap-3 rounded-[8px] border bg-background p-4">
+            <div className="text-lg font-black">Import Summary</div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <SummaryStat label="Processed" value={summary.processed} />
+              <SummaryStat label="Created" value={summary.created} tone="emerald" />
+              <SummaryStat label="Updated" value={summary.updated} tone="blue" />
+              <SummaryStat label="Skipped" value={summary.skipped.length} tone={summary.skipped.length ? "red" : "muted"} />
+            </div>
+
+            {summary.skipped.length ? (
+              <div data-testid="import-skipped" className="rounded-[8px] border border-red-200 bg-red-50 p-3 text-sm">
+                <div className="font-bold text-red-800">Skipped rows</div>
+                <ul className="mt-1 space-y-0.5 text-red-700">
+                  {summary.skipped.map((issue) => (
+                    <li key={`${issue.row}-${issue.name}`}>
+                      Row {issue.row} ({issue.name || "unnamed"}): {issue.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {summary.needsReview.length ? (
+              <div data-testid="import-review" className="rounded-[8px] border border-amber-200 bg-amber-50 p-3 text-sm">
+                <div className="font-bold text-amber-900">Needs review ({summary.needsReview.length})</div>
+                <ul className="mt-1 space-y-0.5 text-amber-800">
+                  {summary.needsReview.slice(0, 8).map((issue) => (
+                    <li key={`${issue.row}-${issue.name}`}>
+                      Row {issue.row} ({issue.name}): {issue.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </CardContent>
     </Card>
+  )
+}
+
+function SummaryStat({ label, value, tone = "muted" }: { label: string; value: number; tone?: "emerald" | "blue" | "red" | "muted" }) {
+  const toneClass = {
+    emerald: "text-emerald-700",
+    blue: "text-blue-700",
+    red: "text-red-700",
+    muted: "text-foreground",
+  }[tone]
+  return (
+    <div className="rounded-[8px] border bg-muted/30 p-3 text-center">
+      <div className={`text-2xl font-black ${toneClass}`}>{value}</div>
+      <div className="text-xs font-semibold text-muted-foreground">{label}</div>
+    </div>
   )
 }

@@ -41,6 +41,10 @@ async function getCurrentStore({ autoCreate = false }: { autoCreate?: boolean } 
 }
 
 export async function GET() {
+  if (process.env.NEXT_PUBLIC_DEV_PREVIEW === "1") {
+    return NextResponse.json({ baskets: [] })
+  }
+
   const ctx = await getCurrentStore()
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { supabase, store } = ctx

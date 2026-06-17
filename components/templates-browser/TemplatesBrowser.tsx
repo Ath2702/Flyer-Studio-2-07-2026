@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { Loader2, Search, Sparkles, Store, ArrowRight } from "lucide-react"
-import { motion, AnimatePresence } from "motion/react"
+import { Loader2, Search, Sparkles } from "lucide-react"
 import { toast } from "sonner"
 
 import { CompactTemplateFilters } from "@/components/templates-browser/CategoryFilter"
@@ -140,36 +139,14 @@ function StoreSetupBanner() {
   if (!ready || isStoreProfileComplete(profile)) return null
 
   return (
-    <motion.div 
-      initial={{ opacity: 0, y: -10 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="mb-8 relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-6 shadow-sm"
-    >
-      <div className="absolute left-0 top-0 w-1.5 h-full bg-primary" />
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between relative z-10">
-        <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary ring-4 ring-primary/5">
-            <Store className="size-6" aria-hidden />
-          </div>
-          <div>
-            <h3 className="text-lg font-black tracking-tight text-foreground">Unlock Auto-Fill Magic</h3>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Add your store's logo, colors, and contact info so templates can customize themselves instantly.
-            </p>
-          </div>
-        </div>
-        <Button 
-          type="button" 
-          size="lg"
-          onClick={() => router.push("/store")}
-          className="group shadow-lg hover:shadow-primary/25 transition-all sm:w-auto w-full"
-        >
-          <span className="flex items-center gap-2 font-bold">
-            Set up store <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-          </span>
+    <Alert className="mb-5 border-amber-200 bg-amber-50 text-amber-950 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+      <AlertDescription className="flex flex-col gap-3 text-yellow-900 sm:flex-row sm:items-center sm:justify-between">
+        <span className="font-semibold">Add your store info first - flyers auto-fill your logo, address, and contact.</span>
+        <Button type="button" size="sm" onClick={() => router.push("/store")}>
+          Set up store
         </Button>
-      </div>
-    </motion.div>
+      </AlertDescription>
+    </Alert>
   )
 }
 
@@ -247,34 +224,28 @@ export function TemplatesBrowser() {
   }
 
   return (
-    <div>
-      <StoreSetupBanner />
-      <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        {activeTab === "templates" ? (
-          <div className="flex h-12 w-full flex-1 max-w-2xl items-center gap-3 rounded-full border-2 border-border/50 bg-background px-4 shadow-sm transition-all duration-300 focus-within:border-primary focus-within:shadow-md hover:shadow-md">
-            <Search className="size-5 text-muted-foreground" />
-            <Input className="h-full w-full border-0 bg-transparent text-base shadow-none focus-visible:ring-0" placeholder="Search templates..." value={query} onChange={(event) => setQuery(event.target.value)} />
-          </div>
-        ) : (
-          <div className="flex-1" />
-        )}
-        <TabsHeader activeTab={activeTab} onChange={setTab} />
-      </div>
+    <div className="animate-fade-in">
+      <TabsHeader activeTab={activeTab} onChange={setTab} />
 
       {activeTab === "templates" ? (
         <>
+          <StoreSetupBanner />
           {ENABLE_AI_TEMPLATE_GENERATOR ? <AiTemplateGenerator /> : null}
           {entitlementState.plan === "pro" ? (
-            <div className="mb-5 flex items-center justify-between gap-3 rounded-[8px] border border-[#FCA5A5] bg-[#FFF1F3] p-4">
+            <div className="mb-5 flex items-center justify-between gap-3 rounded-[8px] border border-primary/20 bg-primary/10 p-4 shadow-sm animate-rise-in">
               <div className="min-w-0">
-                <div className="text-sm font-black text-[#9F1239]">AI Lab</div>
-                <div className="text-xs font-semibold text-[#9F1239]/75">Create a flyer from a saved basket in one flow.</div>
+                <div className="text-sm font-black text-foreground">AI Lab</div>
+                <div className="text-xs font-semibold text-muted-foreground">Create a flyer from a saved basket in one flow.</div>
               </div>
-              <Button type="button" onClick={() => router.push("/ai-lab")} className="bg-[#ED1648] text-white hover:bg-[#C8103A]">
+              <Button type="button" onClick={() => router.push("/ai-lab")}>
                 <Sparkles className="size-4" aria-hidden /> Open AI Lab
               </Button>
             </div>
           ) : null}
+          <div className="mx-auto mb-3 flex h-10 max-w-xl items-center gap-2 rounded-[8px] border border-border bg-card px-3 shadow-sm transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+            <Search className="size-4 text-muted-foreground" />
+            <Input className="border-0 shadow-none focus-visible:ring-0" placeholder="Search templates..." value={query} onChange={(event) => setQuery(event.target.value)} />
+          </div>
           <CompactTemplateFilters
             visibleCampaigns={VISIBLE_CAMPAIGN_FILTERS}
             moreCampaigns={MORE_CAMPAIGN_FILTERS}
@@ -289,48 +260,25 @@ export function TemplatesBrowser() {
             onQuickFilterChange={setQuickFilter}
             onLanguageChange={(value) => setLanguageFilter(value as TemplateLanguageFilter)}
           />
-          <motion.div
-            key={query + campaignType + productCategory + quickFilter + languageFilter}
-            className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-            initial="hidden"
-            animate="show"
-            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.06 } } }}
-          >
-            <AnimatePresence mode="popLayout">
-              {filtered.map((template, index) => (
-                <motion.div
-                  key={template.slug}
-                  variants={{
-                    hidden: { opacity: 0, y: 20, scale: 0.96 },
-                    show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.32, ease: [0.22, 1, 0.36, 1] } },
-                  }}
-                  exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.18 } }}
-                  whileHover={{ y: -5, transition: { duration: 0.2 } }}
-                  layout
-                >
-                  <TemplateCard template={template} priority={index < 4} />
-                </motion.div>
-              ))}
-            </AnimatePresence>
-            <motion.div
-              initial={{ y: 20, opacity: 0 }}
-              whileInView={{ y: 0, opacity: 1 }}
-              viewport={{ once: false }}
-              transition={{ type: "spring", stiffness: 300, damping: 20 }}
-              className="col-span-full mt-12 flex flex-col items-center justify-center pb-24 pt-8"
-            >
-              <div className="h-1.5 w-16 rounded-full bg-primary/20 dark:bg-primary/10 mb-4" />
-              <div className="text-sm font-bold text-muted-foreground">End of Templates</div>
-              <p className="mt-1 text-xs text-muted-foreground/60">You've reached the bottom.</p>
-            </motion.div>
-          </motion.div>
+          <div className="stagger-reveal mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {filtered.map((template, index) => (
+              <TemplateCard key={template.slug} template={template} priority={index < 4} />
+            ))}
+            {filtered.length ? (
+              <div className="col-span-full mt-10 flex flex-col items-center justify-center pb-20 pt-6 text-center animate-rise-in">
+                <div className="mb-4 h-1.5 w-16 rounded-full bg-primary/20 dark:bg-primary/10" />
+                <div className="text-sm font-bold text-muted-foreground">End of Templates</div>
+                <p className="mt-1 text-xs text-muted-foreground/70">You&apos;ve reached the bottom.</p>
+              </div>
+            ) : null}
+          </div>
         </>
       ) : null}
 
       {activeTab === "flyers" ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="stagger-reveal grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {sampleFlyers.map((flyer) => (
-            <Card key={flyer.id}>
+            <Card key={flyer.id} className="transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10">
               <CardContent className="p-4">
                 <div className="aspect-video rounded-[8px] bg-gradient-to-br from-black to-[#ff3038]" />
                 <div className="mt-3 font-semibold">{flyer.title}</div>

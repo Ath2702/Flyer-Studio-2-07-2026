@@ -200,20 +200,29 @@ function listLocalFlyerDrafts(): FlyerListItem[] {
 }
 
 async function getCurrentStoreId(): Promise<string | null> {
-  const supabase = getBrowserSupabase()
-  if (!supabase) return null
+  try {
+    const supabase = getBrowserSupabase()
+    if (!supabase) return null
 
-  const { data: userResult } = await supabase.auth.getUser()
-  const user = userResult.user
-  if (!user) return null
+    const auth = supabase.auth as typeof supabase.auth & {
+      getSession?: () => Promise<{ data: { session?: { user?: { id: string } | null } | null } }>
+    }
+    const user =
+      typeof auth.getSession === "function"
+        ? (await auth.getSession()).data.session?.user
+        : (await supabase.auth.getUser()).data.user
+    if (!user) return null
 
-  const { data: store } = await supabase
-    .from("stores")
-    .select("id")
-    .eq("owner_id", user.id)
-    .maybeSingle()
+    const { data: store } = await supabase
+      .from("stores")
+      .select("id")
+      .eq("owner_id", user.id)
+      .maybeSingle()
 
-  return store?.id ?? null
+    return store?.id ?? null
+  } catch {
+    return null
+  }
 }
 
 export async function saveFlyerToSupabase(
@@ -413,42 +422,46 @@ const FLYER_LIST_LIMIT = 200
 
 export async function listUserFlyers(): Promise<FlyerListItem[]> {
   const localDrafts = listLocalFlyerDrafts()
-  const supabase = getBrowserSupabase()
-  if (!supabase) return localDrafts
+  try {
+    const supabase = getBrowserSupabase()
+    if (!supabase) return localDrafts
 
-  const storeId = await getCurrentStoreId()
-  if (!storeId) return localDrafts
+    const storeId = await getCurrentStoreId()
+    if (!storeId) return localDrafts
 
-  const fullResult = await supabase
-    .from("flyers")
-    .select("id, title, status, created_at, updated_at, template_id, language, header_image_url, png_url, pdf_url, product_states, last_exported_at, last_downloaded_at, last_shared_at, last_printed_at, last_export_format, export_count, zones, templates(name, slug, preview_image_url)")
-    .eq("store_id", storeId)
-    .limit(FLYER_LIST_LIMIT)
-    .order("updated_at", { ascending: false })
-
-  let data: unknown = fullResult.data
-  let error = fullResult.error
-
-  if (error) {
-    const fallbackResult = await supabase
+    const fullResult = await supabase
       .from("flyers")
-      .select("id, title, status, created_at, updated_at, template_id, language, header_image_url, png_url, pdf_url, zones, templates(name, slug, preview_image_url)")
+      .select("id, title, status, created_at, updated_at, template_id, language, header_image_url, png_url, pdf_url, product_states, last_exported_at, last_downloaded_at, last_shared_at, last_printed_at, last_export_format, export_count, zones, templates(name, slug, preview_image_url)")
       .eq("store_id", storeId)
       .limit(FLYER_LIST_LIMIT)
       .order("updated_at", { ascending: false })
-    data = fallbackResult.data
-    error = fallbackResult.error
+
+    let data: unknown = fullResult.data
+    let error = fullResult.error
+
+    if (error) {
+      const fallbackResult = await supabase
+        .from("flyers")
+        .select("id, title, status, created_at, updated_at, template_id, language, header_image_url, png_url, pdf_url, zones, templates(name, slug, preview_image_url)")
+        .eq("store_id", storeId)
+        .limit(FLYER_LIST_LIMIT)
+        .order("updated_at", { ascending: false })
+      data = fallbackResult.data
+      error = fallbackResult.error
+    }
+
+    if (error) return localDrafts
+
+    const rows = (data ?? []) as unknown as FlyerListRow[]
+    const localById = new Map(localDrafts.map((flyer) => [flyer.id, flyer]))
+    const remoteFlyers = rows.map((row) => remoteRowToListItem(row, localById.get(row.id)))
+    const remoteIds = new Set(remoteFlyers.map((flyer) => flyer.id))
+    const localOnly = localDrafts.filter((flyer) => !remoteIds.has(flyer.id))
+
+    return [...remoteFlyers, ...localOnly]
+  } catch {
+    return localDrafts
   }
-
-  if (error) return localDrafts
-
-  const rows = (data ?? []) as unknown as FlyerListRow[]
-  const localById = new Map(localDrafts.map((flyer) => [flyer.id, flyer]))
-  const remoteFlyers = rows.map((row) => remoteRowToListItem(row, localById.get(row.id)))
-  const remoteIds = new Set(remoteFlyers.map((flyer) => flyer.id))
-  const localOnly = localDrafts.filter((flyer) => !remoteIds.has(flyer.id))
-
-  return [...remoteFlyers, ...localOnly]
 }
 
 function flyerSnapshotPayload(

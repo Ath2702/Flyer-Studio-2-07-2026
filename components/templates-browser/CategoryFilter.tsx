@@ -2,8 +2,7 @@
 
 import type { ReactNode } from "react"
 import { useState } from "react"
-import { ChevronDown, SlidersHorizontal, X } from "lucide-react"
-import { motion } from "motion/react"
+import { Check, ChevronDown, SlidersHorizontal, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -20,12 +19,12 @@ type ActiveFilter = {
 }
 
 const chipBase =
-  "h-10 shrink-0 rounded-full border-2 border-border/60 px-5 text-sm font-semibold text-foreground/80 shadow-sm transition-all duration-300 hover:border-primary/50 hover:bg-background hover:text-foreground hover:shadow-md hover:-translate-y-0.5"
-const chipActive = "border-primary bg-primary text-primary-foreground hover:border-primary hover:bg-primary/90 hover:text-primary-foreground shadow-md -translate-y-0.5 scale-[1.02]"
-const menuPanel = "absolute right-0 top-12 z-40 w-56 rounded-xl border-2 border-border/50 bg-background/95 backdrop-blur-md p-1.5 shadow-xl text-foreground transition-all duration-300 animate-in fade-in zoom-in-95"
+  "h-8 shrink-0 rounded-[8px] border px-3 text-sm font-semibold text-foreground shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:border-primary hover:bg-card hover:text-primary"
+const chipActive = "border-primary bg-primary text-primary-foreground hover:border-primary hover:bg-primary/90 hover:text-primary-foreground"
+const menuPanel = "absolute right-0 top-10 z-40 w-56 rounded-[8px] border border-border bg-popover p-1 text-popover-foreground shadow-lg animate-scale-in"
 const menuItem =
-  "flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-medium text-foreground/80 transition-all duration-200 hover:bg-accent/50 hover:text-accent-foreground"
-const menuItemActive = "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
+  "flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-left text-sm font-medium text-foreground transition hover:bg-accent/50 hover:text-accent-foreground"
+const menuItemActive = "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground"
 
 function FilterButton({
   active,
@@ -37,25 +36,9 @@ function FilterButton({
   onClick: () => void
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "relative h-10 shrink-0 rounded-full border-2 px-5 text-sm font-semibold transition-colors duration-200 ease-out z-10",
-        active
-          ? "border-primary text-primary-foreground"
-          : "border-border/60 text-foreground/80 hover:border-primary/50 hover:text-foreground"
-      )}
-    >
-      {active && (
-        <motion.span
-          layoutId="template-filter-pill"
-          className="absolute inset-0 rounded-full bg-primary shadow-md -z-10"
-          transition={{ type: "spring", stiffness: 380, damping: 36 }}
-        />
-      )}
-      <span className="relative z-10">{children}</span>
-    </button>
+    <Button type="button" size="sm" variant="outline" onClick={onClick} className={cn(chipBase, active && chipActive)}>
+      {children}
+    </Button>
   )
 }
 
@@ -186,7 +169,7 @@ export function CompactTemplateFilters({
                     className={cn(menuItem, campaignType === option.value && menuItemActive)}
                   >
                     {option.label}
-                    <span aria-hidden>{campaignType === option.value ? "✓" : ""}</span>
+                    {campaignType === option.value ? <Check className="size-3.5" aria-hidden /> : null}
                   </button>
                 ))}
                 <div className="my-1 h-px bg-border" />
@@ -201,7 +184,7 @@ export function CompactTemplateFilters({
                     className={cn(menuItem, quickFilter === option.value && menuItemActive)}
                   >
                     {option.label}
-                    <span aria-hidden>{quickFilter === option.value ? "✓" : ""}</span>
+                    {quickFilter === option.value ? <Check className="size-3.5" aria-hidden /> : null}
                   </button>
                 ))}
               </div>
@@ -213,7 +196,7 @@ export function CompactTemplateFilters({
           </label>
           <select
             id="template-language"
-            className="h-10 rounded-full border-2 border-border/60 bg-background px-5 text-sm font-semibold text-foreground/80 outline-none transition-all duration-300 hover:border-primary/50 focus:border-primary hover:shadow-md hover:-translate-y-0.5"
+            className="h-8 rounded-[8px] border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition hover:border-primary focus:border-primary"
             value={languageFilter}
             onChange={(event) => onLanguageChange(event.target.value)}
           >
@@ -233,14 +216,14 @@ export function CompactTemplateFilters({
               type="button"
               onClick={filter.onRemove}
               aria-label={`Remove ${filter.label} filter`}
-              className="inline-flex h-7 items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-3 font-semibold text-foreground transition-colors duration-300 hover:border-primary hover:text-primary"
+              className="inline-flex h-7 items-center gap-1 rounded-[8px] border border-primary/25 bg-primary/10 px-2 font-semibold text-foreground transition hover:border-primary hover:text-primary"
             >
               {filter.label}
               <X className="size-3" aria-hidden />
             </button>
           ))}
           {activeFilters.length > 1 ? (
-            <button type="button" onClick={clearAll} className="h-7 px-2 font-semibold text-primary hover:underline transition-colors duration-300">
+            <button type="button" onClick={clearAll} className="h-7 px-2 font-semibold text-primary hover:underline">
               Clear all
             </button>
           ) : null}

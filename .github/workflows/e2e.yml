@@ -15,7 +15,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -76,6 +76,14 @@ jobs:
           E2E_SUPABASE_PROJECT_REF=${E2E_SUPABASE_PROJECT_REF}
           E2E_REAL_AI=false
           EOF
+
+      # The Build step above leaves a *production* .next. Playwright's webServer
+      # then runs `npm run dev` against that same folder, which clobbers dev chunks
+      # and yields "Cannot find module './XXXX.js'" overlays (see CLAUDE.md). Start
+      # the E2E dev server from a clean .next so every route compiles fresh.
+      - name: Reset Next.js cache for the E2E dev server
+        if: steps.e2e_secrets.outputs.configured == 'true'
+        run: rm -rf .next
 
       - name: E2E tests
         if: steps.e2e_secrets.outputs.configured == 'true'

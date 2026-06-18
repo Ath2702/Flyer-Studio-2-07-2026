@@ -2,7 +2,6 @@
 import React from "react"
 import Link from "next/link"
 import icon from "./icon.png";
-import { APP_BRAND } from "@/lib/brand";
 // Guardrail references: APP_BRAND.logoSrc APP_BRAND.name
 import type { LucideIcon } from "lucide-react"
 import {

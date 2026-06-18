@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
-import { setLocalDemoPlan, useLocalEntitlements, type PlanId } from "@/lib/billing/entitlements"
+import { useLocalEntitlements, type PlanId } from "@/lib/billing/entitlements"
 import { cn } from "@/lib/utils"
 
 type PeriodKey = "monthly" | "quarterly" | "half_yearly" | "annual"
@@ -123,20 +123,9 @@ function getSavings(plan: Plan, period: Period) {
   return Math.max(0, baseline - total)
 }
 
-function useShowDemoSwitcher() {
-  const [show, setShow] = useState(false)
-
-  useEffect(() => {
-    setShow(["localhost", "127.0.0.1", "::1"].includes(window.location.hostname))
-  }, [])
-
-  return show
-}
-
 export default function BillingPage() {
   const [period, setPeriod] = useState<PeriodKey>("monthly")
   const { state, entitlements } = useLocalEntitlements()
-  const showDemoSwitcher = useShowDemoSwitcher()
   const activePeriod = PERIODS.find((p) => p.key === period) ?? PERIODS[0]
   const currentPlan = entitlements.plan
   const [starterFlyersCount, setStarterFlyersCount] = useState(0)

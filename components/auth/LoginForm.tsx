@@ -204,7 +204,7 @@ export function LoginForm() {
       <button
         type="button"
         onClick={handleGoogleSignIn}
-        className={buttonVariants({ variant: "outline", className: "h-12 w-full text-base font-semibold gap-2" })}
+        className={buttonVariants({ variant: "outline", className: "h-12 w-full text-base font-semibold gap-2 bg-red-600 hover:bg-red-700 text-white hover:text-white border-transparent dark:bg-red-600 dark:hover:bg-red-700" })}
         disabled={submitting}
       >
         <svg className="h-5 w-5" viewBox="0 0 24 24">

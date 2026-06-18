@@ -30,7 +30,7 @@ export default defineConfig({
   webServer: {
     command: `npm run dev -- -p ${PORT}`,
     url: BASE_URL,
-    reuseExistingServer: process.env.PLAYWRIGHT_REUSE_SERVER === "1",
+    reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
   projects: [

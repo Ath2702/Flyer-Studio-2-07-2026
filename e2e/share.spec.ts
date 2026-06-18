@@ -19,6 +19,12 @@ test.describe("WhatsApp share", () => {
         window.localStorage.setItem("e2e:last-opened-url", String(url));
         return null;
       }) as typeof window.open;
+
+      const originalClick = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function() {
+        if (this.hasAttribute("download")) return;
+        return originalClick.call(this);
+      };
     });
 
     await page.getByTestId("export-whatsapp-share").click();

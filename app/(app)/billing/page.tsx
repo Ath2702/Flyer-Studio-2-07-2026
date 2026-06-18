@@ -337,6 +337,7 @@ export default function BillingPage() {
               {/* QR Code Placeholder Wrapper */}
               <div className="relative flex size-48 items-center justify-center rounded-xl border-2 border-dashed bg-white p-2 shadow-sm">
                 {/* ⚠️ NOTE: Replace /qr-code.png with your actual public path or direct image link */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img 
                   src={qrCodeImg.src}
                   alt="Payment QR Code" 

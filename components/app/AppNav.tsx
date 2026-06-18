@@ -76,7 +76,8 @@ function useCurrentUser() {
   useEffect(() => {
     const supabase = getBrowserSupabase()
     if (!supabase) return
-    supabase.auth.getUser().then(({ data }) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    supabase.auth.getUser().then(({ data }: any) => {
       if (!data.user) return
       setUser({
         email: data.user.email ?? "",

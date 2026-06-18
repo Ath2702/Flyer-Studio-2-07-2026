@@ -30,7 +30,7 @@ export async function GET() {
     .select("id")
     .eq("store_id", store.id)
 
-  const basketIds = (baskets ?? []).map((b) => b.id)
+  const basketIds = (baskets ?? []).map((b: { id: string }) => b.id)
   if (basketIds.length === 0) {
     return NextResponse.json({ results: [], count: 0 })
   }
@@ -45,7 +45,7 @@ export async function GET() {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
-  const uniqueIds = Array.from(new Set((items ?? []).map((row) => row.image_bank_id as string)))
+  const uniqueIds = Array.from(new Set((items ?? []).map((row: Record<string, unknown>) => row.image_bank_id as string)))
   if (uniqueIds.length === 0) {
     return NextResponse.json({ results: [], count: 0 })
   }

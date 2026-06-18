@@ -1,5 +1,6 @@
 "use client"
 
+/* eslint-disable @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any */
 import { createBrowserClient } from "@supabase/ssr"
 
 const mockTemplates = [

@@ -98,7 +98,7 @@ test.describe("verify price tag + hero controls", () => {
     await ySlider.focus();
     for (let i = 0; i < 40; i++) await page.keyboard.press("ArrowDown");
     const objPosXY = await heroImg.evaluate((el) => getComputedStyle(el).objectPosition);
-    expect(objPosXY).not.toBe(objPosX === objPosXY ? "unchanged" : objPosXY); // sanity: value computed
+    expect(objPosXY).not.toBe(objPosX); // sanity: value computed
 
     await page.screenshot({ path: `${SHOTS}/05-hero-after-move.png` });
 

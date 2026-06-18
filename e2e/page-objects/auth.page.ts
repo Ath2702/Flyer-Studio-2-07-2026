@@ -29,7 +29,7 @@ export class AuthPage {
       await this.waitForLoginReady();
       await this.fillField(/email/i, email);
       await this.fillField(/password/i, password);
-      if (await this.clickAndWaitForRoute(/sign in/i, /\/templates$/)) return;
+      if (await this.clickAndWaitForRoute(/^sign in$/i, /\/templates$/)) return;
     }
     throw new Error("Login did not redirect to templates after retries");
   }

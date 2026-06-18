@@ -161,6 +161,12 @@ export function SignupForm() {
     saveStoreProfile({ name: values.storeName, email: values.email });
     setSubmittedEmail(values.email);
     setLoadingOverlay(false);
+
+    if (data.session) {
+      window.location.href = "/templates?welcome=1";
+      return;
+    }
+
     setSignedUp(true);
     setSubmitting(false);
   }

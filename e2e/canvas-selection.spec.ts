@@ -14,6 +14,8 @@ test.describe("canvas selection", () => {
     await page.getByTestId("zone-hero").click();
     await expect(page.getByTestId("selection-outline").first()).toBeVisible();
 
+    console.log("PAGE CONTENT FOR CANVAS SELECTION:", await page.content());
+
     await page.getByTestId("hero-headline").click();
     await expect(studio.panel("text")).toBeVisible();
 

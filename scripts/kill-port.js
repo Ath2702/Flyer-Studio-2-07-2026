@@ -37,9 +37,19 @@ try {
   } else {
     let killed = false;
     try {
-      execSync(`lsof -t -i:${port} | xargs kill -9`);
-      console.log(`Killed processes on port ${port}.`);
-      killed = true;
+      const pidOutput = execSync(`lsof -t -i:${port}`).toString().trim();
+      if (pidOutput) {
+        const pids = pidOutput.split(/\s+/).filter(Boolean);
+        for (const pid of pids) {
+          console.log(`Killing process ${pid} on port ${port}...`);
+          try {
+            execSync(`kill -9 ${pid}`);
+          } catch (err) {
+            // Ignore if already exited
+          }
+        }
+        killed = true;
+      }
     } catch (e) {
       // lsof returns exit code 1 if no match
     }

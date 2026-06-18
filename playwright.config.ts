@@ -28,7 +28,7 @@ export default defineConfig({
   },
   outputDir: "test-results",
   webServer: {
-    command: `npm run dev -- -p ${PORT}`,
+    command: `npm run dev -- -p ${PORT} -H 127.0.0.1`,
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

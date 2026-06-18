@@ -7,7 +7,14 @@ const nextConfig = {
       { protocol: "https", hostname: "ktlosjkidtwypppohiuf.supabase.co" },
     ],
   },
-  allowedDevOrigins: ["localhost:3010", "127.0.0.1:3010", "localhost:3000", "127.0.0.1:3000"],
+  allowedDevOrigins: [
+    "localhost:3010",
+    "127.0.0.1:3010",
+    "localhost:3000",
+    "127.0.0.1:3000",
+    "localhost",
+    "127.0.0.1"
+  ],
 };
 
 export default nextConfig;

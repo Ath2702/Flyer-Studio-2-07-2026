@@ -48,7 +48,7 @@ test.describe("verify price tag + hero controls", () => {
     await studio.productCard(3).screenshot({ path: `${SHOTS}/01c-card-closeup.png` });
 
     // Hover overlay still appears above the badges.
-    await card.hover();
+    await card.hover({ position: { x: 5, y: 5 } });
     await expect(page.getByTestId("product-action-edit").first()).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/02-price-hover.png` });
 

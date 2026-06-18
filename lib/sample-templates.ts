@@ -1156,10 +1156,10 @@ export function normalizeSupabaseTemplate(row: Record<string, unknown>, base?: T
   const defaultCopy = createDefaultCopy({ name, description, title, subtitle, defaultCopy: defaultCopyRaw })
 
   const hero_mode = ((row.hero_mode === "editable_overlay" || row.hero_mode === "designed_image" ? row.hero_mode : base?.hero_mode) ?? "designed_image") as HeroRenderMode
-  const show_logo_placeholder = base?.show_logo_placeholder ?? true
-  const show_headline_overlay = base?.show_headline_overlay ?? hero_mode === "editable_overlay"
-  const show_subheadline_overlay = base?.show_subheadline_overlay ?? hero_mode === "editable_overlay"
-  const show_date_badge = base?.show_date_badge ?? hero_mode === "editable_overlay"
+  const show_logo_placeholder = typeof row.show_logo_placeholder === "boolean" ? row.show_logo_placeholder : (base?.show_logo_placeholder ?? true)
+  const show_headline_overlay = typeof row.show_headline_overlay === "boolean" ? row.show_headline_overlay : (base?.show_headline_overlay ?? hero_mode === "editable_overlay")
+  const show_subheadline_overlay = typeof row.show_subheadline_overlay === "boolean" ? row.show_subheadline_overlay : (base?.show_subheadline_overlay ?? hero_mode === "editable_overlay")
+  const show_date_badge = typeof row.show_date_badge === "boolean" ? row.show_date_badge : (base?.show_date_badge ?? hero_mode === "editable_overlay")
 
   const supportedLanguages = base?.supportedLanguages ?? (defaultCopy.hi ? ["en", "hi"] : defaultCopy.mr ? ["en", "mr"] : ["en"])
   const language_label = nonEmptyString(row.language_label) ?? base?.language_label ?? (language === "mr" ? "मराठी" : language === "hi" ? "हिन्दी" : "English")

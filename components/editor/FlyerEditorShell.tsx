@@ -370,7 +370,7 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
 
     function refreshTemplateDraft() {
       if (looksLikeFlyerUuid(flyerId)) return
-      if (useEditorStore.getState().isDirty) return
+      if (useEditorStore.getState().isDirty || hasStoredLocalDraft(flyerId)) return
       void hydrate(true)
     }
 
@@ -388,7 +388,7 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
     // Ensure the Supabase template catalog (incl. hero_image_url) is loaded so a
     // freshly opened template renders its Supabase hero; re-hydrate when it arrives.
     void fetchSupabaseTemplates().then(() => {
-      if (!looksLikeFlyerUuid(flyerId) && !useEditorStore.getState().isDirty) void hydrate(true)
+      if (!looksLikeFlyerUuid(flyerId) && !useEditorStore.getState().isDirty && !hasStoredLocalDraft(flyerId)) void hydrate(true)
     })
     return () => {
       window.removeEventListener("inventory-products-changed", refreshTemplateDraft)

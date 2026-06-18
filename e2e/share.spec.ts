@@ -13,6 +13,8 @@ test.describe("WhatsApp share", () => {
     await studio.goto("e2e-marathi-sale");
     await studio.openTool("export");
     await page.evaluate(() => {
+      Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+      Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true });
       window.open = ((url?: string | URL) => {
         window.localStorage.setItem("e2e:last-opened-url", String(url));
         return null;
@@ -20,9 +22,11 @@ test.describe("WhatsApp share", () => {
     });
 
     await page.getByTestId("export-whatsapp-share").click();
-    const opened = await page.evaluate(() => window.localStorage.getItem("e2e:last-opened-url"));
+    await expect.poll(async () => {
+      return await page.evaluate(() => window.localStorage.getItem("e2e:last-opened-url"));
+    }, { timeout: 10_000 }).toContain("https://wa.me/?text=");
 
-    expect(opened).toContain("https://wa.me/?text=");
+    const opened = await page.evaluate(() => window.localStorage.getItem("e2e:last-opened-url"));
     expect(decodeURIComponent(opened ?? "")).toContain("/studio/e2e-marathi-sale");
   });
 });

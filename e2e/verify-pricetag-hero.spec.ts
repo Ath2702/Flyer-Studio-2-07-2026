@@ -83,20 +83,20 @@ test.describe("verify price tag + hero controls", () => {
     // Zoom slider.
     const zoom = page.getByTestId("slider-hero-zoom");
     await zoom.focus();
-    for (let i = 0; i < 30; i++) await page.keyboard.press("ArrowRight");
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
     const transform = await heroImg.evaluate((el) => getComputedStyle(el).transform);
     expect(transform).not.toBe("none"); // scale applied
 
     // Horizontal position slider moves objectPosition.
     const xSlider = page.getByTestId("slider-hero-x");
     await xSlider.focus();
-    for (let i = 0; i < 40; i++) await page.keyboard.press("ArrowRight");
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
     const objPosX = await heroImg.evaluate((el) => getComputedStyle(el).objectPosition);
 
     // Vertical position slider.
     const ySlider = page.getByTestId("slider-hero-y");
     await ySlider.focus();
-    for (let i = 0; i < 40; i++) await page.keyboard.press("ArrowDown");
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
     const objPosXY = await heroImg.evaluate((el) => getComputedStyle(el).objectPosition);
     expect(objPosXY).not.toBe(objPosX); // sanity: value computed
 
@@ -112,7 +112,7 @@ test.describe("verify price tag + hero controls", () => {
     // Move again, then verify persistence across reload.
     await page.getByTestId("hero-fit-crop").click();
     await zoom.focus();
-    for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowRight");
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
     const zoomVal = await page.getByTestId("slider-hero-zoom-value").textContent();
 
     await page.reload({ waitUntil: "domcontentloaded" });

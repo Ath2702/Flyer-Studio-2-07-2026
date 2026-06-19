@@ -64,21 +64,37 @@ function storeActions() {
 
 const basketSummary = { id: "basket-1", name: "Diwali Basket" } as unknown as BasketSummary
 
+function mockBasketFetch(items: ReturnType<typeof makeBasketItems>) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ ok: true, json: async () => ({ basket: { id: "basket-1", items } }) })) as unknown as typeof fetch
+  )
+}
+
 describe("basket → flyer product_states persistence", () => {
   beforeEach(() => {
-    localStorage.clear()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     vi.clearAllMocks()
+    localStorage.clear()
     flyerDbMocks.saveFlyerToSupabase.mockResolvedValue(true)
+    flyerDbMocks.writeLocalFlyerDraftMetadata.mockReturnValue(true)
     useEditorStore.getState().init(FLYER_ID, zones(), [])
   })
 
   afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
     vi.restoreAllMocks()
+    localStorage.clear()
+    useEditorStore.getState().init("reset-test", zones(), [])
+    vi.clearAllMocks()
   })
 
   it("writes all 15 basket products into product_states (in slot order) and persists them to the flyer row immediately", async () => {
     const items = makeBasketItems(15)
-    global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ basket: { id: "basket-1", items } }) })) as unknown as typeof fetch
+    mockBasketFetch(items)
 
     const ok = await loadBasketIntoEditor(basketSummary, storeActions())
     expect(ok).toBe(true)
@@ -110,7 +126,7 @@ describe("basket → flyer product_states persistence", () => {
 
   it("still persists product_states to the flyer row when localStorage is full (quota)", async () => {
     const items = makeBasketItems(15)
-    global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ basket: { id: "basket-1", items } }) })) as unknown as typeof fetch
+    mockBasketFetch(items)
     // Simulate a full localStorage so the local draft write throws.
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("quota", "QuotaExceededError")
@@ -130,7 +146,7 @@ describe("basket → flyer product_states persistence", () => {
   it("does not overwrite saved basket products with template/demo products on reload", async () => {
     // Build the product_states a basket save would have written.
     const items = makeBasketItems(15)
-    global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ basket: { id: "basket-1", items } }) })) as unknown as typeof fetch
+    mockBasketFetch(items)
     await loadBasketIntoEditor(basketSummary, storeActions())
     const savedStates = useEditorStore.getState().productStates
 

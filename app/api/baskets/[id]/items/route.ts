@@ -96,9 +96,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     )
   }
 
-  const existingImageBankIds = new Set(
-    (currentItems ?? [])
-      .map((item) => (item as { image_bank_id?: string | null }).image_bank_id)
+  const existingImageBankIds = new Set<string>(
+    ((currentItems ?? []) as Array<{ image_bank_id?: string | null }>)
+      .map((item) => item.image_bank_id)
       .filter((id): id is string => Boolean(id))
   )
   const prepared = prepareBasketItemBatchRows({

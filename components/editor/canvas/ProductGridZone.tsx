@@ -622,7 +622,7 @@ export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps 
           priceBlockPosition={pricing.price_block_position}
           productNameFontSize={state.product_name_font_size}
           sizeVariant={sizeVariant}
-          isSelected={isGridEditing && selected}
+          isSelected={selected}
           onSelect={() => selectElement({ type: "product", productId: product.id })}
         />
         {overlayVisible ? (
@@ -676,7 +676,7 @@ export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps 
           onEdit={() => openEditor(product.id)}
           onDelete={() => removeFromFlyer(product.id)}
         />
-        {isGridEditing && selected ? <SelectionOutline label={`Product: ${productName}`} active className="rounded-xl" /> : null}
+        {selected ? <SelectionOutline label={`Product: ${productName}`} active className="rounded-xl" /> : null}
       </>
     )
   }

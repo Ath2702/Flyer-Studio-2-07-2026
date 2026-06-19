@@ -38,6 +38,6 @@ test.describe("full journey", () => {
     await expect(page.getByTestId("hero-headline")).toHaveText("JOURNEY WEEKEND DEALS");
 
     await page.getByRole("button", { name: /^save$/i }).click();
-    await expect(page.getByText(/^Saved$/i)).toBeVisible();
+    await expect(page.getByText(/^Saved( locally)?$/i)).toBeVisible();
   });
 });

@@ -9,9 +9,12 @@ import { Flame, Sparkles, TrendingUp } from "lucide-react"
 import { StudioLoadingVisual } from "@/components/editor/StudioLoadingVisual"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
+import { cn } from "@/lib/utils"
 import { resolveHeroFallbackUrl, supabaseSlugHeroUrl } from "@/lib/template-assets"
 import { BROKEN_TEMPLATE_IMAGE_URLS_KEY, getCustomerCardImageCandidates } from "@/lib/sample-templates"
 import type { TemplateDefinition } from "@/lib/types"
+import { useLocalEntitlements } from "@/lib/billing/entitlements"
+import { toast } from "sonner"
 
 function templateThumbnailSrc(src?: string | null) {
   if (!src || src.startsWith("data:") || src.endsWith(".svg")) return src ?? undefined
@@ -38,6 +41,7 @@ export function TemplateCard({ template, priority = false }: { template: Templat
   const cardRef = useRef<HTMLAnchorElement>(null)
   const [pending, setPending] = useState(false)
   const [shouldLoadImage, setShouldLoadImage] = useState(priority)
+  const { entitlements } = useLocalEntitlements()
   // Index into the ordered image-candidate chain; `hidden` once every source fails.
   const [srcIndex, setSrcIndex] = useState(0)
   const [hidden, setHidden] = useState(false)
@@ -114,6 +118,12 @@ export function TemplateCard({ template, priority = false }: { template: Templat
   async function handleOpen(event: MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
     event.preventDefault()
+
+    if (!entitlements.can_create_draft) {
+      toast.error(entitlements.export_limit_message || "You have reached the limit of 5 customized templates on the Free plan. Please upgrade to customize more.")
+      return
+    }
+
     setPending(true)
     const controller = new AbortController()
     const timeoutId = window.setTimeout(() => controller.abort(), 5000)
@@ -141,7 +151,7 @@ export function TemplateCard({ template, priority = false }: { template: Templat
 
   return (
     <Link ref={cardRef} href={`/studio/${template.slug}`} data-testid="template-card" data-template-slug={template.slug} onClick={handleOpen} aria-busy={pending}>
-      <Card className="group overflow-hidden border-border bg-card transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10">
+      <Card className="relative group overflow-hidden border-border bg-card transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10">
         <div className="relative aspect-[16/10] overflow-hidden bg-muted">
           {shouldLoadImage && thumbnailSrc ? (
             <Image
@@ -178,7 +188,7 @@ export function TemplateCard({ template, priority = false }: { template: Templat
             {template.is_ai ? <Badge className="border-0 bg-black text-white">AI</Badge> : null}
           </div>
         </div>
-        <div className="p-3">
+        <div className={cn("p-3", pending && "invisible")}>
           <div className="flex items-center justify-between gap-2">
             <h3 className="min-w-0 truncate text-base font-semibold">{template.name}</h3>
             <Badge variant="outline" className="shrink-0">
@@ -186,12 +196,12 @@ export function TemplateCard({ template, priority = false }: { template: Templat
             </Badge>
           </div>
         </div>
+        {pending ? (
+          <div className="absolute inset-0 z-10 bg-card flex items-center justify-center" data-testid="template-opening-loader">
+            <StudioLoadingVisual compact message="Opening template..." className="min-h-0 h-full w-full rounded-none bg-transparent" />
+          </div>
+        ) : null}
       </Card>
-      {pending ? (
-        <div className="fixed inset-0 z-50 bg-background" data-testid="template-opening-loader">
-          <StudioLoadingVisual message="Opening your flyer template..." />
-        </div>
-      ) : null}
     </Link>
   )
 }

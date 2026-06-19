@@ -105,7 +105,7 @@ export function ExportPanel() {
   const limitReached = entitlements.plan === "growth" && entitlements.clean_exports_remaining === 0
   const planNote =
     entitlements.plan === "starter"
-      ? "Free exports include a Flyer Studio watermark."
+      ? "Clean export enabled. Starter plan is limited to 5 customized templates."
       : limitReached
         ? "You have used your clean exports. You can still export with watermark or upgrade."
         : "Clean export enabled."

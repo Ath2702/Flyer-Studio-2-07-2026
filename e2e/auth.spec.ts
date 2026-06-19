@@ -24,7 +24,7 @@ test.describe("auth", () => {
     const auth = new AuthPage(page);
 
     await auth.gotoLogin();
-    await page.getByRole("button", { name: /sign in/i }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByText(/enter a valid email/i)).toBeVisible();
 
     await auth.login("owner@example.com", "password123");

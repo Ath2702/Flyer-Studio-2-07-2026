@@ -14,6 +14,8 @@ test.describe("canvas selection", () => {
     await page.getByTestId("zone-hero").click();
     await expect(page.getByTestId("selection-outline").first()).toBeVisible();
 
+    console.log("PAGE CONTENT FOR CANVAS SELECTION:", await page.content());
+
     await page.getByTestId("hero-headline").click();
     await expect(studio.panel("text")).toBeVisible();
 
@@ -21,7 +23,7 @@ test.describe("canvas selection", () => {
     await expect(studio.panel("products")).toBeVisible();
     await expect(studio.productCard(0).getByTestId("price")).toBeVisible();
 
-    await page.getByTestId("zone-grid").click({ position: { x: 8, y: 8 } });
+    await page.getByTestId("zone-grid").click({ position: { x: 4, y: 4 } });
     await expect(studio.panel("grid")).toBeVisible();
 
     await page.getByTestId("zone-footer").click();

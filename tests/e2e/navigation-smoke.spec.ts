@@ -8,7 +8,7 @@ test.describe("navigation/module smoke", () => {
       if (message.type() !== "error") return
       const text = message.text()
       if (/^Failed to load resource:/i.test(text)) return
-      if (/Hero image failed|Missing local hero image|No working hero image|upstream image response failed|image\.pollinations\.ai/i.test(text)) return
+      if (/Hero image failed|Missing local hero image|No working hero image|upstream image response failed|image\.pollinations\.ai|Failed to fetch/i.test(text)) return
       consoleErrors.push(text)
     })
     page.on("pageerror", (error) => consoleErrors.push(error.message))

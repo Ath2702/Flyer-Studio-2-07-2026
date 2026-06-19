@@ -11,7 +11,7 @@ test.describe("mobile responsiveness", () => {
     for (const { path, heading } of [
       { path: "/templates", heading: /templates/i },
       { path: "/inventory", heading: /inventory/i },
-      { path: "/library", heading: /your image library/i },
+      { path: "/library", heading: /image library/i },
     ]) {
       const routePage = await page.context().newPage();
       await seedAppStorage(routePage, { aiTemplates: true });

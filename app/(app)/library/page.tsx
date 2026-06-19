@@ -451,14 +451,14 @@ export default function LibraryPage() {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black tracking-normal text-[#2D3340]">Image Library</h1>
+          <h1 className="text-3xl font-black tracking-normal text-foreground">Image Library</h1>
           <p className="text-sm text-muted-foreground">Search ready-to-use FMCG product images for flyers.</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={() => setUploadOpen((value) => !value)}
-            className="text-xs font-semibold text-[#2D3340] underline-offset-4 hover:underline"
+            className="text-xs font-semibold text-foreground underline-offset-4 hover:underline"
           >
             Drop or paste images here
           </button>
@@ -482,7 +482,7 @@ export default function LibraryPage() {
 
       <div className="sticky top-0 z-20 -mx-2 grid gap-2 border-y bg-background/95 px-2 py-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex min-w-[260px] flex-1 items-center gap-2 rounded-[8px] border bg-white px-3 shadow-sm">
+          <div className="flex min-w-[260px] flex-1 items-center gap-2 rounded-[8px] border bg-card px-3 shadow-sm">
             <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <Input
               placeholder="Search biscuits, Tata Tea, surf, atta 5kg..."
@@ -494,7 +494,7 @@ export default function LibraryPage() {
           <select
             value={brandFilter}
             onChange={(event) => setBrandFilter(event.target.value)}
-            className="h-10 max-w-[170px] rounded-[8px] border bg-white px-2 text-sm text-[#2D3340]"
+            className="h-10 max-w-[170px] rounded-[8px] border bg-card px-2 text-sm text-foreground"
             aria-label="Brand"
           >
             <option value={ALL}>All brands</option>
@@ -505,7 +505,7 @@ export default function LibraryPage() {
           <select
             value={categoryFilter}
             onChange={(event) => setCategoryFilter(event.target.value)}
-            className="h-10 max-w-[180px] rounded-[8px] border bg-white px-2 text-sm text-[#2D3340]"
+            className="h-10 max-w-[180px] rounded-[8px] border bg-card px-2 text-sm text-foreground"
             aria-label="Category"
           >
             <option value={ALL}>All categories</option>
@@ -522,7 +522,7 @@ export default function LibraryPage() {
               else if (next === "system") setTab("system")
               else if (next === "needs_details") setTab("needs_details")
             }}
-            className="h-10 rounded-[8px] border bg-white px-2 text-sm text-[#2D3340]"
+            className="h-10 rounded-[8px] border bg-card px-2 text-sm text-foreground"
             aria-label="Source"
           >
             <option value="all">All</option>
@@ -533,14 +533,14 @@ export default function LibraryPage() {
           <select
             value={brandPriority}
             onChange={(event) => setBrandPriority(event.target.value as BrandPriorityFilter)}
-            className="h-10 rounded-[8px] border bg-white px-2 text-sm text-[#2D3340]"
+            className="h-10 rounded-[8px] border bg-card px-2 text-sm text-foreground"
             aria-label="Brand priority"
           >
             <option value="branded-first">Branded First</option>
             <option value="all">All Images</option>
             <option value="generic-only">Generic Only</option>
           </select>
-          <div className="inline-flex h-10 rounded-[8px] border bg-white p-1">
+          <div className="inline-flex h-10 rounded-[8px] border bg-card p-1">
             {(["compact", "comfortable"] as const).map((mode) => (
               <button
                 key={mode}
@@ -548,14 +548,14 @@ export default function LibraryPage() {
                 onClick={() => setDisplayMode(mode)}
                 className={cn(
                   "rounded-[6px] px-2.5 text-xs font-bold capitalize transition",
-                  displayMode === mode ? "bg-[#2D3340] text-white" : "text-muted-foreground hover:text-[#2D3340]"
+                  displayMode === mode ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {mode}
               </button>
             ))}
           </div>
-          <Button type="button" variant="ghost" size="sm" onClick={clearFilters} className="h-10 text-[#2D3340]">
+          <Button type="button" variant="ghost" size="sm" onClick={clearFilters} className="h-10 text-foreground">
             <X className="size-4" aria-hidden /> Clear
           </Button>
         </div>
@@ -571,7 +571,7 @@ export default function LibraryPage() {
               "shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition",
               tab === "popular" && categoryFilter === ALL
                 ? "border-[#ED1648] bg-[#ED1648] text-white"
-                : "bg-white text-[#2D3340] hover:border-[#ED1648]"
+                : "bg-card text-foreground hover:border-[#ED1648]"
             )}
           >
             Popular
@@ -585,7 +585,7 @@ export default function LibraryPage() {
                 onClick={() => choosePrimaryCategory(group)}
                 className={cn(
                   "shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition",
-                  active ? "border-[#ED1648] bg-[#ED1648] text-white" : "bg-white text-[#2D3340] hover:border-[#ED1648]"
+                  active ? "border-[#ED1648] bg-[#ED1648] text-white" : "bg-card text-foreground hover:border-[#ED1648]"
                 )}
               >
                 {group.label}
@@ -598,7 +598,7 @@ export default function LibraryPage() {
               <select
                 value={moreCategoryOptions.includes(categoryFilter) ? categoryFilter : ""}
                 onChange={(event) => setCategoryFilter(event.target.value || ALL)}
-                className="h-7 appearance-none rounded-full border bg-white pl-3 pr-7 text-xs font-bold text-[#2D3340]"
+                className="h-7 appearance-none rounded-full border bg-card pl-3 pr-7 text-xs font-bold text-foreground"
               >
                 <option value="">More Categories</option>
                 {moreCategoryOptions.map((category) => (
@@ -617,7 +617,7 @@ export default function LibraryPage() {
           onClick={() => inputRef.current?.click()}
         >
           <Upload className="mx-auto mb-1 h-6 w-6 text-[#ED1648]" aria-hidden />
-          <p className="text-sm font-bold text-[#2D3340]">Drop product photos here or paste with Ctrl+V</p>
+          <p className="text-sm font-bold text-foreground">Drop product photos here or paste with Ctrl+V</p>
           <p className="mt-0.5 text-xs text-muted-foreground">PNG / JPG images are saved locally until you use them.</p>
         </Card>
       ) : null}
@@ -636,7 +636,7 @@ export default function LibraryPage() {
             }}
             className={cn(
               "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-semibold transition",
-              tab === item.id ? "border-[#ED1648] text-[#2D3340]" : "border-transparent text-muted-foreground hover:text-[#2D3340]"
+              tab === item.id ? "border-[#ED1648] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
             {item.label}
@@ -662,7 +662,7 @@ export default function LibraryPage() {
       ) : bankLoading && visibleItems.length === 0 ? (
         <div className={cn(gridClass, "stagger-reveal")}>
           {Array.from({ length: displayMode === "compact" ? 24 : 12 }).map((_, idx) => (
-            <div key={idx} className="rounded-[8px] border bg-white p-2">
+            <div key={idx} className="rounded-[8px] border bg-card p-2">
               <div className={cn("w-full animate-pulse rounded-[6px] bg-muted", displayMode === "compact" ? "h-32" : "h-44")} />
               <div className="mt-2 h-3 w-3/4 animate-pulse rounded bg-muted" />
             </div>
@@ -672,7 +672,7 @@ export default function LibraryPage() {
         <div className="space-y-5">
           {popularGroups.map((group) => (
             <section key={group.label}>
-              <h2 className="mb-2 text-sm font-black text-[#2D3340]">
+              <h2 className="mb-2 text-sm font-black text-foreground">
                 {group.label} <span className="text-xs font-semibold text-muted-foreground">({group.items.length})</span>
               </h2>
               <div className={cn(gridClass, "stagger-reveal")}>
@@ -825,7 +825,7 @@ const LibraryImageCard = memo(function LibraryImageCard({
             className="h-7 text-xs"
           />
         ) : (
-          <div className="line-clamp-2 min-h-[32px] text-xs font-bold leading-snug text-[#2D3340]" title={item.display_name}>
+          <div className="line-clamp-2 min-h-[32px] text-xs font-bold leading-snug text-foreground" title={item.display_name}>
             {item.display_name}
           </div>
         )}
@@ -846,7 +846,7 @@ const LibraryImageCard = memo(function LibraryImageCard({
           </div>
         ) : (
           <div className="flex min-h-5 flex-wrap items-center gap-1">
-            {item.brand ? <Badge variant="outline" className="h-5 max-w-full truncate border-[#2D3340]/20 text-[10px] text-[#2D3340]">{item.brand}</Badge> : null}
+            {item.brand ? <Badge variant="outline" className="h-5 max-w-full truncate border-border text-[10px] text-foreground">{item.brand}</Badge> : null}
             {item.category ? <Badge variant="outline" className="h-5 max-w-full truncate text-[10px]">{categoryLabel(item.category)}</Badge> : null}
           </div>
         )}
@@ -1053,7 +1053,7 @@ function NeedsDetailsList({ items }: { items: LibraryItem[] }) {
   }
 
   return (
-    <div className="overflow-hidden rounded-[8px] border bg-white">
+    <div className="overflow-hidden rounded-[8px] border bg-card">
       {items.map((item) => {
         if (!item.local) return null
         const missing = [
@@ -1131,7 +1131,7 @@ function EmptyState({
   return (
     <div className="py-12 text-center text-muted-foreground">
       <ImageIcon className="mx-auto mb-3 h-14 w-14 opacity-40" aria-hidden />
-      <p className="font-semibold text-[#2D3340]">{search ? "No exact match found" : uploadsOnly ? "No uploaded images yet" : "No images found"}</p>
+      <p className="font-semibold text-foreground">{search ? "No exact match found" : uploadsOnly ? "No uploaded images yet" : "No images found"}</p>
       <p className="text-sm">{search ? "Try: brand name, product type, or pack size." : uploadsOnly ? "Upload your store product photos." : "Clear filters or upload a product image."}</p>
       {suggestions.length ? (
         <div className="mt-3 flex flex-wrap justify-center gap-1.5">
@@ -1140,7 +1140,7 @@ function EmptyState({
               key={suggestion}
               type="button"
               onClick={() => onSuggestion(suggestion)}
-              className="rounded-full border bg-white px-2.5 py-1 text-xs font-bold text-[#2D3340] hover:border-[#ED1648]"
+              className="rounded-full border bg-card px-2.5 py-1 text-xs font-bold text-foreground hover:border-[#ED1648]"
             >
               {categoryLabel(suggestion)}
             </button>

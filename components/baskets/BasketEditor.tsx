@@ -491,8 +491,20 @@ export function BasketEditor({
             <p className="text-xs text-muted-foreground">{subtitle}</p>
           </div>
         </div>
-        <div className="text-sm font-semibold text-muted-foreground">
-          {visibleCount} / {MAX_ITEMS_PER_BASKET} products
+        <div className="flex items-center gap-4">
+          <div className="text-sm font-semibold text-muted-foreground hidden sm:block">
+            {visibleCount} / {MAX_ITEMS_PER_BASKET} products
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setBulkLookupOpen(true)}
+            disabled={visibleCount >= MAX_ITEMS_PER_BASKET}
+            data-testid="add-product"
+            className="bg-[#ED1648] hover:bg-[#ED1648]/90 text-white"
+          >
+            <Plus className="mr-1.5 size-4" aria-hidden /> Add Products
+          </Button>
         </div>
       </div>
 
@@ -540,12 +552,12 @@ export function BasketEditor({
       <div
         data-testid="basket-name-section"
         className={cn(
-          "w-full max-w-xl overflow-hidden rounded-[10px] border bg-white p-4 shadow-sm",
+          "w-full max-w-xl overflow-hidden rounded-[10px] border bg-card p-4 shadow-sm",
           "border-l-4 border-t-4 border-l-[#ED1648] border-t-[#ED1648]",
-          nameError ? "border-[#ED1648]" : "border-slate-200"
+          nameError ? "border-[#ED1648]" : "border-border"
         )}
       >
-        <Label htmlFor="basket-name" className="text-sm font-bold text-slate-900">
+        <Label htmlFor="basket-name" className="text-sm font-bold">
           Basket Name <span className="text-[#ED1648]">*</span>
         </Label>
         <p className="mt-0.5 text-xs text-muted-foreground">Name this product list so you can reuse it later.</p>
@@ -665,21 +677,12 @@ export function BasketEditor({
         <div className="flex items-center gap-2">
           <Button
             type="button"
-            size="sm"
-            onClick={() => setBulkLookupOpen(true)}
-            disabled={visibleCount >= MAX_ITEMS_PER_BASKET}
-            data-testid="add-product"
-          >
-            <Plus className="size-4" aria-hidden /> Add Products
-          </Button>
-          <Button
-            type="button"
             variant="outline"
             size="sm"
             onClick={addItem}
             disabled={items.length >= MAX_ITEMS_PER_BASKET}
           >
-            <Plus className="size-4" aria-hidden /> Add Empty Slot
+            <Plus className="mr-1.5 size-4" aria-hidden /> Add Empty Slot
           </Button>
         </div>
         <div className="flex items-center gap-2">
@@ -693,8 +696,8 @@ export function BasketEditor({
           >
             Cancel
           </Link>
-          <Button type="button" size="sm" data-testid="save-basket" onClick={() => void handleManualSave()} disabled={saving}>
-            {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />} Save Basket
+          <Button type="button" size="sm" data-testid="save-basket" onClick={() => void handleManualSave()} disabled={saving} className="bg-[#ED1648] hover:bg-[#ED1648]/90 text-white">
+            {saving ? <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden /> : <Save className="mr-1.5 size-4" aria-hidden />} Save Basket
           </Button>
         </div>
       </div>

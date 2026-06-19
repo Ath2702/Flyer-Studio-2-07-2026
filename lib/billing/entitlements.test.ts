@@ -19,22 +19,20 @@ describe("billing entitlements", () => {
     vi.spyOn(window, "dispatchEvent")
   })
 
-  it("requires preview watermark for Starter and never blocks draft creation", () => {
-    const entitlements = getEntitlements(normalizeEntitlementState({ plan: "starter" }))
+  it("allows clean exports and blocks draft creation if limit of 5 is reached on Starter plan", () => {
+    const underLimit = getEntitlements(normalizeEntitlementState({ plan: "starter", flyersCount: 4 }))
+    const atLimit = getEntitlements(normalizeEntitlementState({ plan: "starter", flyersCount: 5 }))
 
-    expect(entitlements.can_create_draft).toBe(true)
-    expect(entitlements.watermark_required_on_preview).toBe(true)
-    expect(entitlements.watermark_required_on_export).toBe(true)
-  })
+    expect(underLimit.can_create_draft).toBe(true)
+    expect(underLimit.can_export_clean_png).toBe(true)
+    expect(underLimit.can_export_clean_pdf).toBe(true)
+    expect(underLimit.watermark_required_on_preview).toBe(false)
+    expect(underLimit.watermark_required_on_export).toBe(false)
 
-  it("blocks clean Starter exports but allows watermarked download and share", () => {
-    const entitlements = getEntitlements(normalizeEntitlementState({ plan: "starter", watermarked_exports_used: 99 }))
-
-    expect(entitlements.can_export_clean_png).toBe(false)
-    expect(entitlements.can_export_clean_pdf).toBe(false)
-    expect(entitlements.can_export_watermarked).toBe(true)
-    expect(entitlements.can_share_whatsapp).toBe(true)
-    expect(entitlements.export_limit_message).toBeUndefined()
+    expect(atLimit.can_create_draft).toBe(false)
+    expect(atLimit.can_export_clean_png).toBe(true)
+    expect(atLimit.can_export_clean_pdf).toBe(true)
+    expect(atLimit.export_limit_message).toContain("reached the limit of 5 customized templates")
   })
 
   it("allows Growth clean exports under 10 and blocks at 10", () => {

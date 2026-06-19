@@ -85,15 +85,13 @@ function useCurrentUser() {
   useEffect(() => {
     const supabase = getBrowserSupabase()
     if (!supabase) return
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        const user = data.session?.user
-        if (!user) return
-        setUser({
-          email: user.email ?? "",
-          avatarUrl: user.user_metadata?.avatar_url ?? null,
-        })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    supabase.auth.getUser().then(({ data }: any) => {
+      if (!data.user) return
+      setUser({
+        email: data.user.email ?? "",
+        avatarUrl: data.user.user_metadata?.avatar_url ?? null,
+      })
       })
       .catch(() => {})
   }, [])

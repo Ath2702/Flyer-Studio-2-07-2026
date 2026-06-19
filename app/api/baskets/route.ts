@@ -59,7 +59,7 @@ export async function GET() {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  const summaries = (baskets ?? []).map((row) => {
+  const summaries = (baskets ?? []).map((row: Record<string, unknown>) => {
     const items = (row as { basket_items?: Array<{ image_url: string | null; position: number }> }).basket_items ?? []
     const sorted = [...items].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
     const item_image_urls = sorted

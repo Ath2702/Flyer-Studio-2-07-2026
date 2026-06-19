@@ -36,6 +36,12 @@ export interface EditorActions {
   setProducts: (products: Product[]) => void
   setProductStates: (states: ProductState[]) => void
   updateZones: (recipe: (zones: FlyerZones) => FlyerZones) => void
+  /**
+   * Optional: persist immediately after the basket is loaded so the
+   * basket-loaded product_states reach the flyer row right away (not 800ms
+   * later via autosave) and survive a hard refresh. Returns remote-save success.
+   */
+  save?: () => Promise<boolean>
 }
 
 export async function loadBasketIntoEditor(
@@ -55,6 +61,8 @@ export async function loadBasketIntoEditor(
     return false
   }
 
+  // Preserve basket slot order. Each item carries its own full product data into
+  // the ProductState override so it round-trips through flyers.product_states.
   const products = items.map((item, index) => basketItemToProduct(item, index))
   const states = items.map((item, index) => basketItemToState(item, index, products[index].id))
 
@@ -71,5 +79,26 @@ export async function loadBasketIntoEditor(
 
   rememberRecentBasket(basket)
   toast.success(`Loaded ${products.length} products from "${summary.name}"`)
+
+  // Persist basket products to the flyer row immediately so a hard refresh keeps
+  // them (product_states is the source of truth on reload).
+  if (actions.save) {
+    const savingToast = toast.loading("Saving basket products…")
+    try {
+      const saved = await actions.save()
+      toast.dismiss(savingToast)
+      if (saved) {
+        toast.success("Saved")
+      } else {
+        // Remote save did not confirm — the local draft fallback still holds the
+        // products, so the user does not lose work.
+        toast.message("Saved locally — will sync when back online.")
+      }
+    } catch {
+      toast.dismiss(savingToast)
+      toast.error("Could not save basket products to the flyer. Your changes are kept locally.")
+    }
+  }
+
   return true
 }

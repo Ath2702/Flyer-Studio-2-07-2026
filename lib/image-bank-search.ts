@@ -17,10 +17,17 @@ export interface SearchableImageBankItem {
   display_name: string
   brand: string | null
   category: string | null
+  subcategory?: string | null
+  pack_size?: string | null
   image_url: string
+  thumb_url?: string | null
   aliases?: string[] | null
   variants?: unknown
   search_keywords?: string[] | null
+  search_text?: string | null
+  quality_score?: number | null
+  needs_details?: boolean | null
+  popularity_score?: number | null
   is_popular_fmcg?: boolean | null
   source?: ImageBankSource
   created_at?: string | null
@@ -136,6 +143,8 @@ function itemFieldText(item: SearchableImageBankItem) {
     canonicalName: normalizeImageBankQuery(item.canonical_name),
     brand: normalizeImageBankQuery(item.brand),
     category: normalizeImageBankQuery(item.category),
+    subcategory: normalizeImageBankQuery(item.subcategory),
+    packSize: normalizeImageBankQuery(item.pack_size),
     aliases: aliases.map((alias) => normalizeImageBankQuery(alias)).filter(Boolean),
     keywords: searchKeywords.map((keyword) => normalizeImageBankQuery(keyword)).filter(Boolean),
   }
@@ -143,7 +152,16 @@ function itemFieldText(item: SearchableImageBankItem) {
 
 function allItemText(item: SearchableImageBankItem) {
   const fields = itemFieldText(item)
-  return [fields.displayName, fields.canonicalName, fields.brand, fields.category, ...fields.aliases, ...fields.keywords]
+  return [
+    fields.displayName,
+    fields.canonicalName,
+    fields.brand,
+    fields.category,
+    fields.subcategory,
+    fields.packSize,
+    ...fields.aliases,
+    ...fields.keywords,
+  ]
     .filter(Boolean)
     .join(" ")
 }

@@ -10,10 +10,20 @@ export async function GET() {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
   }
 
-  const { data, count, error } = await supabase
+  // Only build filter options from active rows. Falls back to the legacy
+  // (no is_active column) query when the v2 migration hasn't run yet.
+  let { data, count, error } = await supabase
     .from("image_bank")
     .select("category, brand", { count: "exact" })
+    .eq("is_active", true)
     .limit(10000)
+
+  if (error && /column .*does not exist|42703|PGRST204|is_active/i.test(`${error.message} ${error.code ?? ""}`)) {
+    ;({ data, count, error } = await supabase
+      .from("image_bank")
+      .select("category, brand", { count: "exact" })
+      .limit(10000))
+  }
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })

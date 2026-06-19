@@ -4,7 +4,7 @@ import { getServerSupabase } from "@/lib/supabase/server"
 
 // Returns image_bank items the current user has previously used in any basket.
 export async function GET() {
-  const supabase = getServerSupabase()
+  const supabase = await getServerSupabase()
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
   }

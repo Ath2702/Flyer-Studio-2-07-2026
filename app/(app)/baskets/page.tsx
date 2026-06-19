@@ -109,6 +109,7 @@ export default function BasketsPage() {
         </div>
         <Link
           href="/baskets/new"
+          data-testid="create-basket"
           aria-disabled={limitReached}
           className={cn(buttonVariants({ variant: "default" }), limitReached && "pointer-events-none opacity-50")}
         >
@@ -123,27 +124,27 @@ export default function BasketsPage() {
       ) : null}
 
       {loading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground animate-fade-in">
           <Loader2 className="size-4 animate-spin" aria-hidden /> Loading baskets...
         </div>
       ) : baskets.length === 0 ? (
-        <Card className="grid place-items-center gap-3 border-2 border-dashed py-16 text-center">
+        <Card className="grid place-items-center gap-3 border-2 border-dashed py-16 text-center animate-rise-in">
           <ShoppingBasket className="size-12 text-muted-foreground" aria-hidden />
           <p className="text-lg font-semibold">No baskets yet</p>
           <p className="max-w-md text-sm text-muted-foreground">
             Build a basket once, then load it into any flyer to skip re-entering product names, prices, and images.
           </p>
-          <Link href="/baskets/new" className={buttonVariants({ variant: "default" })}>
+          <Link href="/baskets/new" data-testid="create-basket" className={buttonVariants({ variant: "default" })}>
             <Plus className="size-4" aria-hidden /> Create your first basket
           </Link>
         </Card>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <div className="stagger-reveal grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {baskets.map((basket) => {
-            // Always render 15 cells (3 rows × 5 cols); pad with empty placeholders.
+            // Always render 15 cells (3 rows x 5 cols); pad with empty placeholders.
             const cells = Array.from({ length: 15 }, (_, i) => basket.item_image_urls[i] ?? null)
             return (
-              <Card key={basket.id} className="group overflow-hidden">
+              <Card key={basket.id} className="group overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10">
                 <Link href={`/baskets/${basket.id}`} className="block">
                   <div className="relative bg-muted/40 p-2">
                     <div className="grid grid-cols-5 grid-rows-3 gap-1">

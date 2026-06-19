@@ -191,7 +191,7 @@ export function SignupForm() {
       className="space-y-5"
     >
       <div className="space-y-2">
-        <Label htmlFor="storeName">Store Name</Label>
+        <Label htmlFor="storeName" className="text-slate-700">Store Name</Label>
         <Controller
           name="storeName"
           control={control}
@@ -201,10 +201,11 @@ export function SignupForm() {
             return (
               <Input
                 id="storeName"
+                data-testid="signup-store-name"
                 type="text"
                 placeholder="GreenBasket Supermarket"
                 autoComplete="organization"
-                className="h-12 text-base md:text-base"
+                className="h-12 text-base md:text-base border-slate-300 bg-white text-slate-900 shadow-sm transition-all focus-visible:ring-primary focus-visible:border-primary"
                 aria-invalid={Boolean(errors.storeName)}
                 {...inputProps}
               />
@@ -215,7 +216,7 @@ export function SignupForm() {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email" className="text-slate-700">Email</Label>
         <Controller
           name="email"
           control={control}
@@ -225,10 +226,11 @@ export function SignupForm() {
             return (
               <Input
                 id="email"
+                data-testid="signup-email"
                 type="email"
                 placeholder="you@yourstore.com"
                 autoComplete="email"
-                className="h-12 text-base md:text-base"
+                className="h-12 text-base md:text-base border-slate-300 bg-white text-slate-900 shadow-sm transition-all focus-visible:ring-primary focus-visible:border-primary"
                 aria-invalid={Boolean(errors.email)}
                 {...inputProps}
               />
@@ -240,7 +242,7 @@ export function SignupForm() {
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password" className="text-slate-700">Password</Label>
           <button type="button" onClick={suggestPassword} className="text-xs text-primary hover:underline" tabIndex={-1}>
             Suggest password
           </button>
@@ -255,10 +257,11 @@ export function SignupForm() {
               <div className="relative">
                 <Input
                   id="password"
+                  data-testid="signup-password"
                   type={showPassword ? "text" : "password"}
                   placeholder="At least 8 characters"
                   autoComplete="new-password"
-                  className="h-12 text-base pr-12"
+                  className="h-12 text-base pr-12 border-slate-300 bg-white text-slate-900 shadow-sm transition-all focus-visible:ring-primary focus-visible:border-primary"
                   aria-invalid={Boolean(errors.password)}
                   {...inputProps}
                 />
@@ -304,7 +307,7 @@ export function SignupForm() {
         {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
       </div>
 
-      <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/35 p-3">
+      <div className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 shadow-sm transition-colors hover:border-primary/30 hover:bg-slate-100/50">
         <Checkbox
           id="prefillDemoProducts"
           checked={prefillDemoProducts}
@@ -318,8 +321,9 @@ export function SignupForm() {
 
       <button
         type="button"
+        data-testid="signup-submit"
         onClick={() => void handleSubmit(onSubmit)()}
-        className={buttonVariants({ className: "h-12 w-full text-base font-semibold" })}
+        className={buttonVariants({ className: "h-12 w-full text-base font-semibold shadow-md transition-all hover:scale-[1.02]" })}
         disabled={submitting}
       >
         {submitting && !loadingOverlay && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

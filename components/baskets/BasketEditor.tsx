@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label"
 import { clearBasketDraft, readBasketDraft, writeBasketDraft, type BasketDraft } from "@/lib/basket-draft"
 import { MAX_ITEMS_PER_BASKET } from "@/lib/baskets"
 import { rememberRecentBasket } from "@/lib/basket-storage"
+import { lookupPriceFromInventory, rememberPriceToInventory } from "@/lib/inventory-price-memory"
 import { cn } from "@/lib/utils"
 import type { BasketItem } from "@/lib/baskets"
 import type { ProductPick } from "@/lib/image-bank-api"
@@ -141,6 +142,53 @@ export function BasketEditor({
     setItems((current) => current.map((item, i) => (i === index ? { ...item, ...patch } : item)))
   }
 
+  // Inventory-first price memory: when a product is added, fill any blank
+  // price/MRP/unit from the store's remembered price. Store inventory wins over
+  // the generic catalog price; values already present (manual edits) are kept.
+  const withInventoryPrice = useCallback((base: DraftItem): DraftItem => {
+    const name = base.product_name.trim()
+    if (!name && !base.image_bank_id) return base
+    const memory = lookupPriceFromInventory({ image_bank_id: base.image_bank_id, name })
+    if (!memory) return base
+    return {
+      ...base,
+      price: memory.sale_price != null ? String(memory.sale_price) : base.price,
+      mrp: memory.mrp != null ? String(memory.mrp) : base.mrp,
+      unit: memory.unit ?? base.unit,
+    }
+  }, [])
+
+  // Save a basket item's price/MRP/unit back to store inventory so the next
+  // basket auto-fills it. Never writes blank values over an existing price.
+  const rememberItemPrice = useCallback((index: number, { silent = false }: { silent?: boolean } = {}) => {
+    const item = stateRef.current.items[index]
+    if (!item) return
+    const name = item.product_name.trim()
+    if (!name) return
+    const sale = item.price.trim() === "" ? null : Number(item.price)
+    const mrp = item.mrp.trim() === "" ? null : Number(item.mrp)
+    const validSale = sale != null && Number.isFinite(sale) && sale > 0
+    const validMrp = mrp != null && Number.isFinite(mrp) && mrp > 0
+    const unit = item.unit.trim() || null
+    if (!validSale && !validMrp && !unit) return
+
+    const { updated, created } = rememberPriceToInventory({
+      image_bank_id: item.image_bank_id,
+      name,
+      sale_price: validSale ? sale : null,
+      mrp: validMrp ? mrp : null,
+      unit,
+      image_url: item.image_url,
+    })
+    if (!silent && (updated || created)) {
+      toast.success("Price saved to inventory for next time.")
+    }
+  }, [])
+
+  function syncAllPricesToInventory() {
+    stateRef.current.items.forEach((_, index) => rememberItemPrice(index, { silent: true }))
+  }
+
   function removeItem(index: number) {
     setItems((current) => {
       const next = current.filter((_, i) => i !== index)
@@ -172,14 +220,16 @@ export function BasketEditor({
         pruned.pop()
       }
 
-      const newDrafts: DraftItem[] = fresh.map((pick) => ({
-        product_name: pick.display_name,
-        price: pick.price != null ? String(pick.price) : "",
-        mrp: pick.mrp != null ? String(pick.mrp) : "",
-        unit: "",
-        image_url: pick.image_url,
-        image_bank_id: pick.id,
-      }))
+      const newDrafts: DraftItem[] = fresh.map((pick) =>
+        withInventoryPrice({
+          product_name: pick.display_name,
+          price: pick.price != null ? String(pick.price) : "",
+          mrp: pick.mrp != null ? String(pick.mrp) : "",
+          unit: "",
+          image_url: pick.image_url,
+          image_bank_id: pick.id,
+        })
+      )
 
       const combined = [...pruned, ...newDrafts].slice(0, MAX_ITEMS_PER_BASKET)
 
@@ -278,6 +328,8 @@ export function BasketEditor({
         draftRecoveryPendingRef.current = false
       }
       lastSavedSerializedRef.current = JSON.stringify(stateRef.current)
+      // Persist any valid prices to store inventory so future baskets reuse them.
+      syncAllPricesToInventory()
       if (!silent) toast.success(mode === "new" ? "Basket created" : "Basket saved")
       return true
     } finally {
@@ -429,8 +481,20 @@ export function BasketEditor({
             <p className="text-xs text-muted-foreground">{subtitle}</p>
           </div>
         </div>
-        <div className="text-sm font-semibold text-muted-foreground">
-          {visibleCount} / {MAX_ITEMS_PER_BASKET} products
+        <div className="flex items-center gap-4">
+          <div className="text-sm font-semibold text-muted-foreground hidden sm:block">
+            {visibleCount} / {MAX_ITEMS_PER_BASKET} products
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setBulkLookupOpen(true)}
+            disabled={visibleCount >= MAX_ITEMS_PER_BASKET}
+            data-testid="add-product"
+            className="bg-[#ED1648] hover:bg-[#ED1648]/90 text-white"
+          >
+            <Plus className="mr-1.5 size-4" aria-hidden /> Add Products
+          </Button>
         </div>
       </div>
 
@@ -478,17 +542,18 @@ export function BasketEditor({
       <div
         data-testid="basket-name-section"
         className={cn(
-          "w-full max-w-xl overflow-hidden rounded-[10px] border bg-white p-4 shadow-sm",
+          "w-full max-w-xl overflow-hidden rounded-[10px] border bg-card p-4 shadow-sm",
           "border-l-4 border-t-4 border-l-[#ED1648] border-t-[#ED1648]",
-          nameError ? "border-[#ED1648]" : "border-slate-200"
+          nameError ? "border-[#ED1648]" : "border-border"
         )}
       >
-        <Label htmlFor="basket-name" className="text-sm font-bold text-slate-900">
+        <Label htmlFor="basket-name" className="text-sm font-bold">
           Basket Name <span className="text-[#ED1648]">*</span>
         </Label>
         <p className="mt-0.5 text-xs text-muted-foreground">Name this product list so you can reuse it later.</p>
         <Input
           id="basket-name"
+          data-testid="basket-name"
           value={name}
           onChange={(event) => {
             setName(event.target.value)
@@ -550,27 +615,36 @@ export function BasketEditor({
                 value={item.product_name}
                 onChange={(value) => updateItem(index, { product_name: value })}
                 onPick={(fill) =>
-                  updateItem(index, {
-                    product_name: fill.display_name,
-                    image_url: fill.image_url,
-                    image_bank_id: fill.image_bank_id,
-                    price: fill.price != null ? String(fill.price) : "",
-                    mrp: fill.mrp != null ? String(fill.mrp) : "",
-                    unit: fill.unit,
-                  })
+                  updateItem(
+                    index,
+                    withInventoryPrice({
+                      product_name: fill.display_name,
+                      image_url: fill.image_url,
+                      image_bank_id: fill.image_bank_id || null,
+                      price: fill.price != null ? String(fill.price) : "",
+                      mrp: fill.mrp != null ? String(fill.mrp) : "",
+                      unit: fill.unit,
+                    })
+                  )
                 }
               />
               <div className="grid grid-cols-3 gap-1">
                 <Input
+                  data-testid="product-sale-price"
+                  data-product-index={index}
                   value={item.price}
                   onChange={(event) => updateItem(index, { price: event.target.value })}
+                  onBlur={() => rememberItemPrice(index)}
                   placeholder="Price"
                   inputMode="decimal"
                   className="h-7 px-1.5 text-[11px]"
                 />
                 <Input
+                  data-testid="product-mrp"
+                  data-product-index={index}
                   value={item.mrp}
                   onChange={(event) => updateItem(index, { mrp: event.target.value })}
+                  onBlur={() => rememberItemPrice(index)}
                   placeholder="MRP"
                   inputMode="decimal"
                   className="h-7 px-1.5 text-[11px]"
@@ -578,6 +652,7 @@ export function BasketEditor({
                 <Input
                   value={item.unit}
                   onChange={(event) => updateItem(index, { unit: event.target.value })}
+                  onBlur={() => rememberItemPrice(index)}
                   placeholder="Unit"
                   maxLength={32}
                   className="h-7 px-1.5 text-[11px]"
@@ -592,21 +667,12 @@ export function BasketEditor({
         <div className="flex items-center gap-2">
           <Button
             type="button"
-            size="sm"
-            onClick={() => setBulkLookupOpen(true)}
-            disabled={visibleCount >= MAX_ITEMS_PER_BASKET}
-            data-testid="basket-add-products"
-          >
-            <Plus className="size-4" aria-hidden /> Add Products
-          </Button>
-          <Button
-            type="button"
             variant="outline"
             size="sm"
             onClick={addItem}
             disabled={items.length >= MAX_ITEMS_PER_BASKET}
           >
-            <Plus className="size-4" aria-hidden /> Add Empty Slot
+            <Plus className="mr-1.5 size-4" aria-hidden /> Add Empty Slot
           </Button>
         </div>
         <div className="flex items-center gap-2">
@@ -620,8 +686,8 @@ export function BasketEditor({
           >
             Cancel
           </Link>
-          <Button type="button" size="sm" onClick={() => void handleManualSave()} disabled={saving}>
-            {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />} Save Basket
+          <Button type="button" size="sm" data-testid="save-basket" onClick={() => void handleManualSave()} disabled={saving} className="bg-[#ED1648] hover:bg-[#ED1648]/90 text-white">
+            {saving ? <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden /> : <Save className="mr-1.5 size-4" aria-hidden />} Save Basket
           </Button>
         </div>
       </div>
@@ -632,13 +698,18 @@ export function BasketEditor({
         onOpenChange={(open) => !open && setLookupForIndex(null)}
         onPick={(pick) => {
           if (lookupForIndex === null) return
-          updateItem(lookupForIndex, {
-            product_name: pick.display_name,
-            image_url: pick.image_url,
-            image_bank_id: pick.id,
-            price: pick.price != null ? String(pick.price) : "",
-            mrp: pick.mrp != null ? String(pick.mrp) : "",
-          })
+          const current = stateRef.current.items[lookupForIndex]
+          updateItem(
+            lookupForIndex,
+            withInventoryPrice({
+              product_name: pick.display_name,
+              image_url: pick.image_url,
+              image_bank_id: pick.id,
+              price: pick.price != null ? String(pick.price) : "",
+              mrp: pick.mrp != null ? String(pick.mrp) : "",
+              unit: current?.unit ?? "",
+            })
+          )
           setLookupForIndex(null)
         }}
       />

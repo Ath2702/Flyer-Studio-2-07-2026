@@ -4,7 +4,7 @@ import { MAX_BASKETS_PER_STORE, MAX_ITEMS_PER_BASKET, type BasketItemInput } fro
 import { getServerSupabase } from "@/lib/supabase/server"
 
 async function getCurrentStore({ autoCreate = false }: { autoCreate?: boolean } = {}) {
-  const supabase = getServerSupabase()
+  const supabase = await getServerSupabase()
   if (!supabase) return { error: "Supabase not configured" as const, status: 500 }
 
   const { data: userResult } = await supabase.auth.getUser()
@@ -41,6 +41,10 @@ async function getCurrentStore({ autoCreate = false }: { autoCreate?: boolean } 
 }
 
 export async function GET() {
+  if (process.env.NEXT_PUBLIC_DEV_PREVIEW === "1") {
+    return NextResponse.json({ baskets: [] })
+  }
+
   const ctx = await getCurrentStore()
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { supabase, store } = ctx

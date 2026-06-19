@@ -28,7 +28,7 @@ describe("TemplateCard", () => {
   })
 
   it("swaps a missing local hero image to its Pollinations fallback", () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {})
+    const consoleInfo = vi.spyOn(console, "info").mockImplementation(() => {})
     const template = {
       ...sampleTemplates[0],
       slug: "local-only",
@@ -53,7 +53,7 @@ describe("TemplateCard", () => {
 
     fireEvent.error(image)
 
-    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("local-only"))
+    expect(consoleInfo).toHaveBeenCalledWith(expect.stringContaining("local-only"))
     const fallbackSrc = decodeURIComponent(image.getAttribute("src") ?? "")
     expect(fallbackSrc).toContain("https://image.pollinations.ai/prompt/")
     expect(fallbackSrc).toContain("seed=12345")
@@ -111,7 +111,7 @@ describe("TemplateCard", () => {
   })
 
   it("falls back from a broken remote preview to the local hero before Pollinations", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.spyOn(console, "info").mockImplementation(() => {})
     const template = {
       ...sampleTemplates[0],
       slug: "remote-preview-local-fallback",
@@ -140,7 +140,7 @@ describe("TemplateCard", () => {
   })
 
   it("records broken template image URLs when a card falls back", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.spyOn(console, "info").mockImplementation(() => {})
     const template = {
       ...sampleTemplates[0],
       slug: "broken-preview-diagnostic",
@@ -173,7 +173,7 @@ describe("TemplateCard", () => {
     fireEvent.click(screen.getByTestId("template-card"))
 
     expect(screen.getByTestId("template-opening-loader")).toBeInTheDocument()
-    expect(screen.getByText("Opening your flyer template...")).toBeInTheDocument()
+    expect(screen.getByText("Opening template...")).toBeInTheDocument()
     expect(screen.getByRole("status")).toBeInTheDocument()
   })
 

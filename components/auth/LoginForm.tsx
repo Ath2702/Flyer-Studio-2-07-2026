@@ -19,6 +19,33 @@ const schema = z.object({
 
 type Values = z.infer<typeof schema>;
 
+function sleep(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function waitForSupabaseAuthCookie() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!url) return;
+
+  let projectRef: string | null = null;
+  try {
+    projectRef = new URL(url).hostname.split(".")[0] ?? null;
+  } catch {
+    return;
+  }
+
+  if (!projectRef) return;
+
+  const cookieName = `sb-${projectRef}-auth-token=`;
+  const deadline = Date.now() + 2_000;
+  while (Date.now() < deadline) {
+    if (document.cookie.split("; ").some((cookie) => cookie.startsWith(cookieName))) {
+      return;
+    }
+    await sleep(50);
+  }
+}
+
 export function LoginForm() {
   const [hydrated, setHydrated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -72,6 +99,7 @@ export function LoginForm() {
       return;
     }
 
+    await waitForSupabaseAuthCookie();
     window.location.href = "/templates";
   }
 
@@ -111,7 +139,7 @@ export function LoginForm() {
     >
       {/* Email */}
       <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email" className="text-slate-900 font-semibold">Email</Label>
         <Controller
           name="email"
           control={control}
@@ -121,10 +149,11 @@ export function LoginForm() {
             return (
               <Input
                 id="email"
+                data-testid="login-email"
                 type="email"
                 placeholder="you@yourstore.com"
                 autoComplete="email"
-                className="h-12 text-base md:text-base"
+                className="h-12 text-base md:text-base bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus-visible:ring-primary shadow-sm"
                 aria-invalid={Boolean(errors.email)}
                 {...inputProps}
               />
@@ -139,7 +168,7 @@ export function LoginForm() {
       {/* Password */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password" className="text-slate-900 font-semibold">Password</Label>
           <Link
             href="/forgot-password"
             className="text-xs text-muted-foreground hover:text-primary"
@@ -157,10 +186,11 @@ export function LoginForm() {
               <div className="relative">
                 <Input
                   id="password"
+                  data-testid="login-password"
                   type={showPassword ? "text" : "password"}
                   placeholder="••••••••"
                   autoComplete="current-password"
-                  className="h-12 text-base pr-12"
+                  className="h-12 text-base pr-12 bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus-visible:ring-primary shadow-sm"
                   aria-invalid={Boolean(errors.password)}
                   {...inputProps}
                 />
@@ -187,6 +217,7 @@ export function LoginForm() {
 
       <button
         type="button"
+        data-testid="login-submit"
         onClick={() => void handleSubmit(onSubmit)()}
         className={buttonVariants({ className: "h-12 w-full text-base font-semibold" })}
         disabled={submitting}

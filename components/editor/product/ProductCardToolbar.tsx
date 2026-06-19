@@ -55,8 +55,8 @@ function ToolButton({
       size="icon-sm"
       variant={destructive ? "destructive" : "secondary"}
       className={cn(
-        "size-6 rounded-full border-0 bg-transparent text-[#2D3340] shadow-none hover:bg-[#2D3340]/10 [&_svg]:size-3.5",
-        destructive && "bg-transparent text-[#ED1648] hover:bg-[#ED1648] hover:text-white"
+        "size-7 rounded-full border-0 bg-transparent text-foreground shadow-none transition-colors hover:bg-accent hover:text-accent-foreground [&_svg]:size-4",
+        destructive && "bg-transparent text-destructive hover:bg-destructive hover:text-destructive-foreground"
       )}
       onMouseDown={stopToolbarEvent}
       onPointerDown={stopToolbarEvent}
@@ -72,7 +72,7 @@ function ToolButton({
   return (
     <Tooltip>
       <TooltipTrigger render={button} />
-      <TooltipContent className="bg-[#2D3340] text-white">{label}</TooltipContent>
+      <TooltipContent className="bg-popover text-popover-foreground shadow-md border border-border font-medium">{label}</TooltipContent>
     </Tooltip>
   )
 }
@@ -97,8 +97,8 @@ export function ProductCardToolbar({
           // Anchored inside the card, just above the name strip, so it stays
           // clear of the price/badge row AND the centered edit overlay, and
           // nothing clips against the grid's overflow-hidden wrapper.
-          "selection-chrome product-card-toolbar absolute bottom-9 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-1 rounded-full border border-[#2D3340]/15 bg-white/95 p-1 shadow-sm backdrop-blur transition",
-          visible ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+          "selection-chrome product-card-toolbar absolute bottom-9 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-background/95 p-1.5 shadow-lg backdrop-blur transition-all duration-200",
+          visible ? "opacity-100 translate-y-0" : "pointer-events-none translate-y-1 opacity-0 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100"
         )}
         onMouseDown={stopToolbarEvent}
         onPointerDown={stopToolbarEvent}
@@ -112,7 +112,7 @@ export function ProductCardToolbar({
                 aria-label="Background color"
                 size="icon-sm"
                 variant="secondary"
-                className="size-6 rounded-full border-0 bg-transparent text-[#2D3340] shadow-none hover:bg-[#2D3340]/10 [&_svg]:size-3.5"
+                className="size-7 rounded-full border-0 bg-transparent text-foreground shadow-none transition-colors hover:bg-accent hover:text-accent-foreground [&_svg]:size-4"
                 onMouseDown={stopToolbarEvent}
                 onPointerDown={stopToolbarEvent}
               >
@@ -167,7 +167,7 @@ export function ProductCardToolbar({
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-[#ED1648] hover:bg-[#d91442]"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors"
               onClick={() => { onDelete(); setConfirmOpen(false) }}
             >
               Remove

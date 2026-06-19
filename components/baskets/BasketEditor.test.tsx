@@ -106,7 +106,7 @@ describe("BasketEditor draft recovery", () => {
   it("writes and updates a local draft when products are selected or removed", async () => {
     renderNewBasket()
 
-    fireEvent.click(screen.getByTestId("basket-add-products"))
+    fireEvent.click(screen.getByTestId("add-product"))
     fireEvent.click(screen.getByText("Select two products"))
 
     await waitFor(() => {
@@ -162,7 +162,7 @@ describe("BasketEditor draft recovery", () => {
 
     renderNewBasket()
     fireEvent.change(screen.getByLabelText(/Basket Name/), { target: { value: "Weekend basket" } })
-    fireEvent.click(screen.getByTestId("basket-add-products"))
+    fireEvent.click(screen.getByTestId("add-product"))
     fireEvent.click(screen.getByText("Select two products"))
 
     await waitFor(() => expect(readDraft()).not.toBeNull())
@@ -183,7 +183,7 @@ describe("BasketEditor draft recovery", () => {
     window.dispatchEvent(emptyEvent)
     expect(preventDefault).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByTestId("basket-add-products"))
+    fireEvent.click(screen.getByTestId("add-product"))
     fireEvent.click(screen.getByText("Select two products"))
     await waitFor(() => expect(readDraft()).not.toBeNull())
 
@@ -197,7 +197,7 @@ describe("BasketEditor draft recovery", () => {
   it("opens the required save/discard/cancel guard for dirty internal navigation", async () => {
     renderNewBasketWithInternalNav()
     fireEvent.change(screen.getByLabelText(/Basket Name/), { target: { value: "Weekend basket" } })
-    fireEvent.click(screen.getByTestId("basket-add-products"))
+    fireEvent.click(screen.getByTestId("add-product"))
     fireEvent.click(screen.getByText("Select two products"))
     await waitFor(() => expect(readDraft()?.selected_products).toHaveLength(2))
 
@@ -221,7 +221,7 @@ describe("BasketEditor draft recovery", () => {
 
     renderNewBasketWithInternalNav()
     fireEvent.change(screen.getByLabelText(/Basket Name/), { target: { value: "Weekend basket" } })
-    fireEvent.click(screen.getByTestId("basket-add-products"))
+    fireEvent.click(screen.getByTestId("add-product"))
     fireEvent.click(screen.getByText("Select two products"))
     await waitFor(() => expect(readDraft()?.selected_products).toHaveLength(2))
 
@@ -246,7 +246,7 @@ describe("BasketEditor draft recovery", () => {
 
     renderNewBasketWithInternalNav()
     fireEvent.change(screen.getByLabelText(/Basket Name/), { target: { value: "Weekend basket" } })
-    fireEvent.click(screen.getByTestId("basket-add-products"))
+    fireEvent.click(screen.getByTestId("add-product"))
     fireEvent.click(screen.getByText("Select two products"))
     await waitFor(() => expect(readDraft()?.selected_products).toHaveLength(2))
 

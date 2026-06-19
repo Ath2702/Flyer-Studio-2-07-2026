@@ -3,6 +3,7 @@ import { Noto_Sans_Devanagari } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import { APP_BRAND } from "@/lib/brand";
+import { ThemeProvider } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
 
 const geistSans = localFont({
@@ -38,8 +39,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn(geistSans.variable, geistMono.variable, notoDevanagari.variable)}>
-      <body className="antialiased">{children}</body>
+    <html lang="en" className={cn(geistSans.variable, geistMono.variable, notoDevanagari.variable)} suppressHydrationWarning>
+      <body className="antialiased transition-colors duration-300">
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          {children}
+        </ThemeProvider>
+      </body>
     </html>
   );
 }

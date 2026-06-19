@@ -4,7 +4,7 @@ import { consumeCredit } from "@/lib/credits"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 export async function POST() {
-  const supabase = getServerSupabase()
+  const supabase = await getServerSupabase()
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
   }

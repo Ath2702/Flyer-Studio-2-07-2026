@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 
 import { AppShell } from "@/components/app/AppNav"
+import { PageTransition } from "@/components/app/PageTransition"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -26,5 +27,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     }
   }
 
-  return <AppShell>{children}</AppShell>
+  return (
+    <AppShell>
+      <PageTransition>{children}</PageTransition>
+    </AppShell>
+  )
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { ChangeEvent, FormEvent, useEffect, useState } from "react"
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react"
 import { AlertCircle, ImageUp, RotateCcw, Save } from "lucide-react"
 import { toast } from "sonner"
 
@@ -36,6 +36,7 @@ function fieldValue(value: string | undefined) {
 export default function StorePage() {
   const [profile, setProfile] = useState<StoreProfile>(DEFAULT_PROFILE)
   const [profileLoaded, setProfileLoaded] = useState(false)
+  const profileDirtyRef = useRef(false)
   const missingFields = getMissingStoreProfileFields(profile)
   const profileComplete = missingFields.length === 0
 
@@ -43,13 +44,14 @@ export default function StorePage() {
     setProfile(getStoreProfile())
     setProfileLoaded(true)
     void loadStoreProfileFromSupabase().then((remote) => {
-      if (!remote) return
+      if (!remote || profileDirtyRef.current) return
       const merged = saveStoreProfile(remote)
       setProfile(merged)
-    })
+    }).catch(() => {})
   }, [])
 
   function update<K extends keyof StoreProfile>(key: K, value: StoreProfile[K]) {
+    profileDirtyRef.current = true
     setProfile((current) => ({ ...current, [key]: value }))
   }
 
@@ -85,7 +87,7 @@ export default function StorePage() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto flex max-w-5xl flex-col gap-5">
+    <form onSubmit={handleSubmit} className="stagger-reveal mx-auto flex max-w-5xl flex-col gap-5">
       <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-black">Store Settings</h1>
         <p className="text-sm text-muted-foreground">Your profile auto-fills flyer headers, footers, colors, and defaults.</p>
@@ -101,14 +103,14 @@ export default function StorePage() {
         </Alert>
       ) : null}
 
-      <Card>
+      <Card className="shadow-sm transition-shadow duration-300 hover:shadow-md">
         <CardHeader>
           <CardTitle>Store Identity</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4">
           <div className="grid gap-2">
             <Label htmlFor="store-name">Store Name</Label>
-            <Input id="store-name" required maxLength={120} value={profile.name} onChange={(event) => update("name", event.target.value)} />
+            <Input id="store-name" data-testid="store-name" required maxLength={120} value={profile.name} onChange={(event) => update("name", event.target.value)} />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="store-name-mr">Marathi version (optional)</Label>
@@ -152,7 +154,7 @@ export default function StorePage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="shadow-sm transition-shadow duration-300 hover:shadow-md">
         <CardHeader>
           <CardTitle>Contact Info</CardTitle>
         </CardHeader>
@@ -163,6 +165,7 @@ export default function StorePage() {
               <span className="inline-flex items-center border-r px-3 text-sm font-semibold text-muted-foreground">+91</span>
               <Input
                 id="store-whatsapp"
+                data-testid="store-whatsapp"
                 required
                 className="border-0 shadow-none focus-visible:ring-0"
                 value={profile.whatsapp_number.replace(/^\+91\s?/, "")}
@@ -173,7 +176,7 @@ export default function StorePage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="store-phone">Phone Number</Label>
-              <Input id="store-phone" value={fieldValue(profile.phone)} onChange={(event) => update("phone", event.target.value)} />
+              <Input id="store-phone" data-testid="store-phone" value={fieldValue(profile.phone)} onChange={(event) => update("phone", event.target.value)} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="store-email">Email</Label>
@@ -184,6 +187,7 @@ export default function StorePage() {
             <Label htmlFor="store-address">Store Address</Label>
             <Textarea
               id="store-address"
+              data-testid="store-address"
               required
               maxLength={250}
               value={profile.address}
@@ -213,7 +217,7 @@ export default function StorePage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="shadow-sm transition-shadow duration-300 hover:shadow-md">
         <CardHeader>
           <CardTitle>Brand Colors</CardTitle>
         </CardHeader>
@@ -222,14 +226,14 @@ export default function StorePage() {
             <div className="grid gap-2">
               <Label htmlFor="primary-color">Primary Color</Label>
               <div className="flex gap-2">
-                <Input id="primary-color" type="color" className="size-10 p-1" value={profile.primary_color} onChange={(event) => update("primary_color", event.target.value)} />
+                <Input id="primary-color" data-testid="store-primary-color" type="color" className="size-10 p-1" value={profile.primary_color} onChange={(event) => update("primary_color", event.target.value)} />
                 <Input value={profile.primary_color} onChange={(event) => update("primary_color", event.target.value)} />
               </div>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="accent-color">Accent Color</Label>
               <div className="flex gap-2">
-                <Input id="accent-color" type="color" className="size-10 p-1" value={profile.accent_color} onChange={(event) => update("accent_color", event.target.value)} />
+                <Input id="accent-color" data-testid="store-accent-color" type="color" className="size-10 p-1" value={profile.accent_color} onChange={(event) => update("accent_color", event.target.value)} />
                 <Input value={profile.accent_color} onChange={(event) => update("accent_color", event.target.value)} />
               </div>
             </div>
@@ -241,7 +245,7 @@ export default function StorePage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="shadow-sm transition-shadow duration-300 hover:shadow-md">
         <CardHeader>
           <CardTitle>Defaults</CardTitle>
         </CardHeader>
@@ -292,7 +296,7 @@ export default function StorePage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="shadow-sm transition-shadow duration-300 hover:shadow-md">
         <CardHeader>
           <CardTitle>Disclaimer Text</CardTitle>
         </CardHeader>
@@ -303,7 +307,7 @@ export default function StorePage() {
       </Card>
 
       <div className="sticky bottom-0 flex justify-end border-t bg-background/95 py-4 backdrop-blur">
-        <Button type="submit" size="lg">
+        <Button type="submit" size="lg" data-testid="save-store">
           <Save aria-hidden />
           Save Store Settings
         </Button>

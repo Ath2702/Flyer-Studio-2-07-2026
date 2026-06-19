@@ -12,9 +12,10 @@ describe("billing page copy", () => {
 
     expect(text).toContain("Free forever - try the editor at no cost.")
     expect(text).toContain("Create and edit drafts")
-    expect(text).toContain("Customize up to 5 templates")
-    expect(text).toContain("Clean PNG/PDF export unlocked")
-    expect(text).toContain("WhatsApp-ready sharing")
+    expect(text).toContain("Unlimited watermarked exports")
+    expect(text).toContain("Watermark on preview and export")
+    expect(text).toContain("Watermarked WhatsApp sharing")
+    expect(text).toContain("Clean PNG/PDF export locked")
 
     expect(text).toContain("10 clean exports per month")
     expect(text).toContain("Unlimited clean exports")

@@ -40,7 +40,7 @@ create table if not exists products (
 );
 
 create index if not exists products_name_fts on products using gin (to_tsvector('english', name));
-create unique index if not exists products_store_sku_unique on products (store_id, sku) where sku is not null;
+create unique index if not exists products_store_sku_unique on products (store_id, sku);
 
 create table if not exists image_bank (
   id uuid primary key default gen_random_uuid(),

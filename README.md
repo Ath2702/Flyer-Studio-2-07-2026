@@ -18,6 +18,19 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
+## Playwright E2E CI
+
+The GitHub Actions Playwright job creates `.env.test` at runtime from GitHub Secrets. Do not commit real env files.
+
+Required repository secrets:
+
+- `E2E_SUPABASE_URL` - Supabase URL for a dedicated test project, never production.
+- `E2E_SUPABASE_ANON_KEY` - anon key for that same test project.
+- `E2E_SUPABASE_SERVICE_ROLE_KEY` - service-role key for that same test project.
+- `E2E_SUPABASE_PROJECT_REF` - project ref from the test Supabase URL.
+
+The workflow sets `E2E_DATABASE_SAFETY_ACK=test-only`, `NEXT_PUBLIC_AI_LAB_ENABLED=1`, and `E2E_REAL_AI=false` for CI. Real AI smoke tests remain opt-in and are not run by the default E2E workflow.
+
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
 ## Learn More

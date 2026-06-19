@@ -1,6 +1,6 @@
 "use client"
 
-import type { AILabGenerationResult, AILabInputs } from "@/lib/ai-lab/types"
+import type { AILabGenerationResult, AILabInputs, AILabRegenerateReason } from "@/lib/ai-lab/types"
 import type { BasketWithItems } from "@/lib/baskets"
 
 export const AI_LAB_GENERATED_HEROES_KEY = "alphenta_ai_lab_generated_heroes_v1"
@@ -19,6 +19,7 @@ export interface GeneratedHeroHistoryItem {
   language: string
   image_url: string
   palette_json: AILabGenerationResult["palette"] | null
+  regenerate_reason?: AILabRegenerateReason
   status: GeneratedHeroStatus
   used_flyer_id: string | null
   created_at: string
@@ -29,6 +30,7 @@ export interface GeneratedHeroPayload {
   result: AILabGenerationResult
   fullBasket: BasketWithItems
   generatedHeroPrompt?: string
+  regenerateReason?: AILabRegenerateReason
 }
 
 function localStorageTarget() {

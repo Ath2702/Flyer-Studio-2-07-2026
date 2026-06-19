@@ -9,6 +9,7 @@ import { Flame, Sparkles, TrendingUp } from "lucide-react"
 import { StudioLoadingVisual } from "@/components/editor/StudioLoadingVisual"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
+import { cn } from "@/lib/utils"
 import { resolveHeroFallbackUrl, supabaseSlugHeroUrl } from "@/lib/template-assets"
 import { BROKEN_TEMPLATE_IMAGE_URLS_KEY, getCustomerCardImageCandidates } from "@/lib/sample-templates"
 import type { TemplateDefinition } from "@/lib/types"
@@ -44,10 +45,10 @@ export function TemplateCard({ template, priority = false }: { template: Templat
   // Index into the ordered image-candidate chain; `hidden` once every source fails.
   const [srcIndex, setSrcIndex] = useState(0)
   const [hidden, setHidden] = useState(false)
-  const languageLabel = template.language_label ?? (template.language === "mr" ? "मराठी" : "English")
+  const languageLabel = template.language_label ?? (template.language === "mr" ? "Marathi" : "English")
 
   const heroFallbackUrl = resolveHeroFallbackUrl(template.hero_source)
-  // Convention URL: header-images/<slug>.png — lets a hero be swapped by upload only.
+  // Convention URL: header-images/<slug>.png lets a hero be swapped by upload only.
   const slugHeroUrl = template.is_supabase ? supabaseSlugHeroUrl(template.slug) : null
   // Marathi cards fall back to the English hero so a missing Marathi image isn't blank.
   // Local PNG fallback only when this template actually has a local hero asset.
@@ -64,7 +65,7 @@ export function TemplateCard({ template, priority = false }: { template: Templat
     [heroFallbackUrl, slugHeroUrl, template]
   )
 
-const currentSrc = candidates[srcIndex] ?? candidates[0]
+  const currentSrc = candidates[srcIndex] ?? candidates[0]
   const thumbnailSrc = templateThumbnailSrc(currentSrc)
 
   useEffect(() => {
@@ -105,9 +106,9 @@ const currentSrc = candidates[srcIndex] ?? candidates[0]
       return
     }
     if (candidates[next] === heroFallbackUrl) {
-      console.error(`Missing local hero image for ${template.slug}; falling back to Pollinations.`)
+      console.info(`Missing local hero image for ${template.slug}; falling back to Pollinations.`)
     } else {
-      console.error(`Hero image failed for ${template.slug}; trying fallback image.`)
+      console.info(`Hero image failed for ${template.slug}; trying fallback image.`)
     }
     setSrcIndex(next)
   }
@@ -150,7 +151,7 @@ const currentSrc = candidates[srcIndex] ?? candidates[0]
 
   return (
     <Link ref={cardRef} href={`/studio/${template.slug}`} data-testid="template-card" data-template-slug={template.slug} onClick={handleOpen} aria-busy={pending}>
-      <Card className="overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
+      <Card className="relative group overflow-hidden border-border bg-card transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10">
         <div className="relative aspect-[16/10] overflow-hidden bg-muted">
           {shouldLoadImage && thumbnailSrc ? (
             <Image
@@ -158,10 +159,11 @@ const currentSrc = candidates[srcIndex] ?? candidates[0]
               alt={template.name}
               fill
               sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 100vw"
+              priority={priority}
               loading={priority ? "eager" : "lazy"}
               decoding="async"
               unoptimized
-              className="object-cover"
+              className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
               onError={handleHeroError}
             />
           ) : null}
@@ -186,7 +188,7 @@ const currentSrc = candidates[srcIndex] ?? candidates[0]
             {template.is_ai ? <Badge className="border-0 bg-black text-white">AI</Badge> : null}
           </div>
         </div>
-        <div className="p-3">
+        <div className={cn("p-3", pending && "invisible")}>
           <div className="flex items-center justify-between gap-2">
             <h3 className="min-w-0 truncate text-base font-semibold">{template.name}</h3>
             <Badge variant="outline" className="shrink-0">
@@ -194,12 +196,12 @@ const currentSrc = candidates[srcIndex] ?? candidates[0]
             </Badge>
           </div>
         </div>
+        {pending ? (
+          <div className="absolute inset-0 z-10 bg-card flex items-center justify-center" data-testid="template-opening-loader">
+            <StudioLoadingVisual compact message="Opening template..." className="min-h-0 h-full w-full rounded-none bg-transparent" />
+          </div>
+        ) : null}
       </Card>
-      {pending ? (
-        <div className="fixed inset-0 z-50 bg-white" data-testid="template-opening-loader">
-          <StudioLoadingVisual message="Opening your flyer template..." />
-        </div>
-      ) : null}
     </Link>
   )
 }

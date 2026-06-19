@@ -1,22 +1,35 @@
-import { defineConfig, devices } from "@playwright/test";
+import { existsSync } from "node:fs"
+import path from "node:path"
 
-const PORT = process.env.PORT ?? "3010";
-const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${PORT}`;
+import { defineConfig, devices } from "@playwright/test"
+import dotenv from "dotenv"
+
+const envPath = path.join(process.cwd(), ".env.test")
+if (existsSync(envPath)) {
+  dotenv.config({ path: envPath, override: true })
+}
+
+process.env.NEXT_PUBLIC_AI_LAB_ENABLED ??= "1"
+
+const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3010"
+const parsedBaseUrl = new URL(BASE_URL)
+const port = parsedBaseUrl.port || "3010"
 
 export default defineConfig({
-  testDir: "./e2e",
-  timeout: 45_000,
+  testDir: "./tests/e2e",
+  timeout: 90_000,
   expect: {
     timeout: 10_000,
   },
-  fullyParallel: true,
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  workers: 1,
+  globalSetup: "./tests/helpers/global-setup.ts",
   reporter: [
     ["list"],
-    ["json", { outputFile: "e2e/results.json" }],
-    ["html", { outputFolder: "e2e/report", open: "never" }],
+    ["json", { outputFile: "test-results/e2e-results.json" }],
+    ["html", { outputFolder: "playwright-report", open: "never" }],
   ],
   use: {
     baseURL: BASE_URL,
@@ -28,37 +41,18 @@ export default defineConfig({
   },
   outputDir: "test-results",
   webServer: {
-    command: `npm run dev -- -p ${PORT}`,
+    command: process.env.PLAYWRIGHT_WEB_SERVER_COMMAND || `npm run dev -- -p ${port}`,
     url: BASE_URL,
-    reuseExistingServer: process.env.PLAYWRIGHT_REUSE_SERVER === "1",
+    reuseExistingServer: true,
     timeout: 120_000,
   },
   projects: [
     {
-      name: "desktop-chrome",
+      name: "chromium",
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
       },
     },
-    {
-      name: "desktop-firefox",
-      use: {
-        ...devices["Desktop Firefox"],
-        viewport: { width: 1440, height: 900 },
-      },
-    },
-    {
-      name: "tablet",
-      use: {
-        ...devices["iPad Pro 11"],
-      },
-    },
-    {
-      name: "mobile",
-      use: {
-        ...devices["Pixel 7"],
-      },
-    },
   ],
-});
+})

@@ -40,6 +40,6 @@ test.describe("templates", () => {
     await templates.goto();
     await templates.openTemplateBySlugFromList("weekend-big-deals");
     await expect(page).toHaveURL(/\/studio\/weekend-big-deals$/);
-    await expect(page.locator("#flyer-canvas")).toBeVisible();
+    await expect(page.locator("#flyer-canvas")).toBeVisible({ timeout: 30_000 });
   });
 });

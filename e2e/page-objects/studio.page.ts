@@ -33,7 +33,7 @@ export class StudioPage {
 
   async selectFirstProduct() {
     const card = this.productCard(0);
-    await card.click();
+    await card.click({ position: { x: 5, y: 5 } });
     await expect(this.page.getByTestId("selection-outline").first()).toBeVisible();
   }
 

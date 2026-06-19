@@ -80,7 +80,7 @@ export async function GET(request: Request) {
   // Rank/sort once over the fetched candidates, then paginate in memory. `count` is the number
   // of ranked matches (what the client paginates over) — so we no longer need a separate
   // `count: "exact"` DB scan on every search, which is wasted work at scale.
-  const rows = (data ?? []).map((row) => ({ ...row, source: "system" as const }))
+  const rows = (data ?? []).map((row: Record<string, unknown>) => ({ ...row, source: "system" as const }))
   const ranked = rawQuery
     ? searchImageBankItems(rows, { query: rawQuery, category, brand, source: "system", brandPriority: "branded-first" })
     : sortImageBankResults(rows, "", { category, brand, source: "system", brandPriority: "branded-first" })

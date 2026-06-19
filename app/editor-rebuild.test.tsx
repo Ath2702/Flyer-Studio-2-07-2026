@@ -304,7 +304,7 @@ describe("strategic flyer editor rebuild", () => {
     const shell = source("components", "editor", "FlyerEditorShell.tsx")
 
     expect(shell).toContain("fetchSupabaseTemplates().then(() => {")
-    expect(shell).toContain("if (!looksLikeFlyerUuid(flyerId) && !useEditorStore.getState().isDirty) void hydrate()")
+    expect(shell).toContain("if (!looksLikeFlyerUuid(flyerId) && !useEditorStore.getState().isDirty && !hasStoredLocalDraft(flyerId)) void hydrate(true)")
   })
 
   it("does not wire storage events directly to full editor hydration", () => {

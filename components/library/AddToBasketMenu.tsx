@@ -13,7 +13,11 @@ import type { LocalImage } from "@/lib/image-storage"
 import { cn } from "@/lib/utils"
 
 interface AddToBasketMenuProps {
-  image: LocalImage
+  image: LocalImage & {
+    image_bank_id?: string | null
+    thumb_url?: string | null
+    needs_details?: boolean | null
+  }
 }
 
 export function AddToBasketMenu({ image }: AddToBasketMenuProps) {
@@ -50,11 +54,22 @@ export function AddToBasketMenu({ image }: AddToBasketMenuProps) {
         body: JSON.stringify({
           product_name: image.display_name,
           image_url: image.image_url,
+          thumb_url: image.thumb_url ?? null,
+          image_bank_id: image.image_bank_id ?? null,
+          brand: image.brand ?? null,
+          category: image.category ?? image.fmcg_category ?? null,
+          source: image.image_bank_id ? "library" : "upload",
+          needs_details: image.needs_details ?? true,
         }),
       })
       if (!response.ok) {
         const data = await response.json().catch(() => null)
         toast.error(data?.error ?? "Could not add to basket")
+        return
+      }
+      const data = await response.json().catch(() => null)
+      if (data?.duplicates) {
+        toast.message("Already in basket", { description: `${image.display_name} already exists in "${basket.name}".` })
         return
       }
       toast.success(`Added to "${basket.name}"`)

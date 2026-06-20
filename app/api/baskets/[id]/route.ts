@@ -50,6 +50,14 @@ function sanitizeItems(items: unknown): BasketItemInput[] {
       unit: typeof item.unit === "string" && item.unit.trim() ? item.unit.trim() : null,
       image_url: typeof item.image_url === "string" && item.image_url.trim() ? item.image_url : null,
       image_bank_id: typeof item.image_bank_id === "string" && item.image_bank_id.trim() ? item.image_bank_id : null,
+      brand: typeof item.brand === "string" && item.brand.trim() ? item.brand.trim() : null,
+      category: typeof item.category === "string" && item.category.trim() ? item.category.trim() : null,
+      thumb_url: typeof item.thumb_url === "string" && item.thumb_url.trim() ? item.thumb_url.trim() : null,
+      source: typeof item.source === "string" && item.source.trim() ? item.source.trim() : null,
+      needs_details:
+        typeof item.needs_details === "boolean"
+          ? item.needs_details
+          : item.price == null || item.mrp == null || !item.unit,
     })
   })
   return sanitized.slice(0, MAX_ITEMS_PER_BASKET)
@@ -63,7 +71,7 @@ export async function GET(_request: Request, props: { params: Promise<{ id: stri
 
   const { data: items, error } = await supabase
     .from("basket_items")
-    .select("id, basket_id, position, product_name, price, mrp, unit, image_url, image_bank_id")
+    .select("id, basket_id, position, product_name, price, mrp, unit, image_url, image_bank_id, brand, category, thumb_url, source, needs_details")
     .eq("basket_id", basket.id)
     .order("position", { ascending: true })
 
@@ -108,6 +116,11 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
         unit: item.unit,
         image_url: item.image_url,
         image_bank_id: item.image_bank_id,
+        brand: item.brand,
+        category: item.category,
+        thumb_url: item.thumb_url,
+        source: item.source ?? (item.image_bank_id ? "library" : "upload"),
+        needs_details: item.needs_details ?? (item.price == null || item.mrp == null || !item.unit),
       }))
       const { error: insertError } = await supabase.from("basket_items").insert(rows)
       if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 })

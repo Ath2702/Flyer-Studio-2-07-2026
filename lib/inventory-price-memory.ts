@@ -5,7 +5,7 @@
 // it. Everything here is deterministic — no AI — and operates on the
 // localStorage inventory store the Inventory page already uses.
 
-import { getInventoryProducts, saveInventoryProducts } from "@/lib/inventory-store"
+import { getInventoryProducts, getLastInventorySaveStatus, readStoredInventoryProducts, saveInventoryProducts } from "@/lib/inventory-store"
 import { namesMatch } from "@/lib/product-normalize"
 import { sampleProducts } from "@/lib/sample-data"
 import type { Product } from "@/lib/types"
@@ -214,10 +214,13 @@ export function lookupPriceFromInventory(query: PriceMemoryQuery): PriceMemoryVa
   return lookupInventoryPrice(readInventory(), query)
 }
 
-export function rememberPriceToInventory(input: RememberPriceInput): { updated: boolean; created: boolean } {
-  const { next, updated, created } = rememberInventoryPrice(readInventory(), input)
-  if (updated || created) {
-    saveInventoryProducts(next)
-  }
-  return { updated, created }
+export function rememberPriceToInventory(input: RememberPriceInput): { updated: boolean; created: boolean; saved: boolean } {
+  // Write against the OWNER's stored products only — never the merged sample
+  // base. Saving the merged base back was baking thousands of base rows into
+  // localStorage and overflowing the ~5MB quota. The base is re-merged at read
+  // time by getInventoryProducts, so storage only needs the user's own entries.
+  const { next, updated, created } = rememberInventoryPrice(readStoredInventoryProducts(), input)
+  if (!updated && !created) return { updated, created, saved: true }
+  saveInventoryProducts(next)
+  return { updated, created, saved: getLastInventorySaveStatus().ok }
 }

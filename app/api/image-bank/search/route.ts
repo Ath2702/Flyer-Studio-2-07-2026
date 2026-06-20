@@ -1,12 +1,34 @@
 import { NextResponse } from "next/server"
 
-import { getExpandedImageBankQueryTerms, normalizeImageBankQuery, searchImageBankItems } from "@/lib/image-bank-search"
-import { sortImageBankResults } from "@/lib/image-bank-priority"
 import { getServerSupabase } from "@/lib/supabase/server"
 
-const DEFAULT_LIMIT = 60
-const MAX_LIMIT = 200
-const MAX_SEARCH_CANDIDATES = 3000
+const DEFAULT_LIMIT = 48
+const MAX_LIMIT = 60
+const SORT_MODES = new Set(["branded_first", "popular", "newest", "name_az"])
+
+type RpcImageBankRow = {
+  id: string
+  created_at?: string | null
+  canonical_name?: string | null
+  display_name?: string | null
+  brand?: string | null
+  category?: string | null
+  subcategory?: string | null
+  pack_size?: string | null
+  image_url?: string | null
+  thumb_url?: string | null
+  aliases?: string[] | null
+  variants?: { price?: number | null; mrp?: number | null; source?: string | null } | null
+  quality_score?: number | null
+  source?: string | null
+  needs_details?: boolean | null
+  popularity_score?: number | null
+  total_count?: number | string | null
+}
+
+function clean(value: string | null) {
+  return value?.trim() ?? ""
+}
 
 export async function GET(request: Request) {
   const supabase = await getServerSupabase()
@@ -15,79 +37,65 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url)
-  const rawQuery = url.searchParams.get("q")?.trim() ?? ""
-  const category = url.searchParams.get("category")?.trim() ?? ""
-  const brand = url.searchParams.get("brand")?.trim() ?? ""
+  const rawQuery = clean(url.searchParams.get("q"))
+  const q = rawQuery.length >= 2 ? rawQuery : ""
+  const category = clean(url.searchParams.get("category"))
+  const brand = clean(url.searchParams.get("brand"))
+  const source = clean(url.searchParams.get("source"))
+  const requestedSort = clean(url.searchParams.get("sort")) || "branded_first"
+  const sort = SORT_MODES.has(requestedSort) ? requestedSort : "branded_first"
   const limitParam = Number(url.searchParams.get("limit") ?? String(DEFAULT_LIMIT))
   const limit = Number.isFinite(limitParam) ? Math.min(Math.max(1, Math.floor(limitParam)), MAX_LIMIT) : DEFAULT_LIMIT
   const offsetParam = Number(url.searchParams.get("offset") ?? "0")
   const offset = Number.isFinite(offsetParam) && offsetParam > 0 ? Math.floor(offsetParam) : 0
 
-  let query = supabase
-    .from("image_bank")
-    .select("id, created_at, canonical_name, display_name, brand, category, image_url, aliases, variants")
-    .order("display_name", { ascending: true })
+  const { data, error } = await supabase.rpc("search_product_images", {
+    q: q || null,
+    filter_category: category || null,
+    filter_brand: brand || null,
+    filter_source: source || null,
+    sort_mode: sort,
+    page_limit: limit,
+    page_offset: offset,
+  })
 
-  if (category) query = query.eq("category", category)
-  if (brand) query = query.eq("brand", brand)
-
-  if (rawQuery) {
-    // Tokenize on any non-alphanumeric char so "parle g", "parle-g", and "parle.g"
-    // all produce ["parle", "g"]. Each token must match display_name OR
-    // canonical_name OR brand OR category OR an exact alias entry (AND across
-    // tokens) so word order and special characters don't matter.
-    const tokenGroups = normalizeImageBankQuery(rawQuery)
-      .split(" ")
-      .filter((token) => token.length > 0)
-      .map((token) =>
-        getExpandedImageBankQueryTerms(token)
-          .flatMap((term) => normalizeImageBankQuery(term).split(" "))
-          .filter((entry) => entry.length > 0)
-          .filter((entry, index, list) => list.indexOf(entry) === index)
-      )
-
-    for (const tokens of tokenGroups) {
-      query = query.or(
-        tokens
-          .flatMap((token) => {
-            const safe = token.replace(/[%_,]/g, (m) => `\\${m}`)
-            const pattern = `%${safe}%`
-            return [
-              `display_name.ilike.${pattern}`,
-              `canonical_name.ilike.${pattern}`,
-              `brand.ilike.${pattern}`,
-              `category.ilike.${pattern}`,
-              `aliases.cs.{${token}}`,
-            ]
-          })
-          .join(",")
-      )
-    }
-  }
-
-  query = query.limit(MAX_SEARCH_CANDIDATES)
-
-  const { data, error } = await query
   if (error) {
-    // PostgREST returns "range not satisfiable" when offset passes the last
-    // row (e.g. Load More raced a narrower filter) — treat as an empty page.
-    if (error.code === "PGRST103") {
-      return NextResponse.json({ results: [], count: 0, offset, limit })
-    }
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
-  // Rank/sort once over the fetched candidates, then paginate in memory. `count` is the number
-  // of ranked matches (what the client paginates over) — so we no longer need a separate
-  // `count: "exact"` DB scan on every search, which is wasted work at scale.
-  const rows = (data ?? []).map((row: Record<string, unknown>) => ({ ...row, source: "system" as const }))
-  const ranked = rawQuery
-    ? searchImageBankItems(rows, { query: rawQuery, category, brand, source: "system", brandPriority: "branded-first" })
-    : sortImageBankResults(rows, "", { category, brand, source: "system", brandPriority: "branded-first" })
+  const rows = ((data ?? []) as RpcImageBankRow[]).map((row) => ({
+    id: row.id,
+    created_at: row.created_at ?? null,
+    canonical_name: row.canonical_name ?? row.display_name ?? "",
+    display_name: row.display_name ?? row.canonical_name ?? "",
+    brand: row.brand ?? null,
+    category: row.category ?? null,
+    subcategory: row.subcategory ?? null,
+    pack_size: row.pack_size ?? null,
+    image_url: row.image_url ?? "",
+    thumb_url: row.thumb_url ?? null,
+    aliases: row.aliases ?? [],
+    variants: row.variants ?? null,
+    quality_score: row.quality_score ?? 0,
+    source: row.source ?? "system",
+    needs_details: row.needs_details ?? false,
+    popularity_score: row.popularity_score ?? 0,
+  }))
+  const firstTotal = (data?.[0] as RpcImageBankRow | undefined)?.total_count
+  const count =
+    typeof firstTotal === "number"
+      ? firstTotal
+      : typeof firstTotal === "string"
+        ? Number(firstTotal)
+        : rows.length
+  const safeCount = Number.isFinite(count) ? Number(count) : rows.length
 
   return NextResponse.json({
-    results: ranked.slice(offset, offset + limit),
-    count: ranked.length,
+    results: rows,
+    items: rows,
+    count: safeCount,
+    totalApprox: safeCount,
+    nextOffset: rows.length + offset < safeCount ? offset + rows.length : null,
     offset,
     limit,
   })

@@ -376,15 +376,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const nextZones = normalizeZones({ ...zones, language: currentLanguage })
     const savedSnapshotKey = snapshotKey(nextZones, productStates, title)
     set({ saveStatus: "saving" })
+
+    // The local draft is a best-effort cache. A full localStorage quota must NOT
+    // abort the remote save; otherwise basket product_states never reach the
+    // flyer row and are lost on refresh. Try local, but always attempt remote.
+    let localOk = true
     try {
       localStorage.setItem(flyerZonesStorageKey(flyerId), JSON.stringify(nextZones))
       localStorage.setItem(flyerProductStatesStorageKey(flyerId), JSON.stringify(productStates))
       writeLocalFlyerDraftMetadata(flyerId, nextZones, "unfinished", title)
-      set({ zones: nextZones })
     } catch {
-      set({ isDirty: true, saveStatus: "failed" })
-      return false
+      localOk = false
     }
+    set({ zones: nextZones })
 
     try {
       const { saveFlyerToSupabase } = await import("./flyer-db")
@@ -395,13 +399,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       })
       const current = get()
       if (current.flyerId === flyerId && snapshotKey(current.zones, current.productStates, current.title) === savedSnapshotKey) {
-        set(remoteSaved ? { isDirty: false, saveStatus: "saved" } : { isDirty: true, saveStatus: "saved-local" })
+        // Remote is the source of truth for reload. If remote succeeded we are
+        // fully saved even when the local cache write failed.
+        set(remoteSaved ? { isDirty: false, saveStatus: "saved" } : { isDirty: true, saveStatus: localOk ? "saved-local" : "failed" })
       }
       return remoteSaved
     } catch {
       const current = get()
       if (current.flyerId === flyerId) {
-        set({ isDirty: true, saveStatus: "saved-local" })
+        set({ isDirty: true, saveStatus: localOk ? "saved-local" : "failed" })
       }
       return false
     }

@@ -1,3 +1,5 @@
+import { searchProductLibrary, type ProductLibrarySort, type ProductLibrarySource } from "@/lib/product-library-search"
+
 export interface ImageBankRow {
   id: string
   created_at?: string | null
@@ -5,8 +7,16 @@ export interface ImageBankRow {
   display_name: string
   brand: string | null
   category: string | null
+  subcategory?: string | null
+  pack_size?: string | null
   image_url: string
+  thumb_url?: string | null
   aliases?: string[] | null
+  quality_score?: number | null
+  search_text?: string | null
+  source?: string | null
+  needs_details?: boolean | null
+  popularity_score?: number | null
   variants: { price?: number | null; mrp?: number | null; source?: string | null } | null
 }
 
@@ -22,6 +32,8 @@ export interface ImageBankSearchParams {
   q?: string
   category?: string
   brand?: string
+  source?: ProductLibrarySource | string
+  sort?: ProductLibrarySort | string
   offset?: number
   limit?: number
 }
@@ -37,7 +49,8 @@ export interface ImageBankFacets {
   total: number
 }
 
-export const IMAGE_BANK_PAGE_SIZE = 60
+export const IMAGE_BANK_PAGE_SIZE = 48
+export const IMAGE_BANK_COMPACT_PAGE_SIZE = 60
 
 // Slugs that need an ampersand or other special casing; everything else falls
 // back to generic Title Case ("soft-drinks" → "Soft Drinks").
@@ -80,19 +93,11 @@ export async function searchImageBank(
   params: string | ImageBankSearchParams,
   signal?: AbortSignal
 ): Promise<ImageBankSearchResult> {
-  const { q = "", category = "", brand = "", offset = 0, limit = IMAGE_BANK_PAGE_SIZE } =
+  const { q = "", category = "", brand = "", source = "system", sort = "branded_first", offset = 0, limit = IMAGE_BANK_PAGE_SIZE } =
     typeof params === "string" ? { q: params } : params
 
-  const url = new URL("/api/image-bank/search", window.location.origin)
-  if (q.trim()) url.searchParams.set("q", q.trim())
-  if (category.trim()) url.searchParams.set("category", category.trim())
-  if (brand.trim()) url.searchParams.set("brand", brand.trim())
-  if (offset > 0) url.searchParams.set("offset", String(offset))
-  url.searchParams.set("limit", String(limit))
-
-  const response = await fetch(url.toString(), { signal })
-  if (!response.ok) throw new Error(`Search failed: ${response.status}`)
-  return response.json()
+  const result = await searchProductLibrary({ query: q, category, brand, source, sort, offset, limit }, signal)
+  return { results: result.items, count: result.count }
 }
 
 export async function fetchImageBankFacets(signal?: AbortSignal): Promise<ImageBankFacets> {

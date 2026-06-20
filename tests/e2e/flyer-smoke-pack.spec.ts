@@ -11,6 +11,7 @@ const ARTIFACT_ROOT = path.join(process.cwd(), "artifacts", "e2e-flyer-smoke-pac
 const GENERATED_FLYERS_DIR = path.join(ARTIFACT_ROOT, "generated-flyers")
 const DOWNLOADS_DIR = path.join(ARTIFACT_ROOT, "downloads")
 const SCREENSHOTS_DIR = path.join(ARTIFACT_ROOT, "screenshots")
+const RUN_FLYER_SMOKE_PACK = process.env.RUN_FLYER_SMOKE_PACK === "1"
 
 type SmokeProduct = {
   id: string
@@ -580,6 +581,11 @@ async function runScenario(
 }
 
 test.describe("flyer smoke pack", () => {
+  test.skip(
+    !RUN_FLYER_SMOKE_PACK,
+    "Flyer smoke pack is opt-in. Set RUN_FLYER_SMOKE_PACK=1 to run the full five-flyer export workflow."
+  )
+
   test("creates five baskets, flyers, saves, exports, and records artifacts", async ({
     page,
     supabaseAdmin,

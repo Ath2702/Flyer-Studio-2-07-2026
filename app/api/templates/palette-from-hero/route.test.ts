@@ -1,0 +1,83 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+const supabaseMocks = vi.hoisted(() => ({
+  getServerSupabase: vi.fn(),
+  update: vi.fn(),
+  eq: vi.fn(),
+  getUser: vi.fn(),
+}))
+
+vi.mock("@/lib/supabase/server", () => ({
+  getServerSupabase: supabaseMocks.getServerSupabase,
+}))
+
+import { POST } from "@/app/api/templates/palette-from-hero/route"
+
+function pixels(blocks: Array<{ rgb: [number, number, number]; count: number }>): number[] {
+  const out: number[] = []
+  for (const { rgb, count } of blocks) {
+    for (let i = 0; i < count; i += 1) out.push(rgb[0], rgb[1], rgb[2], 255)
+  }
+  return out
+}
+
+function post(body: unknown) {
+  return POST(new Request("http://localhost/api/templates/palette-from-hero", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }))
+}
+
+describe("POST /api/templates/palette-from-hero", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    supabaseMocks.eq.mockResolvedValue({ error: null })
+    supabaseMocks.update.mockReturnValue({ eq: supabaseMocks.eq })
+    supabaseMocks.getUser.mockResolvedValue({ data: { user: { id: "u1" } } })
+    supabaseMocks.getServerSupabase.mockResolvedValue({
+      auth: { getUser: supabaseMocks.getUser },
+      from: () => ({ update: supabaseMocks.update }),
+    })
+  })
+
+  it("extracts a deterministic palette wrapper from pixels", async () => {
+    const body = { pixels: pixels([{ rgb: [22, 101, 52], count: 600 }, { rgb: [250, 204, 21], count: 200 }, { rgb: [255, 255, 255], count: 200 }]) }
+    const res = await post(body)
+    expect(res.status).toBe(200)
+    const { wrapper } = (await res.json()) as { wrapper: Record<string, unknown> }
+    expect(wrapper.palette_source).toBe("auto_v1")
+    expect(wrapper).toHaveProperty("extracted_colors")
+    expect(wrapper).toHaveProperty("confidence_score")
+    expect(wrapper).toHaveProperty("warnings")
+    expect((wrapper.palette as { primary_color: string }).primary_color).toBe("#166534")
+  })
+
+  it("rejects a non-RGBA pixels array", async () => {
+    const res = await post({ pixels: [1, 2, 3] }) // length not divisible by 4
+    expect(res.status).toBe(400)
+  })
+
+  it("rejects an oversized payload", async () => {
+    const res = await post({ pixels: new Array(200 * 200 * 4 + 4).fill(120) })
+    expect(res.status).toBe(413)
+  })
+
+  it("save_default requires a templateSlug", async () => {
+    const res = await post({ mode: "save_default", wrapper: { palette: {} } })
+    expect(res.status).toBe(400)
+  })
+
+  it("save_default returns 401 when unauthenticated", async () => {
+    supabaseMocks.getUser.mockResolvedValue({ data: { user: null } })
+    const res = await post({ mode: "save_default", templateSlug: "weekend-big-deals", wrapper: { palette: { primary_color: "#166534" } } })
+    expect(res.status).toBe(401)
+  })
+
+  it("save_default persists the wrapper to templates.style_json", async () => {
+    const res = await post({ mode: "save_default", templateSlug: "weekend-big-deals", wrapper: { palette: { primary_color: "#166534" } } })
+    expect(res.status).toBe(200)
+    expect(supabaseMocks.update).toHaveBeenCalledTimes(1)
+    expect(supabaseMocks.eq).toHaveBeenCalledWith("slug", "weekend-big-deals")
+  })
+})

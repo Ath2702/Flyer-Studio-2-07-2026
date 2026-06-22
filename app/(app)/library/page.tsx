@@ -1,7 +1,7 @@
 "use client"
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Check, ChevronDown, Image as ImageIcon, Loader2, Plus, Search, ShoppingBasket, Trash2, Upload, X } from "lucide-react"
+import { Check, ChevronDown, Image as ImageIcon, Loader2, Plus, RefreshCw, Search, ShoppingBasket, Trash2, Upload, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { SafeProductImage } from "@/components/common/SafeProductImage"
@@ -138,7 +138,8 @@ function pageSizeForMode(mode: DisplayMode) {
   return mode === "compact" ? IMAGE_BANK_COMPACT_PAGE_SIZE : IMAGE_BANK_PAGE_SIZE
 }
 
-function sortForLibrary(tab: LibraryTab, brandPriority: BrandPriorityFilter) {
+function sortForLibrary(tab: LibraryTab, brandPriority: BrandPriorityFilter, isSearchMode = false) {
+  if (isSearchMode) return brandPriority === "generic-only" ? "name_az" : "branded_first"
   if (tab === "popular") return "popular"
   if (brandPriority === "branded-first") return "branded_first"
   if (brandPriority === "generic-only") return "name_az"
@@ -168,6 +169,7 @@ export default function LibraryPage() {
   const uploads = useLocalImages()
   const inputRef = useRef<HTMLInputElement>(null)
   const dragDepth = useRef(0)
+  const bankRequestSeq = useRef(0)
   const [tab, setTab] = useState<LibraryTab>("popular")
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all")
   const [displayMode, setDisplayMode] = useState<DisplayMode>("compact")
@@ -184,10 +186,17 @@ export default function LibraryPage() {
   const [bankLoading, setBankLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [bankError, setBankError] = useState<string | null>(null)
+  const [bankRetryKey, setBankRetryKey] = useState(0)
   const [selectedItemsById, setSelectedItemsById] = useState<Record<string, LibraryItem>>({})
   const [basketDialogOpen, setBasketDialogOpen] = useState(false)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const normalizedSearch = debouncedSearch.trim()
+  const isSearchMode = normalizedSearch.length > 0
+  const baseEffectiveSource: SourceFilter =
+    tab === "system" ? "system" : tab === "uploads" ? "upload" : tab === "needs_details" ? "needs_details" : sourceFilter
+  const effectiveSource: SourceFilter =
+    isSearchMode && (baseEffectiveSource === "all" || baseEffectiveSource === "system") ? "system" : baseEffectiveSource
 
   const handleFiles = useCallback(async (files: FileList | null, source: LocalImageSource = "library-upload") => {
     if (!files) return
@@ -234,7 +243,7 @@ export default function LibraryPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    const effectiveSource = tab === "uploads" || sourceFilter === "upload" ? "upload" : tab === "needs_details" ? "needs_details" : sourceFilter
+    const requestId = ++bankRequestSeq.current
     if (effectiveSource === "upload" || effectiveSource === "needs_details") {
       setBankLoading(false)
       setBankRows([])
@@ -249,38 +258,46 @@ export default function LibraryPage() {
       brand: brandFilter === ALL ? "" : brandFilter,
       source: "system",
     }
+    setBankError(null)
     if (!shouldRequestProductLibraryPage(searchParams)) {
+      setBankRows([])
+      setBankCount(0)
       setBankLoading(false)
       return () => controller.abort()
     }
 
     setBankLoading(true)
-    setBankError(null)
+    setBankRows([])
+    setBankCount(0)
     searchImageBank(
       {
         q: debouncedSearch,
         category: categoryFilter === ALL ? "" : categoryFilter,
         brand: brandFilter === ALL ? "" : brandFilter,
         source: "system",
-        sort: sortForLibrary(tab, brandPriority),
+        sort: sortForLibrary(tab, brandPriority, isSearchMode),
         offset: 0,
         limit: pageLimit,
       },
       controller.signal
     )
       .then(({ results, count }) => {
+        if (requestId !== bankRequestSeq.current || controller.signal.aborted) return
         setBankRows(results)
         setBankCount(count)
       })
       .catch((err: Error) => {
         if (err.name === "AbortError") return
+        if (requestId !== bankRequestSeq.current || controller.signal.aborted) return
         setBankError("Could not load the system image bank.")
         setBankRows([])
         setBankCount(0)
       })
-      .finally(() => setBankLoading(false))
+      .finally(() => {
+        if (requestId === bankRequestSeq.current && !controller.signal.aborted) setBankLoading(false)
+      })
     return () => controller.abort()
-  }, [debouncedSearch, categoryFilter, brandFilter, tab, sourceFilter, displayMode, brandPriority])
+  }, [debouncedSearch, categoryFilter, brandFilter, effectiveSource, displayMode, brandPriority, tab, isSearchMode, bankRetryKey])
 
   async function loadMore() {
     const pageLimit = pageSizeForMode(displayMode)
@@ -291,7 +308,7 @@ export default function LibraryPage() {
         category: categoryFilter === ALL ? "" : categoryFilter,
         brand: brandFilter === ALL ? "" : brandFilter,
         source: "system",
-        sort: sortForLibrary(tab, brandPriority),
+        sort: sortForLibrary(tab, brandPriority, isSearchMode),
         offset: bankRows.length,
         limit: pageLimit,
       })
@@ -333,18 +350,15 @@ export default function LibraryPage() {
     return Array.from(new Set([...preferredMore, ...categoryOptions.filter((option) => !primaryMatches.has(option))]))
   }, [categoryOptions])
 
-  const effectiveSource: SourceFilter =
-    tab === "system" ? "system" : tab === "uploads" ? "upload" : tab === "needs_details" ? "needs_details" : sourceFilter
-
   const visibleItems = useMemo(() => {
     let items: LibraryItem[] = effectiveSource === "system" ? bankItems : effectiveSource === "upload" || effectiveSource === "needs_details" ? uploadItems : [...uploadItems, ...bankItems]
     if (effectiveSource === "needs_details") items = items.filter((item) => item.local && needsDetails(item.local))
 
-    if (tab === "popular" && !debouncedSearch.trim() && categoryFilter === ALL && brandFilter === ALL) {
+    if (tab === "popular" && !isSearchMode && categoryFilter === ALL && brandFilter === ALL) {
       return buildPopularImageBank(items).flatMap((group) => group.items)
     }
 
-    if (debouncedSearch.trim() && (effectiveSource === "all" || effectiveSource === "system")) {
+    if (isSearchMode && (effectiveSource === "all" || effectiveSource === "system")) {
       const rankedBankItems = brandPriority === "generic-only" ? bankItems.filter(isGenericImage) : bankItems
       if (effectiveSource === "system") return rankedBankItems
       const uploadMatches = searchImageBankItems(uploadItems, {
@@ -364,13 +378,13 @@ export default function LibraryPage() {
       source: effectiveSource === "all" || effectiveSource === "needs_details" ? "all" : effectiveSource,
       brandPriority,
     })
-  }, [bankItems, uploadItems, effectiveSource, tab, debouncedSearch, categoryFilter, brandFilter, brandPriority])
+  }, [bankItems, uploadItems, effectiveSource, tab, debouncedSearch, isSearchMode, categoryFilter, brandFilter, brandPriority])
 
   const popularGroups = useMemo(() => {
-    if (tab !== "popular" || debouncedSearch.trim() || categoryFilter !== ALL || brandFilter !== ALL) return []
+    if (tab !== "popular" || isSearchMode || categoryFilter !== ALL || brandFilter !== ALL) return []
     const items: LibraryItem[] = effectiveSource === "system" ? bankItems : effectiveSource === "upload" ? uploadItems : [...uploadItems, ...bankItems]
     return buildPopularImageBank(items)
-  }, [tab, debouncedSearch, categoryFilter, brandFilter, effectiveSource, bankItems, uploadItems])
+  }, [tab, isSearchMode, categoryFilter, brandFilter, effectiveSource, bankItems, uploadItems])
 
   const needsDetailsItems = useMemo(
     () => sortImageBankResults(uploadItems.filter((item) => item.local && needsDetails(item.local)), debouncedSearch, { brandPriority }),
@@ -378,7 +392,7 @@ export default function LibraryPage() {
   )
   const selectedItems = useMemo(() => Object.values(selectedItemsById), [selectedItemsById])
   const uploadsNeedingDetails = needsDetailsItems.length
-  const bankFiltered = Boolean(debouncedSearch.trim()) || categoryFilter !== ALL || brandFilter !== ALL
+  const bankFiltered = isSearchMode || categoryFilter !== ALL || brandFilter !== ALL
   const canLoadMore = (effectiveSource === "all" || effectiveSource === "system") && bankRows.length < bankCount
   const showUploadTarget = uploadOpen || dragging
   const suggestions = getSuggestedImageBankQueries(debouncedSearch)
@@ -569,7 +583,7 @@ export default function LibraryPage() {
             }}
             className={cn(
               "shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition",
-              tab === "popular" && categoryFilter === ALL
+              tab === "popular" && !isSearchMode && categoryFilter === ALL
                 ? "border-[#ED1648] bg-[#ED1648] text-white"
                 : "bg-card text-foreground hover:border-[#ED1648]"
             )}
@@ -623,35 +637,52 @@ export default function LibraryPage() {
       ) : null}
 
       <div className="flex flex-wrap items-center gap-1 border-b">
-        {TABS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => {
-              setTab(item.id)
-              if (item.id === "popular" || item.id === "all") setSourceFilter("all")
-              if (item.id === "system") setSourceFilter("system")
-              if (item.id === "uploads") setSourceFilter("upload")
-              if (item.id === "needs_details") setSourceFilter("needs_details")
-            }}
-            className={cn(
-              "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-semibold transition",
-              tab === item.id ? "border-[#ED1648] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {item.label}
-            <span className="rounded-full bg-muted px-1.5 text-[10px] font-bold text-muted-foreground">{tabCount(item.id)}</span>
-          </button>
-        ))}
+        {TABS.map((item) => {
+          const label = item.id === "popular" && isSearchMode && tab === "popular" ? "Search Results" : item.label
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setTab(item.id)
+                if (item.id === "popular" || item.id === "all") setSourceFilter("all")
+                if (item.id === "system") setSourceFilter("system")
+                if (item.id === "uploads") setSourceFilter("upload")
+                if (item.id === "needs_details") setSourceFilter("needs_details")
+              }}
+              className={cn(
+                "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-semibold transition",
+                tab === item.id ? "border-[#ED1648] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {label}
+              <span className="rounded-full bg-muted px-1.5 text-[10px] font-bold text-muted-foreground">{tabCount(item.id)}</span>
+            </button>
+          )
+        })}
       </div>
 
       {bankError && (effectiveSource === "all" || effectiveSource === "system") ? (
-        <p className="rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{bankError}</p>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+        >
+          <span>{bankError}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setBankRetryKey((value) => value + 1)}
+            className="h-8 border-amber-300 bg-white text-amber-950 hover:bg-amber-100"
+          >
+            <RefreshCw className="size-3.5" aria-hidden /> Retry
+          </Button>
+        </div>
       ) : null}
 
       {effectiveSource !== "upload" && effectiveSource !== "needs_details" && !bankLoading ? (
         <p className="text-xs font-semibold text-muted-foreground" data-testid="library-showing-count">
-          Showing {bankRows.length} of {bankCount} system image{bankCount === 1 ? "" : "s"}
+          {isSearchMode ? "Search results: " : ""}Showing {bankRows.length} of {bankCount} system image{bankCount === 1 ? "" : "s"}
           {bankFiltered && bankTotal ? ` (${bankTotal} in the full bank)` : ""}
           {effectiveSource === "all" && uploadItems.length ? ` + ${uploadItems.length} upload${uploadItems.length === 1 ? "" : "s"}` : ""}
         </p>

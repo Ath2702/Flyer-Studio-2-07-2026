@@ -2,6 +2,44 @@
 
 Last updated: 2026-06-22
 
+## DB + Security Production Readiness Pass - 2026-06-22
+
+What was done:
+
+- DB performance: read the `search_product_images` RPC and found the slow text predicate — a non-indexable `category ilike '%q%'` branch plus per-column ilikes that are redundant with `search_text`. Authored a drop-in optimization (same 7-arg signature, identical ranking/sort/total_count) collapsing the predicate to `search_text`-only fuzzy + substring + word branches, all GIN-index-backed. Proved via `EXPLAIN` that the plan is now a `BitmapOr` over the trigram/tsvector indexes (no seq scan). Replaced the 10k-row facets route scan with a SQL aggregate RPC `image_bank_facets()` (route falls back to old read if RPC absent). Added an optional `(basket_id, position)` basket index.
+- Security (code): added `lib/server/env-guard.ts` (production gate that throws if `NEXT_PUBLIC_DEV_PREVIEW=1` in prod; wired into `getServerSupabase()` + `instrumentation.ts`), `lib/server/request-guards.ts` (shared in-memory rate limit + JSON body caps), `lib/server/admin.ts` (template-admin allowlist), `lib/server/fetch-timeout.ts` (AbortController timeouts on Gemini/remove.bg). Applied guards to image-bank search/facets/library, baskets (+items), flyers/create, match-images, inventory bulk-insert, templates/palette. Hardened inventory bulk-insert (auth required, HIGH-1), template palette save (admin-only, HIGH-2), remove-bg (user-scoped path, HIGH-3), auth callback (removed PII/provider-detail logs), provider error responses (no raw leak).
+- Security (live verify on same-schema proxy `alphenta-flyer-studio-test`): confirmed RLS enabled + owner-scoped on all private tables, templates public-read-only. Found + fixed a real hole — `image_bank` had RLS disabled with anon/authenticated write grants; new migration enables RLS + public-read + revokes writes, validated as `anon` (read ✓, insert → 42501 denied). Pinned function `search_path` (advisor warnings cleared). Captured storage bucket posture.
+- The live app DB (`ktlosjkidtwypppohiuf`) was NOT reachable by this session's token, so migrations are proxy-validated but NOT applied to live; exact apply+verify SQL is in `artifacts/db-production-readiness/live-verify-and-apply.sql`.
+
+Files changed:
+
+- New: `lib/server/env-guard.ts`, `lib/server/request-guards.ts`, `lib/server/admin.ts`, `lib/server/fetch-timeout.ts`, `instrumentation.ts`, plus tests `lib/server/*.test.ts`, `app/api/image-bank/facets/route.test.ts`, `app/api/baskets/[id]/route.test.ts`, `app/api/credits/use/route.test.ts`.
+- Edited: `next.config.mjs`, `lib/supabase/server.ts`, `lib/ai-lab/gemini-client.ts`, `app/auth/callback/route.ts`, and routes under `app/api/{image-bank,baskets,flyers,match-images,inventory,templates,remove-bg,generate-template}`; updated tests for inventory bulk-insert / palette / remove-bg.
+- New migrations: `20260622130000_image_bank_facets_rpc.sql`, `20260622131500_search_product_images_optimize.sql`, `20260622132000_image_bank_enable_rls_public_read.sql`, `20260622132500_harden_function_search_path.sql`, `20260622133000_basket_items_basket_position_idx.sql`.
+- Reports: `artifacts/db-production-readiness/report.md` (+ `live-verify-and-apply.sql`), `artifacts/security-audit-pre-deploy/security-report.md` (§18).
+
+Verified:
+
+- `npm ls next eslint-config-next` → `next@14.2.35`, `eslint-config-next@14.2.35` (unchanged).
+- `npx tsc --noEmit --pretty false` passed.
+- `npx vitest run` (full): 105 files, 653 tests passed.
+- All 5 new migrations applied + validated on the `alphenta-flyer-studio-test` proxy (seed data removed afterward); Supabase security advisor ERROR (image_bank RLS) and 3 search_path WARNs cleared.
+- `npm run build` NOT run: dev servers were live on :3000/:3001 and the project gotcha forbids building over a running dev server. Run after stopping them.
+
+Live apply (2026-06-22, manual SQL path — operator ran SQL in Supabase editor):
+
+- `image_bank` public write/delete/truncate risk: **FIXED on live `ktlosjkidtwypppohiuf`**. Live already had RLS + public SELECT policy, so the full `20260622132000` was NOT used; instead `20260622140000_image_bank_revoke_public_writes.sql` revoked anon/authenticated write privileges. After: anon → SELECT only, authenticated → SELECT only, service_role → full (unchanged); `search_product_images('dahi',…)` still returns 20 rows.
+- #4 search_path hardening: **applied + verified live** — `basket_items_touch_updated_at`, `image_bank_compose_search_text`, `image_bank_set_catalog_fields` all now show `search_path=public`.
+- #1 facets RPC: **applied + verified live** — `image_bank_facets()` returned category_count=26, brand_count=1341, total=5315, matching live `image_bank` active_count 5315 exactly; `search_product_images('dahi',…)` still 20 rows after apply.
+- Live search after fixes: still working. Storage policies: not changed. #2 search RPC optimization: not applied. #5 basket index: not applied. Production-ready: not claimed (production hardening improved).
+- New migration file added: `supabase/migrations/20260622140000_image_bank_revoke_public_writes.sql`.
+
+Remaining (needs live DB access):
+
+- Apply the remaining migrations on live `ktlosjkidtwypppohiuf` (backup current function via `pg_get_functiondef` → #2 search optimize; then #5 via `CREATE INDEX CONCURRENTLY`) and capture before/after `EXPLAIN ANALYZE` timings.
+- Confirm live storage posture for `store-uploads` / `flyers-generated` (private + signed URLs vs intended public).
+- Replace in-memory rate limiting with a durable shared store for true multi-instance production.
+
 ## DB Index Performance Audit - 2026-06-22
 
 What was done:

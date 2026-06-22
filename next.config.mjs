@@ -1,5 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Enables instrumentation.ts register() so the production env gate (dev-preview
+  // auth bypass) is asserted at server startup. Stable in Next 15; experimental in 14.2.
+  experimental: {
+    instrumentationHook: true,
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "image.pollinations.ai" },

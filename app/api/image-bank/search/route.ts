@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 const DEFAULT_LIMIT = 48
@@ -39,6 +40,10 @@ function normalizeSource(value: string | null) {
 }
 
 export async function GET(request: Request) {
+  // Public/intended read, but it hits a relatively expensive RPC — cap per IP.
+  const limit429 = rateLimit("image-bank-search", getClientIp(request), { limit: 120, windowMs: 60_000 })
+  if (limit429.limited) return rateLimitResponse(limit429)
+
   const supabase = await getServerSupabase()
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })

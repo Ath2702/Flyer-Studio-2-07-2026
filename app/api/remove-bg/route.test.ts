@@ -53,7 +53,7 @@ describe("remove-bg route", () => {
     )
 
     const upload = vi.fn(async () => ({
-      data: { path: "rmbg/rmbg_123.png" },
+      data: { path: "rmbg/dev/rmbg_123.png" },
       error: null,
     }))
     const getPublicUrl = vi.fn(() => ({ data: { publicUrl: "https://cdn.example/rmbg_123.png" } }))
@@ -77,11 +77,55 @@ describe("remove-bg route", () => {
     )
     expect(createClient).toHaveBeenCalledWith("https://example.supabase.co", "service-role-key")
     expect(from).toHaveBeenCalledWith("store-uploads")
+    // Dev preview scopes uploads under the "dev" folder.
     expect(upload).toHaveBeenCalledWith(
-      "rmbg/rmbg_123.png",
+      "rmbg/dev/rmbg_123.png",
       expect.any(ArrayBuffer),
       { contentType: "image/png", upsert: false }
     )
-    expect(getPublicUrl).toHaveBeenCalledWith("rmbg/rmbg_123.png")
+    expect(getPublicUrl).toHaveBeenCalledWith("rmbg/dev/rmbg_123.png")
+  })
+
+  it("scopes the upload path by the authenticated user id", async () => {
+    vi.mocked(getServerSupabase).mockReturnValue({
+      auth: { getUser: async () => ({ data: { user: { id: "user-42" } } }) },
+    } as never)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }))
+    )
+
+    const upload = vi.fn(async () => ({ data: { path: "rmbg/user-42/rmbg_123.png" }, error: null }))
+    const getPublicUrl = vi.fn(() => ({ data: { publicUrl: "https://cdn.example/x.png" } }))
+    const from = vi.fn(() => ({ upload, getPublicUrl }))
+    vi.mocked(createClient).mockReturnValue({ storage: { from } } as never)
+    vi.spyOn(Date, "now").mockReturnValue(123)
+
+    const formData = new FormData()
+    formData.append("image", new File(["demo"], "demo.jpg", { type: "image/jpeg" }))
+
+    const response = await POST({ formData: async () => formData } as Request)
+
+    expect(response.status).toBe(200)
+    expect(upload).toHaveBeenCalledWith(
+      "rmbg/user-42/rmbg_123.png",
+      expect.any(ArrayBuffer),
+      { contentType: "image/png", upsert: false }
+    )
+  })
+
+  it("returns 501 when storage service env is missing", async () => {
+    vi.stubEnv("NEXT_PUBLIC_DEV_PREVIEW", "1")
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, arrayBuffer: async () => new Uint8Array([1]).buffer }))
+    )
+
+    const formData = new FormData()
+    formData.append("image", new File(["demo"], "demo.jpg", { type: "image/jpeg" }))
+
+    const response = await POST({ formData: async () => formData } as Request)
+    expect(response.status).toBe(501)
   })
 })

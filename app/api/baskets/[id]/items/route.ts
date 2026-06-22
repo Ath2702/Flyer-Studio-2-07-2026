@@ -2,7 +2,10 @@ import { NextResponse } from "next/server"
 
 import { MAX_ITEMS_PER_BASKET } from "@/lib/baskets"
 import { prepareBasketItemBatchRows, type BasketItemBatchInput } from "@/lib/basket-item-batch"
+import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
+
+const MAX_ITEMS_BODY_CHARS = 256 * 1024
 
 async function getOwnedBasket(id: string) {
   const supabase = await getServerSupabase()
@@ -75,8 +78,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { supabase, basket } = ctx
 
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
-  if (!body) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
+  const limited = rateLimit("basket-items-add", basket.store_id, { limit: 120, windowMs: 60_000 })
+  if (limited.limited) return rateLimitResponse(limited)
+
+  const parsed = await readJsonWithLimit<Record<string, unknown>>(request, MAX_ITEMS_BODY_CHARS)
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status })
+  const body = parsed.data
 
   const requestedItems = bodyToItems(body)
   if (requestedItems.length === 0) return NextResponse.json({ error: "product_name is required" }, { status: 400 })

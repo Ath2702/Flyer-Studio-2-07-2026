@@ -2,7 +2,10 @@ import { NextResponse } from "next/server"
 
 import { createDemoFlyer } from "@/lib/sample-data"
 import { getTemplateBySlug } from "@/lib/sample-templates"
+import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
+
+const MAX_CREATE_BODY_CHARS = 8 * 1024
 
 interface CreateFlyerBody {
   templateSlug: string
@@ -21,12 +24,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
   }
 
-  let body: CreateFlyerBody
-  try {
-    body = (await request.json()) as CreateFlyerBody
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
-  }
+  const limited = rateLimit("flyers-create", user.id, { limit: 20, windowMs: 60_000 })
+  if (limited.limited) return rateLimitResponse(limited)
+
+  const parsed = await readJsonWithLimit<CreateFlyerBody>(request, MAX_CREATE_BODY_CHARS)
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status })
+  const body = parsed.data
 
   if (!body.templateSlug) {
     return NextResponse.json({ error: "templateSlug is required" }, { status: 400 })

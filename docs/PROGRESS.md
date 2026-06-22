@@ -1,6 +1,30 @@
 # Progress
 
-Last updated: 2026-06-16
+Last updated: 2026-06-22
+
+## DB Index Performance Audit - 2026-06-22
+
+What was done:
+
+- Audited current DB/query performance for image-bank search, facets, basket loading, My Flyers/Studio load, templates, and product lookup.
+- Measured live Supabase Data API row counts and timings using service-role auth without printing secrets.
+- Confirmed direct SQL/`EXPLAIN ANALYZE` is blocked from this workspace: no DB URL/password, no `psql`, Supabase CLI link lacks privileges, and PostgREST plan output is disabled.
+- Found the measured slow path is text search through `public.search_product_images(...)` (~390-431 ms median for text terms) while basket/flyer/template/product reads are ~30-65 ms median.
+- Added one focused migration index matching the RPC predicate `coalesce(search_text, '') % q`: `image_bank_active_search_text_coalesce_trgm_idx`.
+- Wrote `artifacts/db-index-performance-audit/report.md` with row counts, index inventory, route query shapes, timings, migration rationale, and manual production SQL.
+
+Files changed:
+
+- `supabase/migrations/20260622054541_performance_indexes.sql`
+- `artifacts/db-index-performance-audit/report.md`
+- `docs/PROGRESS.md`
+
+Verified:
+
+- `npm ci` completed in the isolated worktree. It reported existing audit advisories; no audit fix was run.
+- `npm ls next eslint-config-next` passed and confirmed `next@14.2.35` plus `eslint-config-next@14.2.35`.
+- `npx tsc --noEmit --pretty false` passed.
+- `npm run build` passed with existing Tailwind `duration-[10s]` ambiguity and edge-runtime static-generation warnings.
 
 ## AI Lab Production-Safe Curated-Hero-First Flow - 2026-06-16
 

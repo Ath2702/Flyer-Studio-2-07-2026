@@ -89,12 +89,14 @@ jobs:
         if: steps.e2e_secrets.outputs.configured == 'true'
         run: npm run test:e2e
 
-      - name: Upload E2E report
-        if: always() && steps.e2e_secrets.outputs.configured == 'true'
+      - name: Upload Playwright report
+        if: failure() && steps.e2e_secrets.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: e2e-report
           path: |
-            playwright-report
-            test-results
+            playwright-report/
+            test-results/
           if-no-files-found: ignore
+          retention-days: 1

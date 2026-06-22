@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 
+import { fetchWithTimeout } from "@/lib/server/fetch-timeout"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 // Background removal calls the PAID remove.bg API and uploads with the service-role key,
@@ -29,7 +30,7 @@ function isRateLimited(key: string) {
 }
 
 async function authenticate() {
-  if (isDevPreview()) return { rateKey: "dev" as const }
+  if (isDevPreview()) return { rateKey: "dev" as const, userId: "dev" as const }
 
   const supabase = await getServerSupabase()
   if (!supabase) return { error: "Supabase not configured" as const, status: 500 as const }
@@ -37,7 +38,7 @@ async function authenticate() {
   const { data: userResult } = await supabase.auth.getUser()
   if (!userResult.user) return { error: "Not authenticated" as const, status: 401 as const }
 
-  return { rateKey: userResult.user.id }
+  return { rateKey: userResult.user.id, userId: userResult.user.id }
 }
 
 export async function POST(request: Request) {
@@ -68,28 +69,39 @@ export async function POST(request: Request) {
   bgFormData.append("image_file", file)
   bgFormData.append("size", "auto")
 
-  const bgRes = await fetch("https://api.remove.bg/v1.0/removebg", {
-    method: "POST",
-    headers: { "X-Api-Key": apiKey },
-    body: bgFormData,
-  })
+  let bgRes: Response
+  try {
+    bgRes = await fetchWithTimeout("https://api.remove.bg/v1.0/removebg", {
+      method: "POST",
+      headers: { "X-Api-Key": apiKey },
+      body: bgFormData,
+    })
+  } catch {
+    return NextResponse.json({ error: "Background removal timed out. Please try again." }, { status: 504 })
+  }
 
   if (!bgRes.ok) {
-    const text = await bgRes.text()
-    return NextResponse.json({ error: `remove.bg error: ${text}` }, { status: 502 })
+    // Don't echo the provider's raw error body back to the client.
+    return NextResponse.json({ error: "Background removal failed. Please try again." }, { status: 502 })
   }
 
   const buffer = await bgRes.arrayBuffer()
   const filename = `rmbg_${Date.now()}.png`
 
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  )
+  const serviceUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!serviceUrl || !serviceKey) {
+    return NextResponse.json({ error: "Storage is not configured" }, { status: 501 })
+  }
 
+  const supabase = createClient(serviceUrl, serviceKey)
+
+  // Tenant-scope the object path so users can't enumerate/overwrite each other's
+  // uploads in the shared store-uploads bucket.
+  const objectPath = `rmbg/${auth.userId}/${filename}`
   const { data: upload, error: uploadError } = await supabase.storage
     .from("store-uploads")
-    .upload(`rmbg/${filename}`, buffer, { contentType: "image/png", upsert: false })
+    .upload(objectPath, buffer, { contentType: "image/png", upsert: false })
 
   if (uploadError) {
     return NextResponse.json({ error: uploadError.message }, { status: 500 })

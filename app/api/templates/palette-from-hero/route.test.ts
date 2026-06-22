@@ -74,10 +74,28 @@ describe("POST /api/templates/palette-from-hero", () => {
     expect(res.status).toBe(401)
   })
 
-  it("save_default persists the wrapper to templates.style_json", async () => {
-    const res = await post({ mode: "save_default", templateSlug: "weekend-big-deals", wrapper: { palette: { primary_color: "#166534" } } })
-    expect(res.status).toBe(200)
-    expect(supabaseMocks.update).toHaveBeenCalledTimes(1)
-    expect(supabaseMocks.eq).toHaveBeenCalledWith("slug", "weekend-big-deals")
+  it("save_default returns 403 for a non-admin authenticated user", async () => {
+    const prev = process.env.TEMPLATE_ADMIN_USER_IDS
+    process.env.TEMPLATE_ADMIN_USER_IDS = "someone-else"
+    try {
+      const res = await post({ mode: "save_default", templateSlug: "weekend-big-deals", wrapper: { palette: { primary_color: "#166534" } } })
+      expect(res.status).toBe(403)
+      expect(supabaseMocks.update).not.toHaveBeenCalled()
+    } finally {
+      process.env.TEMPLATE_ADMIN_USER_IDS = prev
+    }
+  })
+
+  it("save_default persists the wrapper to templates.style_json for an admin", async () => {
+    const prev = process.env.TEMPLATE_ADMIN_USER_IDS
+    process.env.TEMPLATE_ADMIN_USER_IDS = "u1"
+    try {
+      const res = await post({ mode: "save_default", templateSlug: "weekend-big-deals", wrapper: { palette: { primary_color: "#166534" } } })
+      expect(res.status).toBe(200)
+      expect(supabaseMocks.update).toHaveBeenCalledTimes(1)
+      expect(supabaseMocks.eq).toHaveBeenCalledWith("slug", "weekend-big-deals")
+    } finally {
+      process.env.TEMPLATE_ADMIN_USER_IDS = prev
+    }
   })
 })

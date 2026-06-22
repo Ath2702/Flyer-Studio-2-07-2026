@@ -2,6 +2,8 @@
 import { cookies } from "next/headers"
 import { createServerClient } from "@supabase/ssr"
 
+import { assertDevPreviewDisabledInProduction } from "@/lib/server/env-guard"
+
 const mockTemplates = [
   {
     slug: "cooking-oil-ghee-value-sale",
@@ -102,6 +104,9 @@ const mockSupabase = {
 };
 
 export function getServerSupabase() {
+  // Fail closed: the dev-preview auth bypass must never reach a production build.
+  assertDevPreviewDisabledInProduction()
+
   if (process.env.NEXT_PUBLIC_DEV_PREVIEW === "1") {
     return mockSupabase as any
   }

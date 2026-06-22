@@ -2,6 +2,8 @@ import { NextResponse } from "next/server"
 
 import { buildPaletteFromPixels } from "@/lib/palette"
 import { buildPaletteWrapper, isPaletteWrapper, type PaletteWrapper } from "@/lib/palette/wrapper"
+import { isTemplateAdmin } from "@/lib/server/admin"
+import { getClientIp, rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 export const runtime = "nodejs"
@@ -9,6 +11,8 @@ export const runtime = "nodejs"
 // Cap the posted pixel buffer so a downsampled hero (e.g. 64x64) is fine but we
 // never decode a giant payload. 64*64*4 = 16384; allow a generous 200*200.
 const MAX_PIXELS_LEN = 200 * 200 * 4
+// JSON envelope cap (~200*200 RGBA numbers serialized + metadata).
+const MAX_BODY_CHARS = 2 * 1024 * 1024
 
 type ExtractBody = {
   mode?: "extract"
@@ -70,6 +74,11 @@ async function handleSaveDefault(body: SaveBody) {
   const { data: userResult } = await supabase.auth.getUser()
   if (!userResult?.user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
 
+  // Writing a template's default palette mutates GLOBAL data — require an admin.
+  if (!isTemplateAdmin(userResult.user.id)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
+
   const wrapper: PaletteWrapper = {
     ...body.wrapper,
     palette_source: body.wrapper.palette_source ?? "template_default",
@@ -85,7 +94,12 @@ async function handleSaveDefault(body: SaveBody) {
 }
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
+  const limited = rateLimit("templates-palette", getClientIp(request), { limit: 30, windowMs: 60_000 })
+  if (limited.limited) return rateLimitResponse(limited)
+
+  const parsed = await readJsonWithLimit<Record<string, unknown>>(request, MAX_BODY_CHARS)
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status })
+  const body = parsed.data
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
   }

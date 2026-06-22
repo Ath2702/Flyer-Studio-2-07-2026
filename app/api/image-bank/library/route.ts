@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server"
 
+import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 // Returns image_bank items the current user has previously used in any basket.
-export async function GET() {
+export async function GET(request: Request) {
   const supabase = await getServerSupabase()
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
@@ -14,6 +15,10 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
   }
+
+  // Per-user limit (fall back to IP) — the handler fans out to several queries.
+  const limit429 = rateLimit("image-bank-library", user.id || getClientIp(request), { limit: 60, windowMs: 60_000 })
+  if (limit429.limited) return rateLimitResponse(limit429)
 
   const { data: store } = await supabase
     .from("stores")

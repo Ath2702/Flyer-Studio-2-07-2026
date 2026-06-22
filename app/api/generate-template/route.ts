@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { consumeCredit } from "@/lib/credits"
 import { MARATHI_CTA } from "@/lib/marathi-copy-bank"
+import { fetchWithTimeout } from "@/lib/server/fetch-timeout"
 import { getServerSupabase } from "@/lib/supabase/server"
 import type { Lang, TemplateCopyBlock } from "@/lib/types"
 
@@ -288,21 +289,26 @@ interface Blueprint {
 
 The colors should match the theme's vibe. The hero_image_prompt should be vivid, theme-specific, and suitable for a supermarket flyer banner.`
 
-  const geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${apiKey}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        temperature: 0.9,
-      },
-    }),
-  })
+  let geminiRes: Response
+  try {
+    geminiRes = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${apiKey}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.9,
+        },
+      }),
+    })
+  } catch {
+    // Timeout/abort or network failure — don't leak provider internals.
+    return NextResponse.json({ error: "Template generation timed out. Please try again." }, { status: 504 })
+  }
 
   if (!geminiRes.ok) {
-    const details = await geminiRes.text()
-    return NextResponse.json({ error: "Gemini error", details }, { status: 502 })
+    return NextResponse.json({ error: "Template generation failed. Please try again." }, { status: 502 })
   }
 
   const data = await geminiRes.json()

@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server"
 
 import { MAX_BASKETS_PER_STORE, MAX_ITEMS_PER_BASKET, type BasketItemInput } from "@/lib/baskets"
+import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
+
+// A full basket is ~15 small items; this comfortably bounds a legitimate payload
+// while rejecting oversized abuse bodies.
+const MAX_BASKET_BODY_CHARS = 256 * 1024
 
 async function getCurrentStore({ autoCreate = false }: { autoCreate?: boolean } = {}) {
   const supabase = await getServerSupabase()
@@ -118,8 +123,12 @@ export async function POST(request: Request) {
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { supabase, store } = ctx
 
-  const body = (await request.json().catch(() => null)) as { name?: unknown; items?: unknown } | null
-  if (!body) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
+  const limited = rateLimit("baskets-create", store.id, { limit: 30, windowMs: 60_000 })
+  if (limited.limited) return rateLimitResponse(limited)
+
+  const parsed = await readJsonWithLimit<{ name?: unknown; items?: unknown }>(request, MAX_BASKET_BODY_CHARS)
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status })
+  const body = parsed.data
 
   const name = typeof body.name === "string" ? body.name.trim() : ""
   if (!name) return NextResponse.json({ error: "Basket name is required" }, { status: 400 })

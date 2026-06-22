@@ -1,6 +1,16 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase/server";
 
+// Keep production logs free of PII (user email) and raw provider/OAuth detail.
+// Diagnostics are only emitted outside production.
+const isDev = process.env.NODE_ENV !== "production";
+function devLog(...args: unknown[]) {
+  if (isDev) console.log(...args);
+}
+function devError(...args: unknown[]) {
+  if (isDev) console.error(...args);
+}
+
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
@@ -10,24 +20,23 @@ export async function GET(request: Request) {
   const errorDesc = searchParams.get("error_description");
 
   if (errorParam) {
-    console.error("[Auth Callback] OAuth Error returned from Supabase:", errorParam, errorDesc);
+    devError("[Auth Callback] OAuth error returned from provider:", errorParam);
     return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(errorDesc || errorParam)}`);
   }
 
   if (code) {
     const supabase = getServerSupabase();
     if (supabase) {
-      console.log("[Auth Callback] Exchanging code for session...");
       const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
       if (exchangeError) {
-        console.error("[Auth Callback] Code exchange error:", exchangeError);
-        return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(exchangeError.message)}`);
+        devError("[Auth Callback] Code exchange failed.");
+        return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent("Sign-in failed. Please try again.")}`);
       }
 
       const { data: userResult } = await supabase.auth.getUser();
       const user = userResult.user;
       if (user) {
-        console.log("[Auth Callback] User authenticated:", user.email);
+        devLog("[Auth Callback] User authenticated.");
         // Check if a store exists for this user
         const { data: store, error: storeError } = await supabase
           .from("stores")
@@ -36,11 +45,11 @@ export async function GET(request: Request) {
           .maybeSingle();
 
         if (storeError) {
-          console.error("[Auth Callback] Store query error:", storeError);
+          devError("[Auth Callback] Store query error.");
         }
 
         if (!store && !storeError) {
-          console.log("[Auth Callback] No store found, creating default store for user...");
+          devLog("[Auth Callback] No store found, creating default store for user.");
           const displayName = user.user_metadata?.full_name || user.email?.split("@")[0] || "My Store";
           const { error: insertError } = await supabase.from("stores").insert({
             owner_id: user.id,
@@ -54,19 +63,19 @@ export async function GET(request: Request) {
           });
 
           if (insertError) {
-            console.error("[Auth Callback] Store creation error:", insertError);
+            devError("[Auth Callback] Store creation error.");
           } else {
-            console.log("[Auth Callback] Default store created successfully.");
+            devLog("[Auth Callback] Default store created successfully.");
           }
         }
       } else {
-        console.error("[Auth Callback] No user object returned after session exchange.");
+        devError("[Auth Callback] No user object returned after session exchange.");
       }
       return NextResponse.redirect(`${origin}${next}`);
     }
   }
 
-  console.error("[Auth Callback] No authorization code found in request.");
-  // Fallback to login with error message if something fails
-  return NextResponse.redirect(`${origin}/login?error=Google authentication failed. No auth code found.`);
+  devError("[Auth Callback] No authorization code found in request.");
+  // Fallback to login with a generic error message if something fails.
+  return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent("Sign-in failed. Please try again.")}`);
 }

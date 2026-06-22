@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server"
 
 import { MAX_ITEMS_PER_BASKET, type BasketItemInput } from "@/lib/baskets"
+import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
+
+const MAX_BASKET_BODY_CHARS = 256 * 1024
 
 async function getOwnedBasket(id: string) {
   const supabase = await getServerSupabase()
@@ -86,8 +89,12 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { supabase, basket } = ctx
 
-  const body = (await request.json().catch(() => null)) as { name?: unknown; items?: unknown } | null
-  if (!body) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
+  const limited = rateLimit("baskets-update", basket.store_id, { limit: 60, windowMs: 60_000 })
+  if (limited.limited) return rateLimitResponse(limited)
+
+  const parsed = await readJsonWithLimit<{ name?: unknown; items?: unknown }>(request, MAX_BASKET_BODY_CHARS)
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status })
+  const body = parsed.data
 
   const patch: { name?: string } = {}
   if (typeof body.name === "string") {
@@ -142,6 +149,9 @@ export async function DELETE(_request: Request, props: { params: Promise<{ id: s
   const ctx = await getOwnedBasket(id)
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { supabase, basket } = ctx
+
+  const limited = rateLimit("baskets-delete", basket.store_id, { limit: 60, windowMs: 60_000 })
+  if (limited.limited) return rateLimitResponse(limited)
 
   const { error } = await supabase.from("baskets").delete().eq("id", basket.id)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })

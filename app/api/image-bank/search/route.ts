@@ -5,6 +5,7 @@ import { getServerSupabase } from "@/lib/supabase/server"
 const DEFAULT_LIMIT = 48
 const MAX_LIMIT = 60
 const SORT_MODES = new Set(["branded_first", "popular", "newest", "name_az"])
+const SOURCE_FILTERS = new Set(["upload"])
 
 type RpcImageBankRow = {
   id: string
@@ -30,6 +31,13 @@ function clean(value: string | null) {
   return value?.trim() ?? ""
 }
 
+function normalizeSource(value: string | null) {
+  const source = clean(value).toLowerCase()
+  if (!source || source === "all" || source === "system" || source === "popular") return ""
+  if (SOURCE_FILTERS.has(source)) return source
+  return ""
+}
+
 export async function GET(request: Request) {
   const supabase = await getServerSupabase()
   if (!supabase) {
@@ -41,7 +49,7 @@ export async function GET(request: Request) {
   const q = rawQuery.length >= 2 ? rawQuery : ""
   const category = clean(url.searchParams.get("category"))
   const brand = clean(url.searchParams.get("brand"))
-  const source = clean(url.searchParams.get("source"))
+  const source = normalizeSource(url.searchParams.get("source"))
   const requestedSort = clean(url.searchParams.get("sort")) || "branded_first"
   const sort = SORT_MODES.has(requestedSort) ? requestedSort : "branded_first"
   const limitParam = Number(url.searchParams.get("limit") ?? String(DEFAULT_LIMIT))
@@ -60,7 +68,25 @@ export async function GET(request: Request) {
   })
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    const diagnostic = {
+      message: error.message,
+      code: "code" in error ? error.code ?? null : null,
+      details: "details" in error ? error.details ?? null : null,
+      hint: "hint" in error ? error.hint ?? null : null,
+    }
+    if (process.env.NODE_ENV !== "production") {
+      console.error("[image-bank/search] RPC failed", diagnostic)
+    }
+    return NextResponse.json(
+      {
+        error: "Image bank search failed",
+        message: diagnostic.message,
+        code: diagnostic.code,
+        details: diagnostic.details,
+        hint: diagnostic.hint,
+      },
+      { status: 500 }
+    )
   }
 
   const rows = ((data ?? []) as RpcImageBankRow[]).map((row) => ({

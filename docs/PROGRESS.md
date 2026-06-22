@@ -26,9 +26,17 @@ Verified:
 - All 5 new migrations applied + validated on the `alphenta-flyer-studio-test` proxy (seed data removed afterward); Supabase security advisor ERROR (image_bank RLS) and 3 search_path WARNs cleared.
 - `npm run build` NOT run: dev servers were live on :3000/:3001 and the project gotcha forbids building over a running dev server. Run after stopping them.
 
+Live apply (2026-06-22, manual SQL path — operator ran SQL in Supabase editor):
+
+- `image_bank` public write/delete/truncate risk: **FIXED on live `ktlosjkidtwypppohiuf`**. Live already had RLS + public SELECT policy, so the full `20260622132000` was NOT used; instead `20260622140000_image_bank_revoke_public_writes.sql` revoked anon/authenticated write privileges. After: anon → SELECT only, authenticated → SELECT only, service_role → full (unchanged); `search_product_images('dahi',…)` still returns 20 rows.
+- #4 search_path hardening: **applied + verified live** — `basket_items_touch_updated_at`, `image_bank_compose_search_text`, `image_bank_set_catalog_fields` all now show `search_path=public`.
+- #1 facets RPC: **applied + verified live** — `image_bank_facets()` returned category_count=26, brand_count=1341, total=5315, matching live `image_bank` active_count 5315 exactly; `search_product_images('dahi',…)` still 20 rows after apply.
+- Live search after fixes: still working. Storage policies: not changed. #2 search RPC optimization: not applied. #5 basket index: not applied. Production-ready: not claimed (production hardening improved).
+- New migration file added: `supabase/migrations/20260622140000_image_bank_revoke_public_writes.sql`.
+
 Remaining (needs live DB access):
 
-- Apply the 5 migrations on live `ktlosjkidtwypppohiuf` and re-run `live-verify-and-apply.sql` (capture before/after `EXPLAIN ANALYZE` timings; the `image_bank` RLS fix is security-critical).
+- Apply the remaining migrations on live `ktlosjkidtwypppohiuf` (backup current function via `pg_get_functiondef` → #2 search optimize; then #5 via `CREATE INDEX CONCURRENTLY`) and capture before/after `EXPLAIN ANALYZE` timings.
 - Confirm live storage posture for `store-uploads` / `flyers-generated` (private + signed URLs vs intended public).
 - Replace in-memory rate limiting with a durable shared store for true multi-instance production.
 

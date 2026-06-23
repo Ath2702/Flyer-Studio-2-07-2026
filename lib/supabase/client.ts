@@ -94,8 +94,15 @@ const mockSupabase = {
       eq: () => chain,
       order: () => chain,
       limit: () => chain,
-      single: () => Promise.resolve({ data: table === "stores" ? null : {}, error: null }),
-      maybeSingle: () => Promise.resolve({ data: null, error: null }),
+      single: () => {
+        if (table === "stores") return Promise.resolve({ data: mockStore, error: null });
+        if (table === "baskets") return Promise.resolve({ data: { id: "mock-basket-id", store_id: mockStore.id, name: "Mock Basket", created_at: new Date().toISOString(), preview_image_url: null }, error: null });
+        return Promise.resolve({ data: {}, error: null });
+      },
+      maybeSingle: () => {
+        if (table === "stores") return Promise.resolve({ data: mockStore, error: null });
+        return Promise.resolve({ data: null, error: null });
+      },
       then: (resolve: any) => resolve({ data: table === "templates" ? mockTemplates : [], error: null }),
     };
     return chain;

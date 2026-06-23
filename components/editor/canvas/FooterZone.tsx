@@ -61,7 +61,7 @@ export function FooterZone() {
   return (
     <footer
       data-testid="zone-footer"
-      className="relative grid h-full min-h-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-5 px-6 py-3"
+      className="relative flex h-full min-h-0 flex-col justify-center px-6 py-3 transition-all duration-700 ease-in-out"
       style={{ background: footer.backgroundColor, color: footer.textColor }}
       onClick={(event) => {
         event.stopPropagation()
@@ -70,29 +70,37 @@ export function FooterZone() {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div className="flex min-w-0 items-center gap-4">
-        {footer.logoVisible ? <LogoBadge logo_url={logoUrl} alt="Store logo" size="medium" variant="footer" show_placeholder testId="footer-logo-badge" /> : null}
-        <div className="grid min-w-0 gap-1">
-          <div className="truncate text-lg font-black leading-tight" style={{ color: footer.accentColor ?? footer.textColor }}>{storeName}</div>
-          {tagline ? <div className="text-sm font-semibold opacity-85">{tagline}</div> : null}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold opacity-90">
-            {address ? <span className="inline-flex items-center gap-1"><MapPin className="size-3" /> {address}</span> : null}
+      <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-5">
+        <div className="flex min-w-0 items-center gap-4">
+          {footer.logoVisible ? <LogoBadge logo_url={logoUrl} alt="Store logo" size="medium" variant="footer" show_placeholder testId="footer-logo-badge" /> : null}
+          <div className="grid min-w-0 gap-1">
+            <div className="truncate text-lg font-black leading-tight" style={{ color: footer.accentColor ?? footer.textColor }}>{storeName}</div>
+            {tagline ? <div className="text-sm font-semibold opacity-85">{tagline}</div> : null}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold opacity-90">
+              {address ? <span className="inline-flex items-center gap-1"><MapPin className="size-3" /> {address}</span> : null}
+            </div>
           </div>
-          {termsText ? <div className="text-[10px] opacity-70">{termsText}</div> : null}
+        </div>
+        <div className="grid justify-items-end gap-2 text-right">
+            <div className="text-base font-black leading-tight" style={{ color: footer.accentColor ?? footer.textColor }}>{contactLabel}</div>
+          <div className="grid gap-1 text-xs font-semibold opacity-95">
+            {phone ? <span className="inline-flex items-center justify-end gap-1"><Phone className="size-3" /> {phone}</span> : null}
+            {whatsappNumber ? <span className="inline-flex items-center justify-end gap-1"><MessageCircle className="size-3" /> {whatsappNumber}</span> : null}
+          </div>
+          {footer.qrVisible ? (
+            <div className="grid size-16 place-items-center rounded-lg bg-white text-slate-900 shadow-sm">
+              <QrCode className="size-9" />
+            </div>
+          ) : null}
         </div>
       </div>
-      <div className="grid justify-items-end gap-2 text-right">
-          <div className="text-base font-black leading-tight" style={{ color: footer.accentColor ?? footer.textColor }}>{contactLabel}</div>
-        <div className="grid gap-1 text-xs font-semibold opacity-95">
-          {phone ? <span className="inline-flex items-center justify-end gap-1"><Phone className="size-3" /> {phone}</span> : null}
-          {whatsappNumber ? <span className="inline-flex items-center justify-end gap-1"><MessageCircle className="size-3" /> {whatsappNumber}</span> : null}
+      
+      {termsText ? (
+        <div className="mt-3 w-full border-t border-current/20 pt-2 text-center text-[9px] font-medium tracking-wide opacity-75">
+          * {termsText}
         </div>
-        {footer.qrVisible ? (
-          <div className="grid size-16 place-items-center rounded-lg bg-white text-slate-900">
-            <QrCode className="size-9" />
-          </div>
-        ) : null}
-      </div>
+      ) : null}
+
       <SelectionOutline label="Footer" active={selectedElement.type === "footer"} hovered={hovered} />
     </footer>
   )

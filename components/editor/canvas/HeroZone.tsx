@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, type CSSProperties } from "react"
+import { AnimatePresence, motion } from "motion/react"
 
 import { LogoBadge, resolveLogoUrl } from "@/components/editor/canvas/LogoBadge"
 import { SelectionOutline } from "@/components/editor/canvas/SelectionOutline"
@@ -228,7 +229,7 @@ export function HeroZone() {
   return (
     <section
       data-testid="zone-hero"
-      className="relative h-full min-h-0 overflow-hidden bg-slate-950"
+      className="relative h-full min-h-0 overflow-hidden bg-slate-950 transition-all duration-700 ease-in-out"
       onClick={(event) => {
         event.stopPropagation()
         selectElement({ type: "hero" })
@@ -237,26 +238,32 @@ export function HeroZone() {
       onMouseLeave={() => setHovered(false)}
     >
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_24%,rgba(255,215,0,.9),transparent_18%),radial-gradient(circle_at_82%_20%,rgba(237,22,72,.72),transparent_24%),radial-gradient(circle_at_66%_74%,rgba(22,163,74,.55),transparent_24%),linear-gradient(135deg,#ED1648_0%,#6b102a_48%,#063f32_100%)]" />
-      {heroSrc ? (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img
-          src={heroSrc}
-          alt=""
-          data-testid="hero-image"
-          data-hero-fit-mode={heroFit}
-          className="absolute inset-0 h-full w-full"
-          style={{
-            objectFit: isContainFit ? "contain" : "cover",
-            objectPosition: `${50 + heroOffsetX / 2}% ${50 + heroOffsetY / 2}%`,
-            transform: `scale(${heroScale})`,
-            transformOrigin: "center",
-          }}
-          crossOrigin="anonymous"
-          loading="eager"
-          decoding="async"
-          onError={handleHeroError}
-        />
-      ) : null}
+      <AnimatePresence mode="popLayout">
+        {heroSrc ? (
+          <motion.img
+            key={heroSrc}
+            src={heroSrc}
+            alt=""
+            data-testid="hero-image"
+            data-hero-fit-mode={heroFit}
+            className="absolute inset-0 h-full w-full"
+            style={{
+              objectFit: isContainFit ? "contain" : "cover",
+              objectPosition: `${50 + heroOffsetX / 2}% ${50 + heroOffsetY / 2}%`,
+              transform: `scale(${heroScale})`,
+              transformOrigin: "center",
+            }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.7, ease: "easeInOut" }}
+            crossOrigin="anonymous"
+            loading="eager"
+            decoding="async"
+            onError={handleHeroError}
+          />
+        ) : null}
+      </AnimatePresence>
       {overlayDarkness > 0 ? <div className="absolute inset-0" style={{ background: `rgba(0, 0, 0, ${overlayDarkness})` }} /> : null}
       {showLogoPlaceholder ? (
         <button
@@ -277,7 +284,7 @@ export function HeroZone() {
         </button>
       ) : null}
       <div
-        className={cn("relative z-10 flex h-full min-h-0 flex-col justify-end gap-3 p-8 pt-24", hero.textAlign === "center" && "items-center text-center", hero.textAlign === "right" && "items-end text-right")}
+        className={cn("relative z-10 flex h-full min-h-0 flex-col justify-end gap-3 p-8 pt-24 transition-all duration-700 ease-in-out", hero.textAlign === "center" && "items-center text-center", hero.textAlign === "right" && "items-end text-right")}
         style={{ color: hero.textColor }}
       >
         {showHeadlineOverlay && headline ? (

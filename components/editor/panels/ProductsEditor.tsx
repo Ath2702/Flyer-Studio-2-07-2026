@@ -488,36 +488,42 @@ export function ProductsEditor() {
                           onChange={(event) => updateProduct(product.id, { unit: event.target.value })}
                         />
                       </Label>
-                      <div className="grid gap-2 rounded-lg border border-dashed bg-background p-2">
-                        <Toggle
-                          label="Use global price style"
-                          checked={state?.use_global_pricing !== false}
-                          onChange={(checked) => setUseGlobalPricing(product.id, checked)}
-                        />
-                        <p className="-mt-1 px-1 text-[11px] text-muted-foreground">
-                          Follow the flyer-wide price tag settings.
-                        </p>
+                      <div className="grid gap-3 rounded-xl border bg-muted/20 p-3 transition-colors hover:bg-muted/30 dark:bg-muted/10 dark:hover:bg-muted/20">
+                        <div className="flex flex-col gap-1">
+                          <Toggle
+                            label="Use global price style"
+                            checked={state?.use_global_pricing !== false}
+                            onChange={(checked) => setUseGlobalPricing(product.id, checked)}
+                          />
+                          <p className="px-1 text-[11px] text-muted-foreground">
+                            Follow the flyer-wide price tag settings.
+                          </p>
+                        </div>
+                        
                         {state?.use_global_pricing === false ? (
-                          <div className="grid gap-2 rounded-lg bg-muted/20 p-2">
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                          <div className="grid gap-4 rounded-lg border border-border/50 bg-background p-3.5 shadow-sm">
+                            <div className="grid gap-3">
                               <Toggle
-                                label="Product show price"
+                                label="Show price"
                                 checked={Boolean(state.show_price ?? globalPricing.show_price)}
                                 onChange={(show_price) => updateProductPricing(product.id, { show_price })}
                               />
                               <Toggle
-                                label="Product show MRP"
+                                label="Show MRP"
                                 checked={Boolean(state.show_mrp ?? globalPricing.show_mrp)}
                                 onChange={(show_mrp) => updateProductPricing(product.id, { show_mrp })}
                               />
                               <Toggle
-                                label="Product show offer badge"
+                                label="Show offer badge"
                                 checked={Boolean(state.show_offer_badge ?? globalPricing.show_offer_badge)}
                                 onChange={(show_offer_badge) => updateProductPricing(product.id, { show_offer_badge })}
                               />
                             </div>
+                            
+                            <div className="my-0.5 h-px bg-border/50" />
+
                             <SegmentedToggle<OfferBadgeType>
-                              label="Product badge type"
+                              label="Badge type"
                               value={state.offer_badge_type ?? globalPricing.offer_badge_type ?? "save"}
                               options={[
                                 { label: "SAVE", value: "save" },
@@ -534,12 +540,13 @@ export function ProductsEditor() {
                               }
                             />
                             {(state.offer_badge_type ?? globalPricing.offer_badge_type) === "custom" ? (
-                              <Label className="grid gap-1 text-xs font-semibold">
+                              <Label className="grid gap-1.5 text-xs font-semibold">
                                 Custom offer text
                                 <Input
                                   value={state.custom_offer_text ?? ""}
                                   maxLength={24}
                                   placeholder="OFFER"
+                                  className="h-8 bg-muted/50 focus-visible:bg-background"
                                   onChange={(event) => updateProductPricing(product.id, { custom_offer_text: event.target.value })}
                                 />
                               </Label>

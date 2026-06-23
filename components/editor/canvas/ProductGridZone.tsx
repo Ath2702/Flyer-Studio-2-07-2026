@@ -239,7 +239,9 @@ export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps 
     return new Map(activeGridLayout.cells.map((cell) => [cell.slot_index, cell]))
   }, [activeGridLayout])
 
-  const slotEntries = useMemo<ProductSlotEntry[]>(() => slotProductIds.map((productId, index) => {
+  const slotEntries = useMemo<ProductSlotEntry[]>(() => {
+    const productOccurrences = new Map<string, number>()
+    return slotProductIds.map((productId, index) => {
     const baseProduct = productById.get(productId)
     const rawState = stateByProductId.get(productId)
     const state = rawState && baseProduct ? normalizeProductControls(rawState, baseProduct) : rawState
@@ -262,9 +264,13 @@ export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps 
       }
     }
 
+    const occurrence = (productOccurrences.get(productId) ?? 0) + 1
+    productOccurrences.set(productId, occurrence)
+    const productKey = occurrence > 1 ? `${productId}-dup-${occurrence}` : productId
+
     return {
       kind: "product",
-      key: productId,
+      key: productKey,
       slotIndex: index,
       productId,
       baseProduct,
@@ -274,7 +280,8 @@ export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps 
       cell: quickCell,
       sizeVariant,
     }
-  }), [activeGridLayout?.columns, activeGridLayout?.rows, columns, metrics, productById, quickCellBySlot, rows, slotProductIds, stateByProductId])
+    })
+  }, [activeGridLayout?.columns, activeGridLayout?.rows, columns, metrics, productById, quickCellBySlot, rows, slotProductIds, stateByProductId])
 
   const productEntries = useMemo(() => slotEntries.filter((entry): entry is Extract<ProductSlotEntry, { kind: "product" }> => entry.kind === "product"), [slotEntries])
   const emptyEntries = useMemo(() => slotEntries.filter((entry): entry is Extract<ProductSlotEntry, { kind: "empty" }> => entry.kind === "empty"), [slotEntries])
@@ -691,7 +698,7 @@ export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps 
       <div
         data-testid="mixed-grid"
         data-layout-type={preset.type}
-        className="grid h-full min-h-0"
+        className="grid h-full min-h-0 transition-all duration-700 ease-in-out"
         style={{
           gridTemplateColumns: `repeat(${preset.columns}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${preset.rows}, minmax(0, 1fr))`,
@@ -704,7 +711,7 @@ export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps 
           return (
             <div
               key={entry.key}
-              className="relative min-h-0 min-w-0"
+              className="relative min-h-0 min-w-0 transition-all duration-700 ease-in-out"
               style={{
                 gridColumn: `${slot.col + 1} / span ${slot.colSpan}`,
                 gridRow: `${slot.row + 1} / span ${slot.rowSpan}`,

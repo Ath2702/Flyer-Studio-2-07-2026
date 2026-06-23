@@ -180,21 +180,21 @@ function ProductCardComponent({
     const tabStyle = {
       background: mrpBadgeColor,
       color: MRP_BADGE_TEXT,
-      borderRadius: "3px 3px 0 0",
+      borderRadius: "4px 4px 0 0",
       // Thin dark outline + stronger shadow so the yellow tab stays readable against busy
       // product images and reads as distinct from the red price block below it.
       border: "1px solid rgba(17,24,39,0.35)",
       boxShadow: "0 1px 3px rgba(0,0,0,0.22)",
-      padding: "1px 4px",
-      maxWidth: 52,
+      padding: "2px 6px",
+      maxWidth: 68,
       transform: `scale(${mrpScale})`,
       transformOrigin: "left bottom" as const,
     }
     if (hasMrp) {
       return (
-        <span className="inline-flex items-baseline gap-0.5 leading-none" style={tabStyle}>
-          <span className="text-[7px] font-black leading-none">MRP</span>
-          <span className="text-[9px] font-black leading-none line-through">{formatInr(regular_price)}</span>
+        <span className="inline-flex items-baseline justify-center gap-1 leading-none" style={tabStyle}>
+          <span className="text-[8.5px] font-extrabold leading-none tracking-wide">MRP</span>
+          <span className="text-[10.5px] font-black leading-none line-through">{formatInr(regular_price)}</span>
         </span>
       )
     }
@@ -211,8 +211,8 @@ function ProductCardComponent({
 
     const priceContent = hasSalePrice ? (
       <div
-        className="inline-flex flex-col items-start text-white"
-        style={{ background: priceBg, borderRadius: priceRadius, padding: "2px 5px", minWidth: 44, boxShadow: "0 2px 6px rgba(0,0,0,0.13)" }}
+        className="inline-flex flex-col items-center text-center text-white"
+        style={{ background: priceBg, borderRadius: priceRadius, padding: "2px 8px", minWidth: 44, boxShadow: "0 2px 6px rgba(0,0,0,0.13)" }}
       >
         <span data-testid="price" className="whitespace-nowrap font-black leading-none" style={{ fontSize: priceFontSize }}>
           {formatInr(sale_price)}
@@ -227,15 +227,15 @@ function ProductCardComponent({
       // Editor-only placeholder price block. Exports hide [data-editor-only].
       <div
         data-editor-only="true"
-        className="inline-flex items-start font-black leading-none text-white"
-        style={{ background: priceBg, borderRadius: priceRadius, padding: "2px 5px", minWidth: 44, boxShadow: "0 2px 6px rgba(0,0,0,0.13)", fontSize: priceFontSize }}
+        className="inline-flex items-center justify-center text-center font-black leading-none text-white"
+        style={{ background: priceBg, borderRadius: priceRadius, padding: "2px 8px", minWidth: 44, boxShadow: "0 2px 6px rgba(0,0,0,0.13)", fontSize: priceFontSize }}
       >
         ₹—
       </div>
     )
 
     return (
-      <div data-testid="price-strip" className="inline-flex flex-col items-start leading-none" style={{ transform: `scale(${priceScale})`, transformOrigin: "left top" }}>
+      <div data-testid="price-strip" className="inline-flex flex-col items-center leading-none" style={{ transform: `scale(${priceScale})`, transformOrigin: "left top" }}>
         {mrpTab}
         {priceContent}
       </div>
@@ -244,7 +244,7 @@ function ProductCardComponent({
 
   function renderOfferBadge() {
     if (!showDiscount) return null
-    const dim = compact ? 28 : 32
+    const dim = compact ? 34 : 40
     const badge = offerBadge
     if (!badge) return null
     return (
@@ -257,7 +257,7 @@ function ProductCardComponent({
           top: 8,
           width: dim,
           height: dim,
-          lineHeight: 0.9,
+          lineHeight: 0.95,
           border: "1.5px solid rgba(255,255,255,0.9)",
           boxShadow: "0 2px 6px rgba(0,0,0,0.28)",
           transform: `scale(${badgeScale})`,
@@ -265,11 +265,11 @@ function ProductCardComponent({
         }}
       >
         {badge.single ? (
-          <span className="px-1 text-[8px]">{badge.single}</span>
+          <span className="px-1 text-[9.5px]">{badge.single}</span>
         ) : (
           <>
-            <span className="text-[9px]">{badge.top}</span>
-            <span className="text-[7px]">{badge.bottom}</span>
+            <span className="text-[10px] tracking-wide">{badge.top}</span>
+            <span className="text-[8px]">{badge.bottom}</span>
           </>
         )}
       </div>
@@ -282,7 +282,7 @@ function ProductCardComponent({
       data-product-card="true"
       data-product-id={id}
       className={cn(
-        "group relative h-full min-h-0 overflow-hidden border transition",
+        "group relative h-full min-h-0 overflow-hidden border transition-all duration-700 ease-in-out",
         isSelected && "ring-2 ring-[#ED1648] ring-offset-2"
       )}
       style={{

@@ -1,3 +1,5 @@
+"use client"
+
 import { motion } from "motion/react"
 import { FlyerStudioLogo } from "@/components/brand/FlyerStudioLogo"
 import { cn } from "@/lib/utils"

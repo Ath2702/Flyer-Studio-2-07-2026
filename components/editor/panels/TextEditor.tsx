@@ -8,6 +8,7 @@ import { Toggle } from "@/components/editor/controls/Toggle"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useEditorStore } from "@/lib/editor-store"
 import { DEFAULT_DATE_CONTAINER_SETTINGS, normalizeDateContainerSettings } from "@/lib/hero-date"
 import { resolveCopy, useLang } from "@/lib/i18n"
@@ -159,18 +160,20 @@ export function TextEditor() {
               />
             </label>
             <div className="grid gap-4 rounded-lg border p-3">
-              <SegmentedToggle
-                label="Date position"
-                value={dateContainer.position}
-                options={[
-                  { label: "Bottom Center", value: "bottom-center" },
-                  { label: "Bottom Left", value: "bottom-left" },
-                  { label: "Bottom Right", value: "bottom-right" },
-                  { label: "Top Right", value: "top-right" },
-                ]}
-                testIdPrefix="date-position"
-                onChange={(position) => updateDateContainer({ position })}
-              />
+              <label className="grid gap-2 text-sm font-medium">
+                Date position
+                <Select value={dateContainer.position} onValueChange={(position: any) => updateDateContainer({ position })}>
+                  <SelectTrigger data-testid="date-position-trigger" className="w-full h-9 bg-background">
+                    <SelectValue placeholder="Select position" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="bottom-center">Bottom Center</SelectItem>
+                    <SelectItem value="bottom-left">Bottom Left</SelectItem>
+                    <SelectItem value="bottom-right">Bottom Right</SelectItem>
+                    <SelectItem value="top-right">Top Right</SelectItem>
+                  </SelectContent>
+                </Select>
+              </label>
               <ColorField label="Background color" value={dateContainer.background_color} onChange={(background_color) => updateDateContainer({ background_color })} />
               <ColorField label="Text color" value={dateContainer.text_color} onChange={(text_color) => updateDateContainer({ text_color })} />
               <LabeledSlider

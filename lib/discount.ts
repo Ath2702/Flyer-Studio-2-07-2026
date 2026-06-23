@@ -36,13 +36,14 @@ function normalizeOfferBadgeType(type?: OfferBadgeType | null): OfferBadgeType {
 }
 
 function normalizePriceTagStyle(
-  style?: PriceTagStyle | ProductState["pricing_container_style"] | ProductState["pricing_container"]["style_override"] | null
+  style?: PriceTagStyle | ProductState["pricing_container_style"] | ProductState["pricing_container"]["style_override"] | null,
+  fallback: PriceTagStyle = "clean"
 ): PriceTagStyle {
-  if (!style || style === "global" || style === "default") return "clean"
+  if (!style || style === "global" || style === "default") return fallback
   if (style === "retail_split" || style === "strikethrough-stack") return "mrp_sale_save"
   if (style === "compact-pill" || style === "pill" || style === "box" || style === "boxed" || style === "floating-badge") return "classic_red"
   if (style === "minimal") return "minimal"
-  return style
+  return style as PriceTagStyle
 }
 
 export function normalizePricingSettings(settings?: Partial<PricingSettings> | null, legacyGrid?: LegacyPricingGrid): PricingSettings {
@@ -177,7 +178,7 @@ export function resolveProductPricingSettings(
     show_offer_badge: state.show_offer_badge ?? state.visibility?.show_offer_badge ?? normalized.show_offer_badge,
     offer_badge_type: normalizeOfferBadgeType(state.offer_badge_type ?? state.offer_badge?.type ?? normalized.offer_badge_type),
     custom_offer_text: state.custom_offer_text ?? state.offer_badge?.custom_text ?? normalized.custom_offer_text,
-    price_tag_style: normalizePriceTagStyle(state.pricing_container_style ?? state.pricing_container?.style_override ?? normalized.price_tag_style),
+    price_tag_style: normalizePriceTagStyle(state.pricing_container_style ?? state.pricing_container?.style_override, normalized.price_tag_style),
     price_badge_color: state.per_product_colors?.price_bg ?? normalized.price_badge_color,
     mrp_badge_color: state.per_product_colors?.mrp_bg ?? normalized.mrp_badge_color,
     offer_badge_color: state.per_product_colors?.badge_bg ?? normalized.offer_badge_color,

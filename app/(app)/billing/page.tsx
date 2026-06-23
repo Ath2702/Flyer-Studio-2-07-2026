@@ -1,8 +1,7 @@
 "use client"
 
-import { useEffect, useId, useState } from "react"
+import { useEffect, useState } from "react"
 import { Check, X } from "lucide-react"
-import { motion, AnimatePresence } from "motion/react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -113,7 +112,7 @@ const PLANS: Plan[] = [
 ]
 
 function formatInr(value: number) {
-  return `₹${value.toLocaleString("en-IN")}`
+  return `Rs. ${value.toLocaleString("en-IN")}`
 }
 
 function getSavings(plan: Plan, period: Period) {
@@ -141,8 +140,8 @@ export default function BillingPage() {
   const currentPlan = entitlements.plan
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <div className="flex flex-col gap-2 text-center">
+    <div className="mx-auto max-w-6xl animate-fade-in">
+      <div className="flex flex-col gap-2 text-center animate-rise-in">
         <h1 className="text-4xl font-black">Pick a plan</h1>
         <p className="text-sm text-muted-foreground">
           Visual pricing preview only. Payment and subscription collection are not connected yet.
@@ -150,17 +149,16 @@ export default function BillingPage() {
       </div>
 
       {showDemoSwitcher ? (
-        <div className="mx-auto mt-6 max-w-xl rounded-xl border border-dashed border-border bg-muted/50 p-6 text-center shadow-sm">
-          <div className="text-sm font-black text-foreground">Demo plan switcher - payment not connected</div>
+        <div className="mx-auto mt-6 max-w-xl rounded-lg border border-dashed bg-card p-4 text-center shadow-sm animate-rise-in">
+          <div className="text-sm font-black">Demo plan switcher - payment not connected</div>
           <p className="mt-1 text-xs text-muted-foreground">Use this for local QA of watermark and export limits.</p>
-          <div className="mt-4 flex flex-wrap justify-center gap-3">
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
             {(["starter", "growth", "pro"] as PlanId[]).map((plan) => (
               <Button
                 key={plan}
                 type="button"
                 size="sm"
                 variant={state.plan === plan ? "default" : "outline"}
-                className={cn("rounded-full", state.plan === plan && "shadow-md")}
                 data-testid={`demo-plan-${plan}`}
                 onClick={() => setLocalDemoPlan(plan)}
               >
@@ -172,7 +170,7 @@ export default function BillingPage() {
       ) : null}
 
       <div className="mt-8 flex justify-center">
-        <div role="tablist" aria-label="Billing period" className="relative flex flex-wrap gap-2 rounded-full border border-border bg-muted/30 p-1.5 shadow-sm">
+        <div role="tablist" aria-label="Billing period" className="flex flex-wrap gap-2 rounded-full border bg-card p-1 shadow-sm">
           {PERIODS.map((p) => {
             const active = p.key === period
             return (
@@ -183,20 +181,13 @@ export default function BillingPage() {
                 aria-selected={active}
                 onClick={() => setPeriod(p.key)}
                 className={cn(
-                  "relative flex items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-colors duration-200 z-10",
-                  active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                  "flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
+                  active ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
                 )}
               >
-                {active && (
-                  <motion.span
-                    layoutId="billing-period-pill"
-                    className="absolute inset-0 rounded-full bg-background shadow-sm ring-1 ring-border"
-                    transition={{ type: "spring", stiffness: 380, damping: 36 }}
-                  />
-                )}
-                <span className="relative z-10">{p.label}</span>
+                {p.label}
                 {p.discountLabel ? (
-                  <span className={cn("relative z-10 rounded-full px-2 py-0.5 text-[10px] font-black transition-colors duration-300", active ? "bg-primary/10 text-primary" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-400")}>
+                  <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", active ? "bg-background/20 text-background" : "bg-emerald-100 text-emerald-700")}>
                     {p.discountLabel}
                   </span>
                 ) : null}
@@ -206,115 +197,81 @@ export default function BillingPage() {
         </div>
       </div>
 
-      <motion.div
-        className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3"
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true, margin: "-60px" }}
-        variants={{ hidden: {}, show: { transition: { staggerChildren: 0.12 } } }}
-      >
+      <div className="stagger-reveal mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
         {PLANS.map((plan) => {
           const price = plan.prices[period]
           const savings = getSavings(plan, activePeriod)
           const showStrikethrough = period !== "monthly" && plan.id !== "starter"
           const isFree = plan.id === "starter"
           const isCurrent = currentPlan === plan.id
-          const ringClass = isCurrent ? "ring-2 ring-emerald-500" : plan.highlight ? "ring-2 ring-primary" : ""
+          const ringClass = isCurrent ? "ring-2 ring-emerald-500" : plan.highlight ? "ring-2 ring-[#ED1648]" : ""
           const topBadgeText = isCurrent ? "Demo current plan" : plan.badge
-          const topBadgeClass = isCurrent ? "bg-emerald-600 text-white" : "bg-primary text-primary-foreground"
+          const topBadgeClass = isCurrent ? "bg-emerald-600 text-white" : "bg-[#ED1648] text-white"
           const showGrowthUsage = plan.id === "growth" && isCurrent
 
           return (
-            <motion.div
-              key={plan.id}
-              variants={{
-                hidden: { opacity: 0, y: 32, scale: 0.97 },
-                show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] } },
-              }}
-              whileHover={{ y: -6, transition: { duration: 0.25 } }}
-              className="h-full"
-            >
-              <Card className={cn("relative h-full transition-shadow duration-300 hover:shadow-2xl bg-card border-border", (plan.highlight || isCurrent) && "overflow-visible pt-6", ringClass)}>
-                {topBadgeText ? (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                    <Badge className={cn("px-3 shadow-sm", topBadgeClass)}>{topBadgeText}</Badge>
-                  </div>
-                ) : null}
+            <Card key={plan.id} className={cn("relative h-full transition-all duration-300 hover:-translate-y-1 hover:shadow-lg", (plan.highlight || isCurrent) && "overflow-visible pt-6", ringClass)}>
+              {topBadgeText ? (
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                  <Badge className={cn("px-3", topBadgeClass)}>{topBadgeText}</Badge>
+                </div>
+              ) : null}
 
-                <CardContent className="flex h-full flex-col gap-5 p-6">
-                  <div className="flex flex-col gap-1">
-                    <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{plan.name}</div>
-                    <p className="text-sm text-muted-foreground">{plan.tagline}</p>
+              <CardContent className="flex h-full flex-col gap-5 p-6">
+                <div className="flex flex-col gap-1">
+                  <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{plan.name}</div>
+                  <p className="text-sm text-muted-foreground">{plan.tagline}</p>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <span className="text-4xl font-black">{isFree ? "Free" : formatInr(price.perMonth)}</span>
+                    {!isFree ? <span className="text-sm font-semibold text-muted-foreground">/month</span> : null}
+                    {showStrikethrough ? (
+                      <span className="text-sm font-semibold text-[#ED1648]/60 line-through">{formatInr(plan.prices.monthly.perMonth)}</span>
+                    ) : null}
                   </div>
 
-                  <div className="flex flex-col gap-1">
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <AnimatePresence mode="wait">
-                        <motion.span
-                          key={`${plan.id}-${period}`}
-                          initial={{ opacity: 0, y: 8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -8 }}
-                          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                          className="text-4xl font-black"
-                        >
-                          {isFree ? "Free" : formatInr(price.perMonth)}
-                        </motion.span>
-                      </AnimatePresence>
-                      {!isFree ? <span className="text-sm font-semibold text-muted-foreground">/month</span> : null}
-                      {showStrikethrough ? (
-                        <span className="text-sm font-semibold text-primary/60 line-through">{formatInr(plan.prices.monthly.perMonth)}</span>
-                      ) : null}
+                  {!isFree && period !== "monthly" ? (
+                    <div className="text-xs font-semibold text-muted-foreground">
+                      Visual pricing preview: {formatInr(price.total)} for {activePeriod.label}
                     </div>
+                  ) : null}
 
-                    {!isFree && period !== "monthly" ? (
-                      <div className="text-xs font-semibold text-muted-foreground">
-                        Visual pricing preview: {formatInr(price.total)} for {activePeriod.label}
-                      </div>
-                    ) : null}
+                  {savings > 0 ? (
+                    <div className="mt-1 text-sm font-black text-foreground">
+                      Save {formatInr(savings)} {activePeriod.savingSuffix}
+                    </div>
+                  ) : null}
 
-                    {savings > 0 ? (
-                      <div className="mt-1 text-sm font-black text-foreground">
-                        Save {formatInr(savings)} {activePeriod.savingSuffix}
-                      </div>
-                    ) : null}
+                  {showGrowthUsage ? (
+                    <div className="mt-2 rounded-md bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
+                      {state.clean_exports_used} of 10 clean exports used this month
+                    </div>
+                  ) : null}
+                </div>
 
-                    {showGrowthUsage ? (
-                      <div className="mt-2 rounded-md bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
-                        {state.clean_exports_used} of 10 clean exports used this month
-                      </div>
-                    ) : null}
-                  </div>
+                <ul className="flex flex-1 flex-col gap-2">
+                  {plan.features.map((feature) => (
+                    <li key={feature.text} className="flex items-start gap-2 text-sm">
+                      {feature.included ? (
+                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
+                      ) : (
+                        <X className="mt-0.5 size-4 shrink-0 text-[#ED1648]" aria-hidden />
+                      )}
+                      <span className={cn(!feature.included && "text-muted-foreground")}>{feature.text}</span>
+                    </li>
+                  ))}
+                </ul>
 
-                  <ul className="flex flex-1 flex-col gap-2">
-                    {plan.features.map((feature, fi) => (
-                      <motion.li
-                        key={feature.text}
-                        initial={{ opacity: 0, x: -8 }}
-                        whileInView={{ opacity: 1, x: 0 }}
-                        transition={{ delay: fi * 0.06, duration: 0.28 }}
-                        viewport={{ once: true }}
-                        className="flex items-start gap-2 text-sm"
-                      >
-                        {feature.included ? (
-                          <Check className="mt-0.5 size-4 shrink-0 text-emerald-500 dark:text-emerald-400" aria-hidden />
-                        ) : (
-                          <X className="mt-0.5 size-4 shrink-0 text-muted-foreground/40" aria-hidden />
-                        )}
-                        <span className={cn(!feature.included && "text-muted-foreground")}>{feature.text}</span>
-                      </motion.li>
-                    ))}
-                  </ul>
-
-                  <Button type="button" disabled variant={isCurrent ? "default" : "outline"} className="w-full">
-                    {isCurrent ? "Current demo plan" : plan.cta}
-                  </Button>
-                </CardContent>
-              </Card>
-            </motion.div>
+                <Button type="button" disabled variant={isCurrent ? "default" : "outline"} className="w-full">
+                  {isCurrent ? "Current demo plan" : plan.cta}
+                </Button>
+              </CardContent>
+            </Card>
           )
         })}
-      </motion.div>
+      </div>
 
       <p className="mt-8 text-center text-xs text-muted-foreground">
         Entitlements are plan-based: Starter is watermarked, Growth has 10 clean exports/month, and Pro has unlimited clean exports.

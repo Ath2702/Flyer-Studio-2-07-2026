@@ -10,7 +10,7 @@ export default function Home() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-black text-white selection:bg-primary selection:text-primary-foreground">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={heroImage} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80 mix-blend-overlay transition-transform duration-[10000ms] ease-out hover:scale-105" />
+      <img src={heroImage} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80 mix-blend-overlay transition-transform duration-[10s] ease-out hover:scale-105" />
       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent" />
       <div className="relative z-10 flex min-h-screen flex-col">
         <nav className="flex items-center justify-between px-6 py-5 sm:px-10 animate-in fade-in slide-in-from-top-8 duration-700">

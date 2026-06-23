@@ -4,8 +4,8 @@ import { TemplatesBrowser } from "@/components/templates-browser/TemplatesBrowse
 
 export default function TemplatesPage() {
   return (
-    <div>
-      <div className="mb-6">
+    <div className="animate-fade-in">
+      <div className="mb-6 animate-rise-in">
         <h1 className="text-3xl font-black">Templates</h1>
         <p className="mt-1 text-muted-foreground">Pick a supermarket flyer template and start editing.</p>
       </div>

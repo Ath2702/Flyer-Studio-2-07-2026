@@ -35,7 +35,13 @@ yarn-error.log*
 *.err.log
 
 # local env files
+.env
+.env.development
+.env.production
 .env*.local
+.env.test
+!.env.example
+!.env.test.example
 
 # vercel
 .vercel
@@ -49,6 +55,10 @@ e2e/report/
 e2e/results.json
 test-results/
 playwright-report/
+tests/.auth/
+tests/e2e/.auth/
+tests/e2e/artifacts/
+storage-state*.json
 e2e/visual/*-actual.png
 e2e/visual/*-diff.png
 

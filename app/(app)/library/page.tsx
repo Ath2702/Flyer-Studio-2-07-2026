@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, Image as ImageIcon, Search, Trash2, Upload, X } from "lucide-react"
-import { motion, AnimatePresence } from "motion/react"
 import { toast } from "sonner"
 
 import { SafeProductImage } from "@/components/common/SafeProductImage"
@@ -348,7 +347,7 @@ export default function LibraryPage() {
 
   return (
     <div
-      className="space-y-4 overflow-x-hidden animate-in fade-in slide-in-from-bottom-4 duration-500"
+      className="space-y-4 overflow-x-hidden animate-fade-in"
       onDragEnter={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return
         dragDepth.current += 1
@@ -371,18 +370,18 @@ export default function LibraryPage() {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black tracking-tight text-foreground">Image Library</h1>
-          <p className="text-sm text-muted-foreground mt-1">Search ready-to-use FMCG product images for flyers.</p>
+          <h1 className="text-3xl font-black tracking-normal text-foreground">Image Library</h1>
+          <p className="text-sm text-muted-foreground">Search ready-to-use FMCG product images for flyers.</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={() => setUploadOpen((value) => !value)}
-            className="text-xs font-semibold text-[#2D3340] underline-offset-4 hover:underline"
+            className="text-xs font-semibold text-foreground underline-offset-4 hover:underline"
           >
             Drop or paste images here
           </button>
-          <Button type="button" onClick={() => inputRef.current?.click()} className="transition-all hover:scale-105 hover:shadow-md">
+          <Button type="button" onClick={() => inputRef.current?.click()} className="bg-[#ED1648] hover:bg-[#d81240]">
             <Upload className="mr-2 h-4 w-4" aria-hidden /> Upload Product Image
           </Button>
           <input
@@ -400,21 +399,21 @@ export default function LibraryPage() {
         </div>
       </div>
 
-      <div className="sticky top-0 z-20 -mx-2 grid gap-2 border-y bg-background/95 px-2 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+      <div className="sticky top-0 z-20 -mx-2 grid gap-2 border-y bg-background/95 px-2 py-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex min-w-[260px] flex-1 items-center gap-2 rounded-full border bg-background px-4 py-0.5 shadow-sm focus-within:ring-1 focus-within:ring-primary focus-within:border-primary transition-all duration-300">
+          <div className="flex min-w-[260px] flex-1 items-center gap-2 rounded-[8px] border bg-card px-3 shadow-sm">
             <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <Input
               placeholder="Search biscuits, Tata Tea, surf, atta 5kg..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              className="h-10 border-0 bg-transparent px-1 shadow-none focus-visible:ring-0 text-foreground placeholder:text-muted-foreground"
+              className="h-10 border-0 px-0 shadow-none focus-visible:ring-0"
             />
           </div>
           <select
             value={brandFilter}
             onChange={(event) => setBrandFilter(event.target.value)}
-            className="h-10 max-w-[170px] rounded-full border bg-background px-3 text-sm text-foreground focus:ring-1 focus:ring-primary focus:outline-none transition-all duration-300"
+            className="h-10 max-w-[170px] rounded-[8px] border bg-card px-2 text-sm text-foreground"
             aria-label="Brand"
           >
             <option value={ALL}>All brands</option>
@@ -425,7 +424,7 @@ export default function LibraryPage() {
           <select
             value={categoryFilter}
             onChange={(event) => setCategoryFilter(event.target.value)}
-            className="h-10 max-w-[180px] rounded-full border bg-background px-3 text-sm text-foreground focus:ring-1 focus:ring-primary focus:outline-none transition-all duration-300"
+            className="h-10 max-w-[180px] rounded-[8px] border bg-card px-2 text-sm text-foreground"
             aria-label="Category"
           >
             <option value={ALL}>All categories</option>
@@ -442,7 +441,7 @@ export default function LibraryPage() {
               else if (next === "system") setTab("system")
               else if (next === "needs_details") setTab("needs_details")
             }}
-            className="h-10 rounded-full border bg-background px-3 text-sm text-foreground focus:ring-1 focus:ring-primary focus:outline-none transition-all duration-300"
+            className="h-10 rounded-[8px] border bg-card px-2 text-sm text-foreground"
             aria-label="Source"
           >
             <option value="all">All</option>
@@ -453,29 +452,29 @@ export default function LibraryPage() {
           <select
             value={brandPriority}
             onChange={(event) => setBrandPriority(event.target.value as BrandPriorityFilter)}
-            className="h-10 rounded-full border bg-background px-3 text-sm text-foreground focus:ring-1 focus:ring-primary focus:outline-none transition-all duration-300"
+            className="h-10 rounded-[8px] border bg-card px-2 text-sm text-foreground"
             aria-label="Brand priority"
           >
             <option value="branded-first">Branded First</option>
             <option value="all">All Images</option>
             <option value="generic-only">Generic Only</option>
           </select>
-          <div className="inline-flex h-10 rounded-full border bg-background p-1 shadow-sm">
+          <div className="inline-flex h-10 rounded-[8px] border bg-card p-1">
             {(["compact", "comfortable"] as const).map((mode) => (
               <button
                 key={mode}
                 type="button"
                 onClick={() => setDisplayMode(mode)}
                 className={cn(
-                  "rounded-full px-3 text-xs font-bold capitalize transition-all duration-300",
-                  displayMode === mode ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  "rounded-[6px] px-2.5 text-xs font-bold capitalize transition",
+                  displayMode === mode ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {mode}
               </button>
             ))}
           </div>
-          <Button type="button" variant="ghost" size="sm" onClick={clearFilters} className="h-10 rounded-full px-4 text-muted-foreground hover:text-foreground">
+          <Button type="button" variant="ghost" size="sm" onClick={clearFilters} className="h-10 text-foreground">
             <X className="size-4" aria-hidden /> Clear
           </Button>
         </div>
@@ -488,10 +487,10 @@ export default function LibraryPage() {
               setCategoryFilter(ALL)
             }}
             className={cn(
-              "shrink-0 rounded-full border px-4 py-1.5 text-xs font-bold transition-all duration-300 ease-out hover:scale-105",
+              "shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition",
               tab === "popular" && categoryFilter === ALL
-                ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:bg-primary/5 hover:text-primary"
+                ? "border-[#ED1648] bg-[#ED1648] text-white"
+                : "bg-card text-foreground hover:border-[#ED1648]"
             )}
           >
             Popular
@@ -504,8 +503,8 @@ export default function LibraryPage() {
                 type="button"
                 onClick={() => choosePrimaryCategory(group)}
                 className={cn(
-                  "shrink-0 rounded-full border px-4 py-1.5 text-xs font-bold transition-all duration-300 ease-out hover:scale-105",
-                  active ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:bg-primary/5 hover:text-primary"
+                  "shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition",
+                  active ? "border-[#ED1648] bg-[#ED1648] text-white" : "bg-card text-foreground hover:border-[#ED1648]"
                 )}
               >
                 {group.label}
@@ -518,7 +517,7 @@ export default function LibraryPage() {
               <select
                 value={moreCategoryOptions.includes(categoryFilter) ? categoryFilter : ""}
                 onChange={(event) => setCategoryFilter(event.target.value || ALL)}
-                className="h-7 appearance-none rounded-full border bg-background pl-3 pr-7 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className="h-7 appearance-none rounded-full border bg-card pl-3 pr-7 text-xs font-bold text-foreground"
               >
                 <option value="">More Categories</option>
                 {moreCategoryOptions.map((category) => (
@@ -531,30 +530,16 @@ export default function LibraryPage() {
         </div>
       </div>
 
-      <AnimatePresence>
-        {showUploadTarget ? (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="overflow-hidden"
-          >
-            <motion.div
-              animate={dragging ? { scale: 1.02, backgroundColor: "rgb(254 226 226 / 0.8)", borderColor: "#ED1648" } : { scale: 1, backgroundColor: "rgb(254 226 226 / 0.6)", borderColor: "rgba(237, 22, 72, 0.6)" }}
-              transition={{ duration: 0.2 }}
-            >
-              <Card
-                className="border-2 border-dashed p-4 text-center cursor-pointer"
-                onClick={() => inputRef.current?.click()}
-              >
-                <Upload className="mx-auto mb-1 h-6 w-6 text-[#ED1648]" aria-hidden />
-                <p className="text-sm font-bold text-[#2D3340]">Drop product photos here or paste with Ctrl+V</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">PNG / JPG images are saved locally until you use them.</p>
-              </Card>
-            </motion.div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+      {showUploadTarget ? (
+        <Card
+          className="border-2 border-dashed border-primary/60 bg-primary/10 p-4 text-center animate-rise-in"
+          onClick={() => inputRef.current?.click()}
+        >
+          <Upload className="mx-auto mb-1 h-6 w-6 text-[#ED1648]" aria-hidden />
+          <p className="text-sm font-bold text-foreground">Drop product photos here or paste with Ctrl+V</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">PNG / JPG images are saved locally until you use them.</p>
+        </Card>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-1 border-b">
         {TABS.map((item) => (
@@ -569,8 +554,8 @@ export default function LibraryPage() {
               if (item.id === "needs_details") setSourceFilter("needs_details")
             }}
             className={cn(
-              "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-semibold transition-all duration-300",
-              tab === item.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
+              "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-semibold transition",
+              tab === item.id ? "border-[#ED1648] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
             {item.label}
@@ -594,7 +579,7 @@ export default function LibraryPage() {
       {tab === "needs_details" ? (
         <NeedsDetailsList items={needsDetailsItems} />
       ) : bankLoading && visibleItems.length === 0 ? (
-        <div className={gridClass}>
+        <div className={cn(gridClass, "stagger-reveal")}>
           {Array.from({ length: displayMode === "compact" ? 24 : 12 }).map((_, idx) => (
             <div key={idx} className="rounded-[8px] border bg-card p-2">
               <div className={cn("w-full animate-pulse rounded-[6px] bg-muted", displayMode === "compact" ? "h-32" : "h-44")} />
@@ -609,7 +594,7 @@ export default function LibraryPage() {
               <h2 className="mb-2 text-sm font-black text-foreground">
                 {group.label} <span className="text-xs font-semibold text-muted-foreground">({group.items.length})</span>
               </h2>
-              <div className={gridClass}>
+              <div className={cn(gridClass, "stagger-reveal")}>
                 {group.items.map((item) => (
                   <LibraryImageCard key={item.id} item={item} displayMode={displayMode} editable={false} />
                 ))}
@@ -618,28 +603,11 @@ export default function LibraryPage() {
           ))}
         </div>
       ) : visibleItems.length > 0 ? (
-        <motion.div
-          className={gridClass}
-          initial="hidden"
-          animate="show"
-          variants={{ hidden: {}, show: { transition: { staggerChildren: 0.05 } } }}
-        >
-          <AnimatePresence mode="popLayout">
-            {visibleItems.map((item) => (
-              <motion.div
-                key={item.id}
-                variants={{
-                  hidden: { opacity: 0, y: 16, scale: 0.95 },
-                  show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] } },
-                }}
-                exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.2 } }}
-                layout
-              >
-                <LibraryImageCard item={item} displayMode={displayMode} editable={tab === "uploads" && item.source === "upload"} />
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </motion.div>
+        <div className={cn(gridClass, "stagger-reveal")}>
+          {visibleItems.map((item) => (
+            <LibraryImageCard key={item.id} item={item} displayMode={displayMode} editable={tab === "uploads" && item.source === "upload"} />
+          ))}
+        </div>
       ) : (
         <EmptyState
           search={debouncedSearch}
@@ -676,7 +644,7 @@ function LibraryImageCard({ item, displayMode, editable }: { item: LibraryItem; 
   const missing = item.local ? needsDetails(item.local) : !item.brand || !item.category
 
   return (
-    <Card data-testid={item.source === "upload" ? "library-image" : "library-bank-image"} className="group relative overflow-visible rounded-[8px] border bg-card shadow-sm transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-lg">
+    <Card data-testid={item.source === "upload" ? "library-image" : "library-bank-image"} className="group relative overflow-visible rounded-[8px] border bg-card shadow-none transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10">
       <div
         className={cn(
           "relative overflow-hidden rounded-t-[8px] bg-[repeating-conic-gradient(#f4f4f5_0%_25%,#ffffff_0%_50%)] bg-[length:14px_14px]",
@@ -708,7 +676,7 @@ function LibraryImageCard({ item, displayMode, editable }: { item: LibraryItem; 
             className="h-7 text-xs"
           />
         ) : (
-          <div className="line-clamp-2 min-h-[32px] text-xs font-bold leading-snug text-[#2D3340]" title={item.display_name}>
+          <div className="line-clamp-2 min-h-[32px] text-xs font-bold leading-snug text-foreground" title={item.display_name}>
             {item.display_name}
           </div>
         )}
@@ -729,7 +697,7 @@ function LibraryImageCard({ item, displayMode, editable }: { item: LibraryItem; 
           </div>
         ) : (
           <div className="flex min-h-5 flex-wrap items-center gap-1">
-            {item.brand ? <Badge variant="outline" className="h-5 max-w-full truncate border-[#2D3340]/20 text-[10px] text-[#2D3340]">{item.brand}</Badge> : null}
+            {item.brand ? <Badge variant="outline" className="h-5 max-w-full truncate border-border text-[10px] text-foreground">{item.brand}</Badge> : null}
             {item.category ? <Badge variant="outline" className="h-5 max-w-full truncate text-[10px]">{categoryLabel(item.category)}</Badge> : null}
           </div>
         )}
@@ -846,7 +814,7 @@ function EmptyState({
   return (
     <div className="py-12 text-center text-muted-foreground">
       <ImageIcon className="mx-auto mb-3 h-14 w-14 opacity-40" aria-hidden />
-      <p className="font-semibold text-[#2D3340]">{search ? "No exact match found" : uploadsOnly ? "No uploaded images yet" : "No images found"}</p>
+      <p className="font-semibold text-foreground">{search ? "No exact match found" : uploadsOnly ? "No uploaded images yet" : "No images found"}</p>
       <p className="text-sm">{search ? "Try: brand name, product type, or pack size." : uploadsOnly ? "Upload your store product photos." : "Clear filters or upload a product image."}</p>
       {suggestions.length ? (
         <div className="mt-3 flex flex-wrap justify-center gap-1.5">
@@ -855,7 +823,7 @@ function EmptyState({
               key={suggestion}
               type="button"
               onClick={() => onSuggestion(suggestion)}
-              className="rounded-full border bg-background px-2.5 py-1 text-xs font-bold text-foreground hover:border-primary"
+              className="rounded-full border bg-card px-2.5 py-1 text-xs font-bold text-foreground hover:border-[#ED1648]"
             >
               {categoryLabel(suggestion)}
             </button>

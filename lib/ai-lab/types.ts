@@ -35,10 +35,22 @@ export type AILabHeroStyle = "products-only" | "people-products" | "store-aisle"
 export type AILabVibe = "big-discount-energy" | "premium-clean" | "festival-colorful" | "fresh-daily-essentials"
 export type AILabTextStyle = "bold-3d-retail-title" | "clean-modern-title" | "minimal-no-text"
 
+export type AILabRegenerateReason =
+  | "no_brand_logos"
+  | "products_only"
+  | "less_clutter"
+  | "basket_strict"
+  | "indian_market_style"
+  | "reference_style"
+  | "title_safe"
+
 export interface AILabImageDirection {
   heroStyle: AILabHeroStyle
   vibe: AILabVibe
   textStyle: AILabTextStyle
+  // Optional explicit supermarket category chip ("DAILY_STAPLES", etc.) that
+  // locks the AI hero category. Null = derive from basket/products/description.
+  category_lock?: import("@/lib/ai-lab/hero-category-rules").HeroLockCategory | null
 }
 
 export interface AILabInputs {
@@ -46,6 +58,7 @@ export interface AILabInputs {
   language: string
   paper_size: PaperSize
   image_direction?: AILabImageDirection
+  regenerate_reason?: AILabRegenerateReason
 }
 
 export interface AILabContext extends AILabInputs {

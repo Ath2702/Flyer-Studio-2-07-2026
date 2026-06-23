@@ -3,8 +3,8 @@ import { Noto_Sans_Devanagari } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import { APP_BRAND } from "@/lib/brand";
-import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/theme-provider";
+import { cn } from "@/lib/utils";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -41,12 +41,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={cn(geistSans.variable, geistMono.variable, notoDevanagari.variable)} suppressHydrationWarning>
       <body className="antialiased transition-colors duration-300">
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           {children}
         </ThemeProvider>
       </body>

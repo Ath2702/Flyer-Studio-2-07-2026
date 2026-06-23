@@ -20,7 +20,7 @@ export function QuickGridLayouts({ activeLayoutId, productCount = 15, onApply }:
   )
 
   return (
-    <section className="grid gap-3 rounded-lg border border-border dark:border-zinc-800 bg-[#F7FBFF] dark:bg-zinc-900 p-3">
+    <section className="grid gap-3 rounded-lg border border-border bg-[#F7FBFF] p-3 dark:border-zinc-800 dark:bg-zinc-900">
       <div className="grid gap-1">
         <div className="flex items-center gap-2 text-sm font-bold text-[#2D3340] dark:text-zinc-100">
           <LayoutGrid className="size-4 text-[#00AEEF] dark:text-blue-400" />

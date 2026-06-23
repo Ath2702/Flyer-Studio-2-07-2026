@@ -12,23 +12,29 @@ interface TabsHeaderProps {
 
 export function TabsHeader({ activeTab, onChange }: TabsHeaderProps) {
   return (
-    <div className="flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-muted/80 p-1.5 backdrop-blur-sm">
+    <div className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-[8px] border bg-card p-1 shadow-sm">
       <button
         type="button"
-        className={cn("rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-300", activeTab === "templates" ? "bg-background text-foreground shadow-md scale-[1.02]" : "text-foreground/60 hover:text-foreground hover:bg-background/50")}
+        className={cn(
+          "rounded-[8px] px-3 py-2 text-sm font-semibold transition-all duration-200",
+          activeTab === "templates" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground"
+        )}
         onClick={() => onChange("templates")}
       >
         Templates
       </button>
       <button
         type="button"
-        className={cn("rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-300", activeTab === "flyers" ? "bg-background text-foreground shadow-md scale-[1.02]" : "text-foreground/60 hover:text-foreground hover:bg-background/50")}
+        className={cn(
+          "rounded-[8px] px-3 py-2 text-sm font-semibold transition-all duration-200",
+          activeTab === "flyers" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground"
+        )}
         onClick={() => onChange("flyers")}
       >
         My Flyers
       </button>
-      <button type="button" className="flex cursor-not-allowed items-center rounded-lg px-4 py-2 text-sm font-semibold text-foreground/40 opacity-70" disabled>
-        Shelf Tags <Badge variant="secondary" className="ml-2 bg-background/50 text-foreground/50 border-0">Coming Soon</Badge>
+      <button type="button" className="flex cursor-not-allowed items-center rounded-[8px] px-3 py-2 text-sm font-semibold text-muted-foreground opacity-70" disabled>
+        Shelf Tags <Badge className="ml-2 bg-background text-muted-foreground">Coming Soon</Badge>
       </button>
     </div>
   )

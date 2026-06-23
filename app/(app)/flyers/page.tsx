@@ -3,7 +3,6 @@
 import Link from "next/link"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { Download, FileText, Pencil } from "lucide-react"
-import { motion, AnimatePresence } from "motion/react"
 
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -137,7 +136,7 @@ function FlyerCard({ flyer }: { flyer: FlyerListItem }) {
 
   return (
     <Card
-      className="group overflow-hidden rounded-lg transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/5 border-border/50 bg-card"
+      className="overflow-hidden rounded-lg transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10"
       data-flyer-source={SHOW_DEV_DIAGNOSTICS ? diagnostics?.source ?? flyer.source : undefined}
       data-flyer-id={SHOW_DEV_DIAGNOSTICS ? flyer.id : undefined}
       data-template-slug={SHOW_DEV_DIAGNOSTICS ? flyer.template_slug ?? undefined : undefined}
@@ -234,7 +233,7 @@ export default function FlyersPage() {
     return (
       <div className="space-y-6">
         <FlyersHeader />
-        <div className="p-2 text-sm text-muted-foreground">Loading your flyers...</div>
+        <div className="p-2 text-sm text-muted-foreground animate-fade-in">Loading your flyers...</div>
       </div>
     )
   }
@@ -245,19 +244,19 @@ export default function FlyersPage() {
         <FlyersHeader>
           <FlyerFilterTabs activeFilter={activeFilter} counts={filterCounts} onChange={setActiveFilter} />
         </FlyersHeader>
-        <div className="mx-auto grid max-w-lg place-items-center gap-4 py-16 text-center animate-in fade-in zoom-in-95 duration-500">
-          <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary shadow-inner">
-            <FileText className="size-8" aria-hidden />
+        <div className="mx-auto grid max-w-lg place-items-center gap-4 py-16 text-center animate-rise-in">
+          <div className="flex size-14 items-center justify-center rounded-full bg-[#ED1648]/10 text-[#ED1648]">
+            <FileText className="size-7" aria-hidden />
           </div>
           <div>
             <h2 className="text-2xl font-black">No flyers yet</h2>
             <p className="mt-2 text-sm text-muted-foreground">Pick a template or use AI Lab to create your first flyer.</p>
           </div>
-          <div className="mt-4 flex flex-wrap justify-center gap-3">
-            <Link href="/templates" className={cn(buttonVariants({ variant: "default" }), "transition-all hover:scale-105 hover:shadow-md")}>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Link href="/templates" className={buttonVariants({ variant: "default" })}>
               Browse Templates
             </Link>
-            <Link href="/ai-lab" className={cn(buttonVariants({ variant: "outline" }), "transition-all hover:scale-105")}>
+            <Link href="/ai-lab" className={buttonVariants({ variant: "outline" })}>
               Open AI Lab
             </Link>
           </div>
@@ -267,34 +266,16 @@ export default function FlyersPage() {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="space-y-6">
       <FlyersHeader showNewFlyer>
         <FlyerFilterTabs activeFilter={activeFilter} counts={filterCounts} onChange={setActiveFilter} />
       </FlyersHeader>
       {filteredFlyers.length ? (
-        <motion.div
-          key={activeFilter}
-          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-          initial="hidden"
-          animate="show"
-          variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07 } } }}
-        >
-          <AnimatePresence mode="popLayout">
-            {filteredFlyers.map((flyer) => (
-              <motion.div
-                key={flyer.id}
-                variants={{
-                  hidden: { opacity: 0, y: 18, scale: 0.97 },
-                  show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.33, ease: [0.22, 1, 0.36, 1] } },
-                }}
-                exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.2 } }}
-                layout
-              >
-                <FlyerCard flyer={flyer} />
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </motion.div>
+        <div className="stagger-reveal grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {filteredFlyers.map((flyer) => (
+            <FlyerCard key={flyer.id} flyer={flyer} />
+          ))}
+        </div>
       ) : (
         <FilteredEmptyState message={emptyFilterMessage(activeFilter)} />
       )}
@@ -320,24 +301,15 @@ function FlyerFilterTabs({
             key={filter.id}
             type="button"
             className={cn(
-              "relative rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors duration-200 ease-out z-10",
+              "rounded-full border px-3 py-1.5 text-sm font-bold transition",
               active
-                ? "border-primary text-primary-foreground"
-                : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-primary"
+                ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
             )}
             aria-pressed={active}
             onClick={() => onChange(filter.id)}
           >
-            {active && (
-              <motion.span
-                layoutId="flyer-filter-pill"
-                className="absolute inset-0 rounded-full bg-primary shadow-md -z-10"
-                transition={{ type: "spring", stiffness: 380, damping: 36 }}
-              />
-            )}
-            <span className="relative z-10">
-              {filter.label} <span className={cn("ml-1 opacity-70", active ? "text-primary-foreground" : "")}>{counts[filter.id]}</span>
-            </span>
+            {filter.label} {counts[filter.id]}
           </button>
         )
       })}
@@ -347,7 +319,7 @@ function FlyerFilterTabs({
 
 function FilteredEmptyState({ message }: { message: string }) {
   return (
-    <div className="rounded-lg border border-dashed bg-white p-8 text-center">
+    <div className="rounded-lg border border-dashed bg-card p-8 text-center animate-rise-in">
       <p className="text-sm font-bold text-muted-foreground">{message}</p>
     </div>
   )
@@ -355,14 +327,14 @@ function FilteredEmptyState({ message }: { message: string }) {
 
 function FlyersHeader({ showNewFlyer = false, children }: { showNewFlyer?: boolean; children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-500">
+    <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-3xl font-black tracking-tight">My Flyers</h1>
-        <p className="text-sm text-muted-foreground mt-1">Reopen drafts, saved flyers, and exported designs from one workspace.</p>
+        <h1 className="text-3xl font-black">My Flyers</h1>
+        <p className="text-sm text-muted-foreground">Reopen drafts, saved flyers, and exported designs from one workspace.</p>
         {children}
       </div>
       {showNewFlyer ? (
-        <Link href="/templates" className={cn(buttonVariants({ variant: "outline" }), "transition-all hover:scale-105 hover:shadow-sm")}>
+        <Link href="/templates" className={buttonVariants({ variant: "outline" })}>
           New flyer
         </Link>
       ) : null}

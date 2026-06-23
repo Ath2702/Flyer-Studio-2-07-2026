@@ -1,5 +1,13 @@
 import { getCurrencySymbol } from "@/lib/currency"
 import { getSupportedLanguage } from "@/lib/ai-lab/languages"
+import {
+  buildCategoryLockPrompt,
+  deriveHeroCategory,
+  GLOBAL_HERO_NEGATIVE,
+  isHeroLockCategory,
+  type HeroLockCategory,
+} from "@/lib/ai-lab/hero-category-rules"
+import { buildLanguagePrompt, toFlyerLanguage } from "@/lib/ai-lab/hero-language-rules"
 import type {
   AILabContext,
   AILabGenerationResult,
@@ -8,6 +16,7 @@ import type {
   AILabInputs,
   AILabMood,
   AILabOccasion,
+  AILabRegenerateReason,
   AILabStyle,
   AILabTextStyle,
   AILabVibe,
@@ -131,6 +140,36 @@ type HeroCategory =
   | "mixed-supermarket"
   | "general"
 
+export type AILabDominantCategory =
+  | "beauty_personal_care"
+  | "soap_shampoo_hygiene"
+  | "snacks_biscuits"
+  | "tea_coffee_breakfast"
+  | "pantry_staples"
+  | "atta_rice_dal"
+  | "oil_ghee"
+  | "dairy_breakfast"
+  | "cleaning_home_care"
+  | "fresh_produce"
+  | "beverages"
+  | "festival_grocery"
+  | "monsoon_essentials"
+  | "mixed_hypermarket"
+
+export type AILabHouseStylePreset =
+  | "flash_sale_grocery_energy"
+  | "beauty_hygiene_premium_flash"
+  | "super_savings_motion_hero"
+
+export interface AILabBasketCategoryRecipe {
+  dominantCategory: AILabDominantCategory
+  supportingCategories: AILabDominantCategory[]
+  mustIncludeVisualCues: string[]
+  mustAvoidCategories: AILabDominantCategory[]
+  market: "India"
+  heroStylePreset: AILabHouseStylePreset
+}
+
 type DirectionDefaultsInput = {
   language: string
   promptHint?: string
@@ -149,12 +188,313 @@ const CLEANING_HOME_TERMS = ["detergent", "cleaner", "floor cleaner", "dishwash"
 const MONSOON_IMAGE_TERMS = ["monsoon", "rain", "rainy", "barish", "chai", "tea", "pakoda", "soup"]
 const DAILY_IMAGE_TERMS = ["grocery", "kirana", "daily", "fresh", "essentials", "atta", "rice", "dal", "vegetable", "vegetables", "milk", "bread"]
 
+const BASKET_CATEGORY_TERMS: Record<Exclude<AILabDominantCategory, "mixed_hypermarket">, string[]> = {
+  beauty_personal_care: [
+    "beauty",
+    "personal care",
+    "skin care",
+    "skincare",
+    "cream",
+    "lotion",
+    "moisturizer",
+    "moisturiser",
+    "vaseline",
+    "nivea",
+    "face wash",
+    "cosmetic",
+    "makeup",
+    "body care",
+    "deodorant",
+  ],
+  soap_shampoo_hygiene: [
+    "soap",
+    "shampoo",
+    "conditioner",
+    "body wash",
+    "handwash",
+    "sanitizer",
+    "sanitiser",
+    "toothpaste",
+    "tooth brush",
+    "toothbrush",
+    "hygiene",
+  ],
+  snacks_biscuits: [
+    "biscuit",
+    "biscuits",
+    "cookie",
+    "cookies",
+    "snack",
+    "snacks",
+    "chips",
+    "namkeen",
+    "wafer",
+    "wafers",
+    "bhujia",
+    "chivda",
+    "kurkure",
+    "chocolate",
+  ],
+  tea_coffee_breakfast: ["tea", "coffee", "chai", "cereal", "corn flakes", "oats", "muesli", "breakfast", "jam", "bread"],
+  pantry_staples: ["sugar", "salt", "masala", "spice", "spices", "flour", "besan", "poha", "suji", "rava", "pasta", "noodle", "noodles"],
+  atta_rice_dal: ["atta", "wheat", "rice", "basmati", "dal", "dall", "pulse", "pulses", "toor", "moong", "chana", "urad", "rajma"],
+  oil_ghee: ["oil", "ghee", "refined oil", "mustard oil", "sunflower oil", "groundnut oil", "cooking oil"],
+  dairy_breakfast: ["milk", "curd", "dahi", "butter", "cheese", "paneer", "lassi", "yogurt", "yoghurt"],
+  cleaning_home_care: ["detergent", "cleaner", "floor cleaner", "dishwash", "dish wash", "soap powder", "phenyl", "toilet cleaner", "laundry", "home care"],
+  fresh_produce: ["fruit", "fruits", "vegetable", "vegetables", "tomato", "onion", "potato", "banana", "apple", "mango", "fresh produce"],
+  beverages: ["cola", "cold drink", "soft drink", "juice", "soda", "water bottle", "energy drink", "beverage", "beverages", "thums up", "sprite"],
+  festival_grocery: ["sweet", "sweets", "mithai", "dry fruit", "dry fruits", "dates", "gift pack", "gift", "diwali", "holi", "eid"],
+  monsoon_essentials: ["monsoon", "rain", "rainy", "umbrella", "chai", "pakoda", "soup", "kadha"],
+}
+
+const CATEGORY_VISUAL_CUES: Record<AILabDominantCategory, string[]> = {
+  beauty_personal_care: [
+    "generic unbranded Indian FMCG-style bottles, soaps, cream tubs, shampoo silhouettes",
+    "glossy beauty aisle or clean personal-care counter",
+    "soft product grouping with skincare, moisturizers, hygiene packs, and shampoo shapes",
+  ],
+  soap_shampoo_hygiene: [
+    "generic unbranded soap bars, shampoo bottles, conditioner bottles, handwash and hygiene pack silhouettes",
+    "clean personal-care shelf/counter mood",
+    "fresh hygiene cues without detergents or grocery products",
+  ],
+  snacks_biscuits: [
+    "generic unbranded biscuit packs, cookie packs, namkeen, chips and wafer silhouettes",
+    "organized snack shelf or tea-time counter grouping",
+    "high-energy snack promotion cues",
+  ],
+  tea_coffee_breakfast: [
+    "generic unbranded tea, coffee, cereal, oats, bread and breakfast pack silhouettes",
+    "morning retail counter mood",
+    "warm breakfast shelf grouping",
+  ],
+  pantry_staples: [
+    "generic unbranded staples packs, masala pouches, sugar, salt, flour and pantry shelf cues",
+    "organized kirana stock-up mood",
+    "trustworthy staple sale composition",
+  ],
+  atta_rice_dal: [
+    "generic unbranded atta bags, rice bags, dal and pulse pack silhouettes",
+    "Indian kitchen staples shelf grouping",
+    "warm stock-up value sale energy",
+  ],
+  oil_ghee: [
+    "generic unbranded cooking oil bottles, oil pouches and ghee jar/tin silhouettes",
+    "golden staple sale mood",
+    "clean kitchen essentials grouping",
+  ],
+  dairy_breakfast: [
+    "generic unbranded milk cartons, curd tubs, butter packs, cheese and paneer silhouettes",
+    "fresh morning dairy counter mood",
+    "cool clean breakfast retail grouping",
+  ],
+  cleaning_home_care: [
+    "generic unbranded detergent packs, dishwash bottles, floor cleaner, laundry and home-care silhouettes",
+    "bright clean home-care shelf mood",
+    "blue/green hygiene and sparkle cues without food products",
+  ],
+  fresh_produce: [
+    "fresh Indian produce cues such as vegetables and fruits in baskets/crates",
+    "clean produce-market freshness",
+    "green daily-fresh retail mood",
+  ],
+  beverages: [
+    "generic unbranded beverage bottles, juice cartons, water bottles and soft drink silhouettes",
+    "chilled retail shelf or crate grouping",
+    "refreshing drink promotion mood",
+  ],
+  festival_grocery: [
+    "generic unbranded sweets, dry fruits, festive grocery packs and gifting silhouettes",
+    "Indian festive retail accents",
+    "warm celebratory supermarket stock-up mood",
+  ],
+  monsoon_essentials: [
+    "generic unbranded tea, soup, snack, comfort grocery and rainy-season shelf cues",
+    "monsoon retail mood without random unrelated products",
+    "blue-green rainy accents with warm snack/tea highlights",
+  ],
+  mixed_hypermarket: [
+    "organized supermarket category groups using only selected basket categories",
+    "generic unbranded Indian FMCG-style grocery, snacks, staples, dairy, beverages, cleaning or personal-care pack silhouettes as selected",
+    "clean hypermarket shelf/cart/basket composition without random clutter",
+  ],
+}
+
+const CATEGORY_AVOID: Record<AILabDominantCategory, AILabDominantCategory[]> = {
+  beauty_personal_care: ["snacks_biscuits", "fresh_produce", "oil_ghee", "atta_rice_dal", "cleaning_home_care", "beverages"],
+  soap_shampoo_hygiene: ["snacks_biscuits", "fresh_produce", "oil_ghee", "atta_rice_dal", "cleaning_home_care", "beverages"],
+  snacks_biscuits: ["beauty_personal_care", "soap_shampoo_hygiene", "cleaning_home_care", "fresh_produce", "oil_ghee"],
+  tea_coffee_breakfast: ["beauty_personal_care", "cleaning_home_care", "fresh_produce", "oil_ghee"],
+  pantry_staples: ["beauty_personal_care", "soap_shampoo_hygiene", "cleaning_home_care", "fresh_produce"],
+  atta_rice_dal: ["beauty_personal_care", "soap_shampoo_hygiene", "cleaning_home_care", "fresh_produce"],
+  oil_ghee: ["beauty_personal_care", "soap_shampoo_hygiene", "snacks_biscuits", "cleaning_home_care", "fresh_produce"],
+  dairy_breakfast: ["beauty_personal_care", "soap_shampoo_hygiene", "cleaning_home_care", "oil_ghee"],
+  cleaning_home_care: ["beauty_personal_care", "soap_shampoo_hygiene", "snacks_biscuits", "fresh_produce", "oil_ghee", "dairy_breakfast"],
+  fresh_produce: ["beauty_personal_care", "soap_shampoo_hygiene", "cleaning_home_care", "snacks_biscuits", "oil_ghee"],
+  beverages: ["beauty_personal_care", "soap_shampoo_hygiene", "cleaning_home_care", "oil_ghee"],
+  festival_grocery: ["beauty_personal_care", "soap_shampoo_hygiene", "cleaning_home_care", "fresh_produce"],
+  monsoon_essentials: ["beauty_personal_care", "soap_shampoo_hygiene", "cleaning_home_care", "fresh_produce", "oil_ghee"],
+  mixed_hypermarket: [],
+}
+
 function optionLabel<T extends string>(options: Array<{ value: T; label: string }>, value: T) {
   return options.find((option) => option.value === value)?.label ?? value
 }
 
 function isLocalizedImageLanguage(language: string) {
   return language === "hi" || language === "mr"
+}
+
+const CATEGORY_TIE_PRIORITY: AILabDominantCategory[] = [
+  "beauty_personal_care",
+  "soap_shampoo_hygiene",
+  "snacks_biscuits",
+  "atta_rice_dal",
+  "pantry_staples",
+  "oil_ghee",
+  "tea_coffee_breakfast",
+  "dairy_breakfast",
+  "cleaning_home_care",
+  "fresh_produce",
+  "beverages",
+  "festival_grocery",
+  "monsoon_essentials",
+]
+
+const REGENERATE_REASONS: AILabRegenerateReason[] = [
+  "no_brand_logos",
+  "products_only",
+  "less_clutter",
+  "basket_strict",
+  "indian_market_style",
+  "reference_style",
+  "title_safe",
+]
+
+function itemSignal(item: BasketItem) {
+  const extra = item as BasketItem & { category?: unknown; product_category?: unknown; segment?: unknown }
+  return [
+    item.product_name,
+    typeof extra.category === "string" ? extra.category : "",
+    typeof extra.product_category === "string" ? extra.product_category : "",
+    typeof extra.segment === "string" ? extra.segment : "",
+  ]
+    .join(" ")
+    .toLowerCase()
+}
+
+function categoriesForText(signal: string): AILabDominantCategory[] {
+  const categories: AILabDominantCategory[] = []
+  for (const [category, terms] of Object.entries(BASKET_CATEGORY_TERMS) as Array<[Exclude<AILabDominantCategory, "mixed_hypermarket">, string[]]>) {
+    if (hasTerm(signal, terms)) categories.push(category)
+  }
+  return categories
+}
+
+function categoryGroup(category: AILabDominantCategory) {
+  if (category === "beauty_personal_care" || category === "soap_shampoo_hygiene") return "personal-care"
+  if (category === "atta_rice_dal" || category === "pantry_staples") return "pantry"
+  if (category === "tea_coffee_breakfast" || category === "dairy_breakfast") return "breakfast"
+  return category
+}
+
+function rankedCategories(scores: Map<AILabDominantCategory, number>) {
+  return Array.from(scores.entries()).sort((a, b) => {
+    if (b[1] !== a[1]) return b[1] - a[1]
+    return CATEGORY_TIE_PRIORITY.indexOf(a[0]) - CATEGORY_TIE_PRIORITY.indexOf(b[0])
+  })
+}
+
+function dominantFromScores(scores: Map<AILabDominantCategory, number>, basketSignal: string): AILabDominantCategory {
+  const ranked = rankedCategories(scores)
+  if (!ranked.length) return "mixed_hypermarket"
+
+  const personalCareScore = scores.get("beauty_personal_care") ?? 0
+  const soapScore = scores.get("soap_shampoo_hygiene") ?? 0
+  if (personalCareScore > 0 && soapScore > 0) {
+    if (hasTerm(basketSignal, ["beauty", "personal care", "skin care", "skincare", "cream", "lotion", "moisturizer", "moisturiser"])) {
+      return "beauty_personal_care"
+    }
+    if (soapScore > personalCareScore) return "soap_shampoo_hygiene"
+    return "beauty_personal_care"
+  }
+
+  const attaScore = scores.get("atta_rice_dal") ?? 0
+  const pantryScore = scores.get("pantry_staples") ?? 0
+  if (attaScore > 0 && pantryScore > 0 && attaScore >= pantryScore) return "atta_rice_dal"
+
+  return ranked[0][0]
+}
+
+function isBroadMixedBasket(scores: Map<AILabDominantCategory, number>, dominant: AILabDominantCategory, itemCount: number) {
+  const groups = new Set(Array.from(scores.keys()).map(categoryGroup))
+  if (groups.size < 3) return false
+  const dominantScore = scores.get(dominant) ?? 0
+  return itemCount === 0 || dominantScore / itemCount < 0.65
+}
+
+function houseStylePresetFor(input: {
+  dominantCategory: AILabDominantCategory
+  supportingCategories: AILabDominantCategory[]
+  promptHint?: string
+}): AILabHouseStylePreset {
+  const signal = (input.promptHint ?? "").toLowerCase()
+  const motionRequested = hasTerm(signal, ["cart", "trolley", "ride", "motion", "super savings", "speed", "moving"])
+  if (input.dominantCategory === "mixed_hypermarket" && motionRequested) return "super_savings_motion_hero"
+  if (input.dominantCategory === "beauty_personal_care" || input.dominantCategory === "soap_shampoo_hygiene") return "beauty_hygiene_premium_flash"
+  return "flash_sale_grocery_energy"
+}
+
+export function normalizeRegenerateReason(value: unknown): AILabRegenerateReason | undefined {
+  return REGENERATE_REASONS.includes(value as AILabRegenerateReason) ? (value as AILabRegenerateReason) : undefined
+}
+
+export function detectBasketCategoryRecipe(input: {
+  basket?: BasketWithItems | null
+  promptHint?: string
+  market?: string
+}): AILabBasketCategoryRecipe {
+  const scores = new Map<AILabDominantCategory, number>()
+  const basketSignals = [input.basket?.name ?? ""]
+
+  for (const item of input.basket?.items ?? []) {
+    const signal = itemSignal(item)
+    basketSignals.push(signal)
+    const categories = categoriesForText(signal)
+    for (const category of categories) {
+      scores.set(category, (scores.get(category) ?? 0) + 1)
+    }
+  }
+
+  if (!scores.size && input.basket?.name) {
+    for (const category of categoriesForText(input.basket.name.toLowerCase())) {
+      scores.set(category, 1)
+    }
+  }
+
+  const basketSignal = basketSignals.join(" ").toLowerCase()
+  const dominantBeforeMixed = dominantFromScores(scores, basketSignal)
+  const dominantCategory = isBroadMixedBasket(scores, dominantBeforeMixed, input.basket?.items.length ?? 0)
+    ? "mixed_hypermarket"
+    : dominantBeforeMixed
+  const supportingCategories = rankedCategories(scores)
+    .map(([category]) => category)
+    .filter((category) => category !== dominantCategory)
+    .slice(0, 6)
+  const heroStylePreset = houseStylePresetFor({
+    dominantCategory,
+    supportingCategories,
+    promptHint: input.promptHint,
+  })
+
+  return {
+    dominantCategory,
+    supportingCategories,
+    mustIncludeVisualCues: CATEGORY_VISUAL_CUES[dominantCategory],
+    mustAvoidCategories: CATEGORY_AVOID[dominantCategory],
+    market: "India",
+    heroStylePreset,
+  }
 }
 
 function categoryFromText(signal: string): HeroCategory | null {
@@ -226,7 +566,71 @@ export function defaultImageDirection(input: DirectionDefaultsInput): AILabImage
     heroStyle: isHeroStyle(requested.heroStyle) ? requested.heroStyle : base.heroStyle,
     vibe: isVibe(requested.vibe) ? requested.vibe : base.vibe,
     textStyle: localized ? "minimal-no-text" : isTextStyle(requested.textStyle) ? requested.textStyle : base.textStyle,
+    category_lock: isHeroLockCategory(requested.category_lock) ? requested.category_lock : base.category_lock ?? null,
   }
+}
+
+// Map the existing basket-derived dominant category onto the canonical
+// supermarket category-lock used by the deterministic hero prompt builder.
+export function mapDominantToLock(dominant: AILabDominantCategory): HeroLockCategory {
+  switch (dominant) {
+    case "beauty_personal_care":
+    case "soap_shampoo_hygiene":
+      return "PERSONAL_CARE"
+    case "snacks_biscuits":
+      return "SNACKS"
+    case "beverages":
+    case "tea_coffee_breakfast":
+      return "BEVERAGES"
+    case "pantry_staples":
+    case "atta_rice_dal":
+    case "oil_ghee":
+      return "DAILY_STAPLES"
+    case "dairy_breakfast":
+      return "DAIRY_BREAKFAST"
+    case "cleaning_home_care":
+      return "HOUSEHOLD_CLEANING"
+    case "fresh_produce":
+      return "FRESH_PRODUCE"
+    default:
+      // festival_grocery, monsoon_essentials, mixed_hypermarket
+      return "MIXED_SUPERMARKET"
+  }
+}
+
+/**
+ * Auto-detect the canonical supermarket category-lock for a basket using only
+ * the basket name + product names (no AI, no live network). Used to default the
+ * AI Lab category chip so a personal-care basket selects PERSONAL_CARE instead of
+ * the previous fallback that drifted to DAILY_STAPLES. The user can still override
+ * the chip; raw user prompt text never reaches this derivation, so an occasion
+ * such as "Valentine's Day" cannot flip a personal-care basket to a grocery hero.
+ */
+export function deriveBasketLockCategory(
+  basket: { name?: string | null; items?: Array<{ product_name: string }> } | null | undefined
+): HeroLockCategory {
+  if (!basket) return "MIXED_SUPERMARKET"
+  const recipe = detectBasketCategoryRecipe({
+    basket: {
+      id: "",
+      store_id: "",
+      name: basket.name ?? "",
+      created_at: "",
+      preview_image_url: null,
+      items: (basket.items ?? []).map((item, index) => ({
+        id: `derive-${index}`,
+        basket_id: "",
+        position: index,
+        product_name: item.product_name,
+        price: null,
+        mrp: null,
+        unit: null,
+        image_url: null,
+        image_bank_id: null,
+      })),
+    },
+  })
+  return mapDominantToLock(recipe.dominantCategory)
 }
 
 export function normalizeImageDirection(
@@ -274,10 +678,114 @@ function categoryPrompt(category: HeroCategory) {
   return "High-conversion supermarket flyer hero style for Indian kirana and grocery promotions, premium retail composition, clean product arrangement, strong center-safe title area, energetic shopping mood."
 }
 
+function legacyCategoryForRecipe(recipe: AILabBasketCategoryRecipe, fallback: HeroCategory): HeroCategory {
+  if (recipe.dominantCategory === "beauty_personal_care" || recipe.dominantCategory === "soap_shampoo_hygiene") return "beauty"
+  if (recipe.dominantCategory === "snacks_biscuits") return "snacks"
+  if (recipe.dominantCategory === "oil_ghee") return "oil-ghee"
+  if (recipe.dominantCategory === "pantry_staples" || recipe.dominantCategory === "atta_rice_dal") return "pantry-staples"
+  if (recipe.dominantCategory === "dairy_breakfast" || recipe.dominantCategory === "tea_coffee_breakfast") return "dairy-breakfast"
+  if (recipe.dominantCategory === "cleaning_home_care") return "cleaning-home"
+  if (recipe.dominantCategory === "fresh_produce") return "daily"
+  if (recipe.dominantCategory === "festival_grocery") return "festival"
+  if (recipe.dominantCategory === "monsoon_essentials") return "monsoon"
+  if (recipe.dominantCategory === "mixed_hypermarket") return fallback === "holi" ? "holi" : "mixed-supermarket"
+  return fallback
+}
+
+function marketInstruction(recipe: AILabBasketCategoryRecipe) {
+  return `MARKET INSTRUCTION:
+Market: ${recipe.market}.
+Use Indian supermarket/kirana/hypermarket promotional visual language: Indian retail offer energy, category-appropriate Indian FMCG-style generic packaging, warm festive colors when relevant, grocery baskets, shelves, counters, and Indian household shopping mood.
+Do not make it look like a global/foreign supermarket, Walmart, Costco, or western warehouse club.
+No fake D-Mart, Reliance, Big Bazaar, More, Star Bazaar, Blinkit, Zepto, Swiggy Instamart, or third-party supermarket chain branding. No staff with branded uniforms.`
+}
+
+function houseStylePresetInstruction(recipe: AILabBasketCategoryRecipe) {
+  if (recipe.heroStylePreset === "beauty_hygiene_premium_flash") {
+    return `HOUSE STYLE PRESET:
+Use the Alphenta Beauty & Hygiene Premium Flash house style as a strong default, inspired by the user's personal-care reference hero quality without copying it exactly.
+Style cues: pink/rose/gold premium retail palette, glossy beauty aisle/counter mood, clean grouped personal-care pack silhouettes, elegant but high-conversion typography, premium Indian supermarket beauty campaign energy.
+Keep the basket category dominant; no random grocery/snacks/detergents unless selected in the basket.`
+  }
+  if (recipe.heroStylePreset === "super_savings_motion_hero") {
+    return `HOUSE STYLE PRESET:
+Use the Alphenta Super Savings Ride / Motion Hero house style as a strong default, inspired by the user's motion reference hero quality without copying it exactly.
+Use dynamic motion, supermarket basket/cart/trolley energy, big bold headline, evening/neon/high-energy supermarket mood.
+Use this only for broad mixed supermarket/hypermarket baskets; avoid bicycle or vehicle concepts unless explicitly requested.`
+  }
+  return `HOUSE STYLE PRESET:
+Use the Alphenta Flash Sale Grocery Energy house style as a strong default, inspired by the user's grocery reference hero quality without copying it exactly.
+Style cues: dramatic high-energy background, bold premium retail composition, strong 3D/extruded typography when English text is allowed, yellow/red/orange contrast, clean product grouping, premium hypermarket promotion look.
+Keep products organized and category-correct; no foreign brands, fake logos, or random products outside the basket.`
+}
+
+function basketCategoryInstruction(recipe: AILabBasketCategoryRecipe, basket: BasketWithItems | null | undefined, fallbackCategory: HeroCategory) {
+  const legacyCategory = legacyCategoryForRecipe(recipe, fallbackCategory)
+  const names = basket?.items.map((item) => item.product_name).filter(Boolean).slice(0, 12) ?? []
+  const selectedProducts = names.length ? names.join(", ") : "selected basket products"
+  const supporting = recipe.supportingCategories.length ? recipe.supportingCategories.join(", ") : "none"
+  const avoid = recipe.mustAvoidCategories.length ? recipe.mustAvoidCategories.join(", ") : "none beyond the selected basket"
+
+  return `BASKET CATEGORY INSTRUCTION:
+Prompt priority: 1. selected basket products, 2. dominant product category/segment, 3. market (India), 4. hero style/vibe/text-style choices, 5. user prompt, 6. seasonal/festival context.
+Dominant basket category: ${recipe.dominantCategory}.
+Supporting basket categories: ${supporting}.
+Selected basket product names for category locking, not logo rendering: ${selectedProducts}.
+Required visual cues: ${recipe.mustIncludeVisualCues.join("; ")}.
+Must avoid unrelated categories: ${avoid}.
+Internal expert expansion from selected basket/category:
+${categoryPrompt(legacyCategory)}`
+}
+
 function productFocusLine(basket?: BasketWithItems | null) {
   const names = basket?.items.map((item) => item.product_name).filter(Boolean).slice(0, 8) ?? []
   if (!names.length) return "Selected basket products are the primary source of truth when available. Use only supermarket/kirana category visuals that match the selected basket category."
-  return `Selected basket products are the primary source of truth: ${names.join(", ")}. Build the hero around these product names and their dominant category. Use generic unbranded FMCG-style packs, silhouettes, shelves, baskets, counters, or aisles. Do not invent readable product labels, fake FMCG logos, or unrelated product categories.`
+  return `Selected basket products are the primary source of truth: ${names.join(", ")}. Use these names to infer category and pack shapes. Do not render exact real branded product packaging or logos. Show generic unbranded Indian FMCG-style packs, silhouettes, shelves, baskets, counters, or aisles that match their dominant category. Actual real products will be app-rendered later in the product grid. Do not invent readable product labels, fake FMCG logos, or unrelated product categories.`
+}
+
+function userThemeInstruction(promptHint?: string) {
+  const hint = promptHint?.trim()
+  if (!hint) return "USER THEME INSTRUCTION: No extra user theme was provided. Use the basket category and selected house-style preset as the creative source."
+  const seasonalCategory = categoryFromText(hint.toLowerCase())
+  const seasonalLine = seasonalCategory === "holi"
+    ? "\nSeasonal treatment allowed: Holi grocery promotional hero mood and gulal-inspired color energy, applied only as festive accents around the selected basket category."
+    : ""
+  return `USER THEME INSTRUCTION:
+User requested visual treatment: ${hint}.
+Use the user request as mood, season, palette, lighting, and creative direction only. It must not replace or override the selected basket category. If the request is vague or seasonal, adapt it around the selected basket products.${seasonalLine}`
+}
+
+function compositionInstruction(recipe: AILabBasketCategoryRecipe) {
+  const mixedLine = recipe.dominantCategory === "mixed_hypermarket"
+    ? "For a mixed basket, organize categories in clear shelf/cart/counter groups and avoid random clutter."
+    : "For a single-category basket, keep all visible product cues inside that category and its supporting categories."
+  return `COMPOSITION INSTRUCTION:
+Create one reusable SaaS hero/header image, not a complete poster or full flyer.
+Full-bleed 16:9 landscape hero only. App-rendered product grid/footer/prices/address/phone will be added later.
+${mixedLine}
+Keep a clean center-safe title area. Avoid tiny badges, random discount stickers, fake prices, footer bars, product grids, address/phone, QR codes, and extra slogans.`
+}
+
+function paletteInstruction(generatedCopy: Pick<AILabGenerationResult, "primary_color" | "accent_color">) {
+  return `PALETTE INSTRUCTION:
+Color scheme: primary ${generatedCopy.primary_color}, accent ${generatedCopy.accent_color}.
+Use a broad creative range when requested: festive, premium, cinematic, modern retail, minimal, elegant, neon, seasonal, hypermarket, flash sale, family shopping, or high-energy promotion.
+The visual treatment can change, but the selected basket category must stay dominant.`
+}
+
+function cleanupConstraintInstruction(reason?: AILabRegenerateReason) {
+  if (!reason) return ""
+  const instructions: Record<AILabRegenerateReason, string> = {
+    basket_strict: "Only show visual cues from selected basket category and supporting categories. Do not introduce unrelated products.",
+    no_brand_logos: "No brand logos. Use no fake logos, no readable fake pack labels, no chain branding, no staff uniform marks, and no invented product labels.",
+    products_only: "Products only. Focus on category-appropriate generic product packs/silhouettes. No people, no staff, no uniforms, no faces.",
+    less_clutter: "Less clutter. Use fewer duplicated packs, cleaner grouping, stronger empty/safe center area, and a more reusable SaaS hero composition.",
+    indian_market_style: "Use Indian supermarket/kirana/hypermarket promotional visual style, not global/foreign supermarket style.",
+    reference_style: "Follow the Alphenta house style preset selected for this basket category.",
+    title_safe: "Make title safer. Keep headline/title area centered, readable, uncrowded, and inside the center-safe area. No tiny subtitles or random extra slogans.",
+  }
+  return `REGENERATION CLEANUP CONSTRAINT:
+${instructions[reason]}`
 }
 
 const BRAND_SAFETY_BLOCK = `BRAND AND LOGO SAFETY:
@@ -632,7 +1140,8 @@ export function buildHeroImagePrompt(
   generatedCopy: Pick<AILabGenerationResult, "offer_headline" | "primary_color" | "accent_color">,
   promptHint?: string,
   basket?: BasketWithItems | null,
-  imageDirection?: AILabImageDirection
+  imageDirection?: AILabImageDirection,
+  regenerateReason?: AILabRegenerateReason
 ): string {
   // Basket products are the source of truth; the user's hint steers mood/season
   // only when it does not conflict with the selected basket context.
@@ -641,9 +1150,10 @@ export function buildHeroImagePrompt(
     : `Theme: ${occasionLabel(context.occasion)} season at an Indian supermarket.`
 
   const productNames = basket?.items.map((item) => item.product_name) ?? []
+  const recipe = detectBasketCategoryRecipe({ basket, promptHint })
   const subjectPriority = productNames.length
-    ? `Priority order for hero content: 1. selected basket products (${productNames.slice(0, 12).join(", ")}), 2. selected basket category, 3. user prompt mood/season only if it does not conflict.`
-    : "Priority order for hero content: 1. selected basket category, 2. user prompt mood/season, 3. generic supermarket context."
+    ? `Priority order for hero content: 1. selected basket products (${productNames.slice(0, 12).join(", ")}), 2. selected basket category, 3. India market style, 4. hero style choices, 5. user prompt mood/season only if it does not conflict.`
+    : "Priority order for hero content: 1. selected basket category, 2. India market style, 3. user prompt mood/season, 4. generic supermarket context."
   const direction = defaultImageDirection({
     language: context.language,
     promptHint,
@@ -656,13 +1166,35 @@ export function buildHeroImagePrompt(
   const vibeLabel = optionLabel(AI_LAB_VIBE_OPTIONS, direction.vibe)
   const textStyleLabel = optionLabel(AI_LAB_TEXT_STYLE_OPTIONS, direction.textStyle)
 
+  // Deterministic category + language lock. Basket (and its derived dominant
+  // category) and the explicit chip always beat the user's free-text hint.
+  const lockedCategory = deriveHeroCategory({
+    basketCategory: basket?.items?.length ? mapDominantToLock(recipe.dominantCategory) : null,
+    categoryChip: isHeroLockCategory(direction.category_lock) ? direction.category_lock : null,
+    productNames,
+    description: promptHint,
+  })
+  const categoryLock = buildCategoryLockPrompt(lockedCategory)
+  const languageLock = buildLanguagePrompt(toFlyerLanguage(context.language))
+
   return `${AI_LAB_HERO_IMAGE_RULE}
 
-Create a professional Indian supermarket/kirana/grocery promotional hero/header image, photorealistic or premium retail-art style.
+Create a professional Flyer Studio hero/header image for an Indian retail SaaS workflow, photorealistic or premium retail-art style.
 ${subject}
 ${subjectPriority}
-Internal expert expansion from selected basket/category:
-${categoryPrompt(category)}
+
+CATEGORY LOCK (highest priority — overrides the user description and any seasonal hint):
+${categoryLock.positive}
+${categoryLock.negative}
+
+LANGUAGE LOCK:
+${languageLock.positive}
+Language negatives: ${languageLock.negative}
+
+${marketInstruction(recipe)}
+${basketCategoryInstruction(recipe, basket, category)}
+${houseStylePresetInstruction(recipe)}
+${userThemeInstruction(promptHint)}
 ${productFocusLine(basket)}
 
 IMAGE DIRECTION OPTIONS:
@@ -670,17 +1202,21 @@ IMAGE DIRECTION OPTIONS:
 - Vibe: ${vibeLabel}
 - Text style: ${textStyleLabel}
 
-Color scheme: primary ${generatedCopy.primary_color}, accent ${generatedCopy.accent_color}.
+${paletteInstruction(generatedCopy)}
 Style: high-conversion supermarket flyer hero style, modern Indian retail, vibrant, clean composition, supermarket energy, premium lighting, no generic stock-photo look.
 ${typographyInstruction(context, generatedCopy, direction)}
+${compositionInstruction(recipe)}
+${cleanupConstraintInstruction(regenerateReason)}
 ${BRAND_SAFETY_BLOCK}
-Supermarket-only constraints: supermarket/kirana/grocery focused themes and supermarket/kirana categories only: grocery, snacks, staples, fresh, dairy, beverages, household cleaning, beauty/personal care, festival shopping, oil/ghee, and daily essentials. Do not show fashion, electronics, appliances, or non-grocery categories. Also avoid jewelry, cars, or non-supermarket categories.
-Category presets: Holi grocery, Weekend deals, Dairy breakfast, Snacks, Pantry stock-up, Cleaning/home care, Beauty/personal care, Oil/ghee, Monsoon grocery, Festival grocery.
+Supermarket scope: show only Indian supermarket/kirana/grocery products that match the CATEGORY LOCK above. Do not show fashion, clothing, electronics, appliances, jewellery, salon, beauty mall, luxury mall, cars, or any non-grocery retail.
 Do not generate the full flyer. Do not include product cards, product grids, footer bars, store details, phone/address, prices, QR codes, watermarks, side borders, white margins, blurred borders, or a blank bottom strip. Strictly no blank bottom strip.
 multiple products from one or more grocery categories may be featured when appropriate for hypermarket or supermarket promotions.
 Use safe generic Indian FMCG visual cues: generic pack shapes, category-appropriate colors, shelves, baskets, counters, and aisles with no readable brand names or fake logos.
 High resolution, professional photography style, warm lighting for festive occasions.
 Safe zone: keep the center 60% of the image uncluttered enough for title placement. Keep all important title/text inside the center-safe area with generous margins.
 ${NEGATIVE_CONSTRAINT_BLOCK}
+${GLOBAL_HERO_NEGATIVE}
+${categoryLock.negative}
+Language negatives: ${languageLock.negative}
 No random unreadable text. No bad Devanagari text.`
 }

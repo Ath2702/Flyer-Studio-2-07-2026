@@ -63,4 +63,13 @@ describe("AI Lab generated hero history", () => {
     removeGeneratedHeroHistoryItem("hero-1")
     expect(localStorage.getItem(AI_LAB_GENERATED_HEROES_KEY)).toBe("[]")
   })
+
+  it("preserves cleanup regenerate reason metadata for future training data", () => {
+    upsertGeneratedHeroHistoryItem(item("strict-hero", { regenerate_reason: "basket_strict" }))
+
+    expect(readGeneratedHeroHistory()[0]).toMatchObject({
+      id: "strict-hero",
+      regenerate_reason: "basket_strict",
+    })
+  })
 })

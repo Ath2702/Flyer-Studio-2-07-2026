@@ -6,7 +6,6 @@ import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTheme } from "next-themes"
-import { motion, AnimatePresence } from "motion/react"
 import { Toaster } from "sonner"
 import { ConfirmDialogProvider } from "@/components/common/ConfirmDialogProvider"
 import {
@@ -21,7 +20,6 @@ import {
   Settings,
   ShoppingBasket,
   Sun,
-  ChevronRight,
 } from "lucide-react"
 
 import { FlyerStudioLogo } from "@/components/brand/FlyerStudioLogo"
@@ -34,80 +32,51 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 import { getBrowserSupabase } from "@/lib/supabase/client"
+import { isAILabEnabled } from "@/lib/feature-flags"
 import { cn } from "@/lib/utils"
 
 const navItems = [
-  { label: "AI Lab", href: "/ai-lab", icon: FlaskConical },
-  { label: "Templates", href: "/templates", icon: LayoutTemplate },
-  { label: "Baskets", href: "/baskets", icon: ShoppingBasket },
-  { label: "Inventory", href: "/inventory", icon: Package },
-  { label: "Library", href: "/library", icon: ImageIcon },
-  { label: "My Flyers", href: "/flyers", icon: BarChart3 },
-  { label: "Store", href: "/store", icon: Settings },
-  { label: "Billing", href: "/billing", icon: CreditCard },
+  { label: "AI Lab", href: "/ai-lab", icon: FlaskConical, testId: "nav-ai-lab" },
+  { label: "Templates", href: "/templates", icon: LayoutTemplate, testId: "nav-templates" },
+  { label: "Baskets", href: "/baskets", icon: ShoppingBasket, testId: "nav-baskets" },
+  { label: "Inventory", href: "/inventory", icon: Package, testId: "nav-inventory" },
+  { label: "Library", href: "/library", icon: ImageIcon, testId: "nav-library" },
+  { label: "My Flyers", href: "/flyers", icon: BarChart3, testId: "nav-flyers" },
+  { label: "Store", href: "/store", icon: Settings, testId: "nav-store" },
+  { label: "Billing", href: "/billing", icon: CreditCard, testId: "nav-billing" },
 ] as const
-
-const navContainerVariants = {
-  hidden: {},
-  show: {
-    transition: { staggerChildren: 0.055, delayChildren: 0.1 },
-  },
-}
-
-const navItemVariants = {
-  hidden: { opacity: 0, x: -12 },
-  show: { opacity: 1, x: 0, transition: { duration: 0.28, ease: "easeOut" as const } },
-}
 
 function NavLinks({ compact = false, collapsed = false }: { compact?: boolean; collapsed?: boolean }) {
   const pathname = usePathname()
+  // AI Lab is hidden from the menu while the feature is disabled (see lib/feature-flags.ts).
+  const visibleItems = isAILabEnabled() ? navItems : navItems.filter((item) => item.href !== "/ai-lab")
 
   return (
-    <motion.nav
-      className={cn("flex flex-col gap-2", compact && "mt-4", collapsed && "items-center")}
-      variants={navContainerVariants}
-      initial="hidden"
-      animate="show"
-    >
-      {navItems.map(({ label, href, icon: Icon }) => {
+    <nav className={cn("flex flex-col gap-2", compact && "mt-4", collapsed && "items-center")}>
+      {visibleItems.map(({ label, href, icon: Icon, testId }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`)
 
         return (
-          <motion.div key={href} variants={navItemVariants}>
-            <motion.div whileTap={{ scale: 0.97 }}>
-              <Link
-                href={href}
-                aria-label={collapsed ? label : undefined}
-                title={collapsed ? label : undefined}
-                className={cn(
-                  "group flex h-11 items-center gap-3 rounded-[8px] px-3 text-sm font-semibold transition-all duration-300 ease-out hover:scale-[1.02]",
-                  collapsed && "w-11 justify-center gap-0 px-0",
-                  active
-                    ? "bg-primary text-primary-foreground shadow-md"
-                    : "text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground"
-                )}
-              >
-                <Icon className="size-4 shrink-0 transition-transform duration-300 group-hover:scale-110" aria-hidden />
-                <AnimatePresence mode="wait">
-                  {!collapsed && (
-                    <motion.span
-                      key="label"
-                      initial={{ opacity: 0, x: -6 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -6 }}
-                      transition={{ duration: 0.18 }}
-                    >
-                      {label}
-                    </motion.span>
-                  )}
-                  {collapsed && <span className="sr-only">{label}</span>}
-                </AnimatePresence>
-              </Link>
-            </motion.div>
-          </motion.div>
+          <Link
+            key={href}
+            href={href}
+            data-testid={testId}
+            aria-label={collapsed ? label : undefined}
+            title={collapsed ? label : undefined}
+            className={cn(
+              "group flex h-11 items-center gap-3 rounded-[8px] px-3 text-sm font-semibold transition-all duration-300 ease-out hover:scale-[1.02] active:scale-[0.98]",
+              collapsed && "w-11 justify-center gap-0 px-0",
+              active
+                ? "bg-primary text-primary-foreground shadow-md"
+                : "text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground"
+            )}
+          >
+            <Icon className="size-4 shrink-0 transition-transform duration-300 group-hover:scale-110" aria-hidden />
+            {!collapsed ? <span className="animate-subtle-slide-in">{label}</span> : <span className="sr-only">{label}</span>}
+          </Link>
         )
       })}
-    </motion.nav>
+    </nav>
   )
 }
 
@@ -116,13 +85,17 @@ function useCurrentUser() {
   useEffect(() => {
     const supabase = getBrowserSupabase()
     if (!supabase) return
-    supabase.auth.getUser().then(({ data }) => {
-      if (!data.user) return
-      setUser({
-        email: data.user.email ?? "",
-        avatarUrl: data.user.user_metadata?.avatar_url ?? null,
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        const user = data.session?.user
+        if (!user) return
+        setUser({
+          email: user.email ?? "",
+          avatarUrl: user.user_metadata?.avatar_url ?? null,
+        })
       })
-    })
+      .catch(() => {})
   }, [])
   return user
 }
@@ -267,18 +240,10 @@ export function DesktopAppSidebar({
           size="icon"
           aria-label={collapsed ? "Open sidebar" : "Close sidebar"}
           aria-expanded={!collapsed}
-          className="relative text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          className="relative text-muted-foreground transition-transform active:scale-90 hover:bg-accent hover:text-accent-foreground"
           onClick={onToggle}
-          render={
-            <motion.button
-              whileTap={{ scale: 0.85 }}
-              transition={{ type: "spring", stiffness: 400, damping: 17 }}
-            />
-          }
         >
-          <div className="flex items-center justify-center">
-            <Menu className="size-5" aria-hidden />
-          </div>
+          <Menu className="size-5" aria-hidden />
         </Button>
       </div>
       <div className={cn("mt-8 flex flex-1 flex-col", collapsed && "mt-6")}>

@@ -6,7 +6,6 @@ import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useEditorStore } from "@/lib/editor-store"
@@ -133,24 +132,24 @@ export function TextEditor() {
   }
 
   return (
-    <div data-editor-panel="text" data-testid="panel-text" className="grid gap-4 p-4">
+    <div data-editor-panel="text" data-testid="panel-text" className="grid gap-6 p-5">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Text</div>
-          <h2 className="mt-1 text-lg font-bold">{selectedElement.type === "text" ? "Selected text" : "Hero copy"}</h2>
+          <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Text</div>
+          <h2 className="mt-1 text-xl font-bold tracking-tight text-zinc-900 dark:text-white">{selectedElement.type === "text" ? "Selected text" : "Hero copy"}</h2>
         </div>
         <LanguageSwitcher />
       </header>
 
-      <Card className="gap-4 rounded-lg p-4">
+      <div className="grid gap-5 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
         <div className="grid gap-1">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Date badge</div>
-          <p className="text-xs leading-5 text-muted-foreground">Turn the flyer date badge on or off, then edit its text and style.</p>
+          <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Date badge</div>
+          <p className="-mt-1 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">Turn the flyer date badge on or off, then edit its text and style.</p>
         </div>
         <Toggle label="Date badge" checked={dateContainer.enabled} onChange={(enabled) => updateDateContainer({ enabled })} />
         {dateContainer.enabled ? (
           <>
-            <label className="grid gap-2 text-sm font-medium">
+            <label className="grid gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
               Date text
               <Input
                 aria-label="Date text"
@@ -159,11 +158,11 @@ export function TextEditor() {
                 onChange={(event) => updateDateContainer({ text: event.target.value })}
               />
             </label>
-            <div className="grid gap-4 rounded-lg border p-3">
-              <label className="grid gap-2 text-sm font-medium">
+            <div className="grid gap-4 rounded-xl border border-zinc-200 bg-white p-4 shadow-inner dark:border-white/[0.05] dark:bg-black/20">
+              <label className="grid gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                 Date position
                 <Select value={dateContainer.position} onValueChange={(position: any) => updateDateContainer({ position })}>
-                  <SelectTrigger data-testid="date-position-trigger" className="w-full h-9 bg-background">
+                  <SelectTrigger data-testid="date-position-trigger" className="h-9 w-full border-slate-200 bg-white text-slate-900 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] hover:bg-slate-50 focus:border-slate-400 focus:ring-slate-400 dark:border-white/10 dark:bg-black/40 dark:text-white dark:hover:bg-black/60 dark:focus:ring-white/20">
                     <SelectValue placeholder="Select position" />
                   </SelectTrigger>
                   <SelectContent>
@@ -215,15 +214,15 @@ export function TextEditor() {
             </div>
           </>
         ) : (
-          <p className="rounded-lg border border-dashed bg-muted/30 p-3 text-xs font-medium text-muted-foreground">
+          <p className="rounded-lg border border-dashed border-zinc-300 bg-white p-3 text-[11px] font-medium text-zinc-500 dark:border-white/10 dark:bg-white/[0.01]">
             Turn on Date badge to edit date style.
           </p>
         )}
-      </Card>
+      </div>
 
-      <Card className="gap-4 rounded-lg p-4">
+      <div className="grid gap-5 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
         {heroMode === "designed_image" ? (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium leading-5 text-amber-900">
+          <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-600 shadow-sm dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400 dark:shadow-[inset_0_1px_0_rgba(245,158,11,0.1)]">
             This hero image already contains designed text. Font controls apply only to editable overlays.
           </p>
         ) : null}
@@ -234,36 +233,36 @@ export function TextEditor() {
           </div>
         ) : null}
         {showHeadlineInput ? (
-          <label className="grid gap-2 text-sm font-medium">
+          <label className="grid gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
             Headline
             <Input value={copyValue("hero.headline", zones?.hero.headline ?? "")} onChange={(event) => updateCopy("hero.headline", event.target.value)} />
           </label>
         ) : null}
         {showSubheadlineInput ? (
-          <label className="grid gap-2 text-sm font-medium">
+          <label className="grid gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
             Subheadline
             <Input value={copyValue("hero.subheadline", zones?.hero.subheadline ?? "")} onChange={(event) => updateCopy("hero.subheadline", event.target.value)} />
           </label>
         ) : null}
-        <label className="grid gap-2 text-sm font-medium">
+        <label className="grid gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
           Footer terms
           <Input value={zones?.footer.customTermsText ?? ""} onChange={(event) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, customTermsText: event.target.value } }))} />
         </label>
         <div className="grid grid-cols-2 gap-2">
-          <Button type="button" variant="outline" onClick={() => clearCopy("hero.headline")}>
+          <Button type="button" variant="ghost" className="rounded-lg border border-slate-200/60 bg-white font-medium text-slate-600 transition-all hover:bg-slate-50 hover:text-slate-900 shadow-sm hover:shadow-md dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-white" onClick={() => clearCopy("hero.headline")}>
             Clear headline
           </Button>
-          <Button type="button" variant="outline" onClick={() => clearCopy("hero.subheadline")}>
+          <Button type="button" variant="ghost" className="rounded-lg border border-slate-200/60 bg-white font-medium text-slate-600 transition-all hover:bg-slate-50 hover:text-slate-900 shadow-sm hover:shadow-md dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-white" onClick={() => clearCopy("hero.subheadline")}>
             Clear subheadline
           </Button>
-          <Button type="button" variant="outline" onClick={resetTemplateCopy}>
+          <Button type="button" variant="ghost" className="col-span-2 rounded-lg border border-slate-200/60 bg-white font-medium text-slate-600 transition-all hover:bg-slate-50 hover:text-slate-900 shadow-sm hover:shadow-md dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-white" onClick={resetTemplateCopy}>
             Reset template copy
           </Button>
         </div>
-      </Card>
+      </div>
 
       {hasEditableHeroOverlay ? (
-        <Card className="gap-4 rounded-lg p-4">
+        <div className="grid gap-4 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
           <SegmentedToggle
             label="Font family"
             value={fontFamily}
@@ -290,7 +289,7 @@ export function TextEditor() {
           <SegmentedToggle label="Alignment" value={zones?.hero.textAlign ?? "left"} options={[{ label: "Left", value: "left" }, { label: "Center", value: "center" }, { label: "Right", value: "right" }]} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, textAlign: value } }))} />
           <LabeledSlider label="Letter spacing" min={0} max={8} value={letterSpacing} suffix="px" testId="slider-letter-spacing" onChange={(textLetterSpacing) => updateHeroTextStyle({ textLetterSpacing })} />
           <Toggle label="Text shadow" checked={shadow} onChange={(textShadow) => updateHeroTextStyle({ textShadow })} />
-        </Card>
+        </div>
       ) : null}
     </div>
   )

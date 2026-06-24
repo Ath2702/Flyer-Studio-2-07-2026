@@ -130,6 +130,7 @@ export function LabeledSlider({
         value={[displayValue]}
         disabled={disabled}
         tabIndex={disabled ? -1 : 0}
+        centerMarkPercent={min < resetValue && resetValue < max ? ((resetValue - min) / (max - min)) * 100 : undefined}
         onKeyDown={handleKeyDown}
         onValueChange={(next) => handleChange(firstValue(next))}
       />

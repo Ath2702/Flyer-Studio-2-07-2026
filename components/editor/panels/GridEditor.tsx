@@ -11,7 +11,6 @@ import { Toggle } from "@/components/editor/controls/Toggle"
 import { ColorField } from "@/components/editor/controls/ColorField"
 import { EditorControlSection, EditorSegmentedControl, EditorSliderControl, EditorToggleControl } from "@/components/editor/controls/EditorControls"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { DEFAULT_PRICING_SETTINGS, legacyPriceBadgeStyle, normalizePricingSettings } from "@/lib/discount"
 import { useEditorStore } from "@/lib/editor-store"
@@ -403,13 +402,13 @@ export function GridEditor() {
   }
 
   return (
-    <div data-editor-panel="grid" data-testid="panel-grid" className="grid gap-4 p-4">
+    <div data-editor-panel="grid" data-testid="panel-grid" className="grid gap-6 p-5">
       <header>
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Grid</div>
-        <h2 className="mt-1 text-lg font-bold">Product layout</h2>
+        <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Grid</div>
+        <h2 className="mt-1 text-xl font-bold tracking-tight text-zinc-900 dark:text-white">Product layout</h2>
       </header>
       <LoadBasketControl />
-      <Card className="gap-4 rounded-lg p-4">
+      <div className="grid gap-5 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
         <SegmentedToggle<PaperSize> label="Paper size" value={paperSize} options={[{ label: "A5", value: "A5" }, { label: "A4", value: "A4" }, { label: "A3", value: "A3" }, { label: "Social", value: "Social" }]} testIdPrefix="paper" onChange={setPaperSize} />
         <Toggle label="Enable Grid Edit Mode" checked={isGridEditing} onChange={setGridEditing} />
         <div className="grid gap-1.5">
@@ -434,18 +433,38 @@ export function GridEditor() {
             const shown = total > 0 ? Math.min(cap, total) : cap
             const hidden = Math.max(0, total - cap)
             return (
-              <p data-testid="grid-style-hint" className="text-xs text-muted-foreground">
+              <p data-testid="grid-style-hint" className="text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
                 This layout shows {shown} products.
                 {hidden > 0 ? ` ${hidden} ${hidden === 1 ? "product is" : "products are"} hidden but saved.` : ""}
               </p>
             )
           })()}
         </div>
-        <SegmentedToggle<Columns> label="Product grid columns" value={zones?.productGrid.columns ?? "auto"} options={[{ label: "2", value: 2 }, { label: "3", value: 3 }, { label: "4", value: 4 }, { label: "5", value: 5 }, { label: "Auto", value: "auto" }]} testIdPrefix="columns" onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, columns: value } }))} />
-        <label className="grid gap-2 text-sm font-medium">
+        <SegmentedToggle<Columns>
+          label="Product grid columns"
+          value={zones?.productGrid.columns ?? "auto"}
+          options={[{ label: "2", value: 2 }, { label: "3", value: 3 }, { label: "4", value: 4 }, { label: "5", value: 5 }, { label: "Auto", value: "auto" }]}
+          testIdPrefix="columns"
+          onChange={(value) => {
+            updateZones((oldZones) => ({
+              ...oldZones,
+              productGrid: {
+                ...oldZones.productGrid,
+                columns: value,
+                grid_layout: undefined,
+                gridLayoutType: oldZones.productGrid.gridLayoutType?.startsWith("uniform")
+                  ? oldZones.productGrid.gridLayoutType
+                  : "uniform_5x3",
+              }
+            }))
+            // Clear custom layouts so the CSS grid takes over and flows them into the new column count
+            setProductStates(productStates.map((state) => ({ ...state, layout: undefined })))
+          }}
+        />
+        <label className="grid gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
           Product count
           <input
-            className="h-8 rounded-lg border bg-background px-2"
+            className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-zinc-900 shadow-sm focus-visible:border-zinc-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 dark:border-white/10 dark:bg-black/20 dark:text-white dark:shadow-inner dark:focus-visible:border-white/20 dark:focus-visible:ring-white/20"
             type="number"
             min={1}
             max={30}
@@ -453,12 +472,12 @@ export function GridEditor() {
             onChange={(event) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, productCount: Number(event.target.value) } }))}
           />
         </label>
-      </Card>
+      </div>
       <QuickGridLayouts activeLayoutId={activeQuickLayout} productCount={productSlotCount || 15} onApply={applyQuickLayout} />
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-[#00AEEF]/25 bg-[#00AEEF]/10 px-3 py-2 text-xs font-semibold text-[#2D3340]">
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/20 bg-sky-500/10 px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-sky-400 shadow-inner">
         <span data-testid="applied-quick-layout-label">Applied: {activeQuickLayoutLabel}</span>
           {canUndoQuickLayout ? (
-            <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={undoLastQuickLayout}>
+            <Button type="button" variant="ghost" size="sm" className="h-7 rounded-md bg-sky-500/10 px-2.5 text-[10px] text-sky-600 hover:bg-sky-500/20 hover:text-sky-700 dark:bg-white/[0.05] dark:text-sky-300 dark:hover:bg-white/10 dark:hover:text-white" onClick={undoLastQuickLayout}>
               Undo last layout
             </Button>
           ) : null}
@@ -522,10 +541,10 @@ export function GridEditor() {
         <EditorSliderControl label="MRP badge size" min={-20} max={40} value={pricingSettings.mrp_badge_size} suffix="%" testId="slider-mrp-badge-size" onChange={(mrp_badge_size) => updatePricingSettings({ mrp_badge_size })} />
         <EditorSliderControl label="Offer badge size" min={-20} max={40} value={pricingSettings.offer_badge_size} suffix="%" testId="slider-offer-badge-size" onChange={(offer_badge_size) => updatePricingSettings({ offer_badge_size })} />
       </EditorControlSection>
-      <Card className="gap-4 rounded-lg p-4">
-        <div className="grid gap-2 rounded-[8px] border p-3">
-          <div className="text-sm font-bold">Card Background (All)</div>
-          <p className="text-xs text-muted-foreground">Changes background color of every product card</p>
+      <div className="grid gap-5 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
+        <div className="grid gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-inner dark:border-white/[0.05] dark:bg-black/20">
+          <div className="text-[13px] font-bold text-zinc-900 dark:text-white">Card Background (All)</div>
+          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Changes background color of every product card</p>
           <SmoothCardBackgroundField
             value={zones?.productGrid.globalCardBackground ?? "#FFFFFF"}
             baselineZones={zones}
@@ -535,7 +554,8 @@ export function GridEditor() {
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant="ghost"
+            className="mt-1 rounded-lg border border-slate-200/60 bg-white font-medium text-slate-600 transition-all hover:bg-slate-50 hover:text-slate-900 shadow-sm hover:shadow-md dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-white"
             onClick={() => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, globalCardBackground: "#FFFFFF" } }))}
           >
             Reset to white
@@ -547,19 +567,19 @@ export function GridEditor() {
         <LabeledSlider label="Product image scale" min={0.75} max={1.45} step={0.05} value={zones?.productGrid.imageScale ?? 1} testId="slider-product-image-scale" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, imageScale: value } }))} />
         <SegmentedToggle<VisibleBadgeStyle> label="Legacy price style" value={badgeStyle} options={[{ label: "Retail", value: "standard_retail" }, { label: "Classic", value: "classic_price_badge" }]} testIdPrefix="price-badge" onChange={(value) => updatePricingSettings({ price_tag_style: value === "classic_price_badge" ? "classic_red" : "mrp_sale_save" })} />
         <Toggle label="Show product name" checked={Boolean(zones?.productGrid.showProductName)} onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, showProductName: checked } }))} />
-      </Card>
-      <Card className="gap-3 rounded-lg p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Quick controls</div>
-        <div className="grid grid-cols-2 items-stretch gap-2">
-          <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs leading-tight" onClick={() => setGridEditing(!isGridEditing)}>
+      </div>
+      <div className="grid gap-4 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
+        <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Quick controls</div>
+        <div className="grid grid-cols-2 items-stretch gap-3">
+          <Button type="button" variant="ghost" className="h-auto min-h-10 w-full min-w-0 whitespace-normal rounded-lg border border-zinc-200/60 bg-white px-3 py-2 text-center text-xs font-medium leading-tight text-zinc-600 transition-all hover:bg-zinc-100 hover:text-zinc-900 dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-white" onClick={() => setGridEditing(!isGridEditing)}>
             {isGridEditing ? "Finish Grid Edit Mode" : "Enable Grid Edit Mode"}
           </Button>
-          <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs leading-tight" onClick={resetUniformGrid}>Reset to Uniform 5x3 Grid</Button>
-          <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs leading-tight" onClick={compactGrid}>Compact Grid</Button>
-          <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs leading-tight" onClick={makeSelectedLarger} disabled={selectedElement.type !== "product"}>Make Selected Larger</Button>
-          <Button type="button" variant="outline" className="col-span-2 h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs leading-tight" onClick={makeSelectedNormal} disabled={selectedElement.type !== "product"}>Make Selected Normal</Button>
+          <Button type="button" variant="ghost" className="h-auto min-h-10 w-full min-w-0 whitespace-normal rounded-lg border border-zinc-200/60 bg-white px-3 py-2 text-center text-xs font-medium leading-tight text-zinc-600 transition-all hover:bg-zinc-100 hover:text-zinc-900 dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-white" onClick={resetUniformGrid}>Reset to Uniform 5x3</Button>
+          <Button type="button" variant="ghost" className="h-auto min-h-10 w-full min-w-0 whitespace-normal rounded-lg border border-zinc-200/60 bg-white px-3 py-2 text-center text-xs font-medium leading-tight text-zinc-600 transition-all hover:bg-zinc-100 hover:text-zinc-900 dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-white" onClick={compactGrid}>Compact Grid</Button>
+          <Button type="button" variant="ghost" className="h-auto min-h-10 w-full min-w-0 whitespace-normal rounded-lg border border-zinc-200/60 bg-white px-3 py-2 text-center text-xs font-medium leading-tight text-zinc-600 transition-all hover:bg-zinc-100 hover:text-zinc-900 dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-white" onClick={makeSelectedLarger} disabled={selectedElement.type !== "product"}>Make Selected Larger</Button>
+          <Button type="button" variant="ghost" className="col-span-2 h-auto min-h-10 w-full min-w-0 whitespace-normal rounded-lg border border-zinc-200/60 bg-white px-3 py-2 text-center text-xs font-medium leading-tight text-zinc-600 transition-all hover:bg-zinc-100 hover:text-zinc-900 dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-white" onClick={makeSelectedNormal} disabled={selectedElement.type !== "product"}>Make Selected Normal</Button>
         </div>
-      </Card>
+      </div>
     </div>
   )
 }

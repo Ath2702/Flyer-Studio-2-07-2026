@@ -216,6 +216,19 @@ export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps 
     gap: grid?.cardSpacing ?? 6,
   }), [columns, grid?.cardSpacing, gridSize.height, gridSize.width, rows])
 
+  const mixedPreset = useMemo(() => getMixedPreset(grid?.gridLayoutType), [grid?.gridLayoutType])
+
+  const mixedMetrics = useMemo(() => {
+    if (!mixedPreset) return null
+    return createGridMetrics({
+      width: gridSize.width,
+      height: gridSize.height,
+      columns: mixedPreset.columns,
+      rows: mixedPreset.rows,
+      gap: grid?.cardSpacing ?? 6,
+    })
+  }, [grid?.cardSpacing, gridSize.height, gridSize.width, mixedPreset])
+
   const activeGridLayout = useMemo(() => {
     const layout = grid?.grid_layout
     if (!layout) return null
@@ -246,10 +259,20 @@ export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps 
     const rawState = stateByProductId.get(productId)
     const state = rawState && baseProduct ? normalizeProductControls(rawState, baseProduct) : rawState
     const quickCell = quickCellBySlot.get(index)
-    const layout = quickCell
+    let layout = quickCell
       ? normalizedCellToLayout(quickCell, metrics, activeGridLayout?.columns ?? columns, activeGridLayout?.rows ?? rows)
       : normalizeLayout(state?.layout, index, metrics)
-    const sizeVariant = quickCell ? getCardSizeKind(quickCell) : undefined
+    let sizeVariant = quickCell ? getCardSizeKind(quickCell) : undefined
+
+    if (mixedPreset && mixedMetrics) {
+      const spec = mixedPreset.slots.find((s) => s.slot === index)
+      if (spec) {
+        layout = cellToLayout(mixedMetrics, { col: spec.col, row: spec.row, col_span: spec.colSpan, row_span: spec.rowSpan })
+        sizeVariant = slotSize(spec)
+      } else {
+        layout = normalizeLayout(undefined, index, mixedMetrics)
+      }
+    }
 
     if (!baseProduct || state?.removed_from_flyer || state?.hidden) {
       return {
@@ -292,9 +315,6 @@ export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps 
   if (!grid) return null
 
   const productGrid = grid
-  // Mixed layouts (mosaic/hero) render via a span-based CSS grid and take
-  // precedence over the uniform / custom-drag paths below.
-  const mixedPreset = getMixedPreset(grid.gridLayoutType)
   const snapX = metrics.cellWidth + metrics.gap
   const snapY = metrics.cellHeight + metrics.gap
   const editingEntry = editingProductId ? productEntries.find((entry) => entry.productId === editingProductId) : undefined
@@ -688,45 +708,6 @@ export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps 
     )
   }
 
-  // Span-based CSS grid for mosaic / hero layouts. Only the first N products
-  // (preset slot count) are shown; the rest stay in productIds (preserved, just
-  // not rendered) so switching back to a uniform layout restores them.
-  function renderMixedGrid(preset: MixedGridPreset) {
-    const slotByIndex = new Map(preset.slots.map((slot) => [slot.slot, slot]))
-    const visible = slotEntries.filter((entry) => slotByIndex.has(entry.slotIndex))
-    return (
-      <div
-        data-testid="mixed-grid"
-        data-layout-type={preset.type}
-        className="grid h-full min-h-0 transition-all duration-700 ease-in-out"
-        style={{
-          gridTemplateColumns: `repeat(${preset.columns}, minmax(0, 1fr))`,
-          gridTemplateRows: `repeat(${preset.rows}, minmax(0, 1fr))`,
-          gap: productGrid.cardSpacing,
-        }}
-      >
-        {visible.map((entry) => {
-          const slot = slotByIndex.get(entry.slotIndex)
-          if (!slot) return null
-          return (
-            <div
-              key={entry.key}
-              className="relative min-h-0 min-w-0 transition-all duration-700 ease-in-out"
-              style={{
-                gridColumn: `${slot.col + 1} / span ${slot.colSpan}`,
-                gridRow: `${slot.row + 1} / span ${slot.rowSpan}`,
-              }}
-              onMouseEnter={() => entry.kind === "product" && setHoveredProduct(entry.productId)}
-              onMouseLeave={() => entry.kind === "product" && setHoveredProduct(null)}
-            >
-              {renderSlotContent(entry, slotSize(slot))}
-            </div>
-          )
-        })}
-      </div>
-    )
-  }
-
   function renderSlotContent(entry: ProductSlotEntry, sizeVariant: ProductCardSize = "medium") {
     if (entry.kind === "empty") {
       return <AddProductSlot slotIndex={entry.slotIndex} compact={slotEntries.length > 10} onAdd={setSelectorSlotIndex} />
@@ -737,35 +718,21 @@ export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps 
 
   function renderAbsoluteSlot(entry: ProductSlotEntry, withRnd: boolean) {
     const layout = entry.kind === "product" ? liveLayouts[entry.productId] ?? entry.layout : entry.layout
-    const content = (
-      <div
-        className="relative h-full"
-        style={{ paddingBlock: `${Math.max(0, 1 - (grid?.cardHeightScale ?? 1)) * 12}px` }}
-        onMouseEnter={() => entry.kind === "product" && setHoveredProduct(entry.productId)}
-        onMouseLeave={() => entry.kind === "product" && setHoveredProduct(null)}
-      >
-        {renderSlotContent(entry, entry.sizeVariant ?? "medium")}
-      </div>
-    )
+    const paddingStyle = { paddingBlock: `${Math.max(0, 1 - (grid?.cardHeightScale ?? 1)) * 12}px` }
 
     if (entry.kind !== "product" || !withRnd) {
-      const slotStyle = entry.cell
-        ? {
-            left: `${entry.cell.x * 100}%`,
-            top: `${entry.cell.y * 100}%`,
-            width: `${entry.cell.w * 100}%`,
-            height: `${entry.cell.h * 100}%`,
-          }
-        : { transform: `translate(${layout.x}px, ${layout.y}px)`, width: layout.w, height: layout.h }
+      const slotStyle = { ...paddingStyle, transform: `translate(${layout.x}px, ${layout.y}px)`, width: layout.w, height: layout.h }
 
       return (
         <div
           key={entry.key}
           data-testid={`quick-layout-slot-${entry.slotIndex}`}
-          className="product-card-layout absolute"
+          className="product-card-layout absolute transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)]"
           style={slotStyle}
+          onMouseEnter={() => entry.kind === "product" && setHoveredProduct(entry.productId)}
+          onMouseLeave={() => entry.kind === "product" && setHoveredProduct(null)}
         >
-          {content}
+          {renderSlotContent(entry, entry.sizeVariant ?? "medium")}
         </div>
       )
     }
@@ -821,7 +788,9 @@ export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps 
           handleResizeStop(entry.productId, ref.offsetWidth, ref.offsetHeight, position.x, position.y)
         }}
       >
-        {content}
+        <div className="relative h-full w-full" style={paddingStyle}>
+          {renderSlotContent(entry, entry.sizeVariant ?? "medium")}
+        </div>
       </Rnd>
     )
   }
@@ -840,34 +809,10 @@ export function ProductGridZone({ showWatermark = false }: ProductGridZoneProps 
         onMouseLeave={() => setHovered(false)}
       >
         <div ref={gridAreaRef} className="relative h-full min-h-0 overflow-hidden">
-        {activeGridLayout ? (
-          slotEntries.map((entry) => renderAbsoluteSlot(entry, isGridEditing))
-        ) : mixedPreset ? (
-            renderMixedGrid(mixedPreset)
-          ) : isGridEditing || hasCustomLayouts ? (
-            slotEntries.map((entry) => renderAbsoluteSlot(entry, isGridEditing))
-          ) : (
-            <div
-              className="grid h-full min-h-0"
-              style={{
-                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-                gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
-                gridAutoRows: "minmax(0, 1fr)",
-                gap: grid.cardSpacing,
-              }}
-            >
-              {slotEntries.map((entry) => (
-                <div
-                  key={entry.key}
-                  className="relative min-h-0 min-w-0"
-                  onMouseEnter={() => entry.kind === "product" && setHoveredProduct(entry.productId)}
-                  onMouseLeave={() => entry.kind === "product" && setHoveredProduct(null)}
-                >
-                  {renderSlotContent(entry)}
-                </div>
-              ))}
-            </div>
-          )}
+        {slotEntries.map((entry) => {
+          if (mixedPreset && !mixedPreset.slots.some((s) => s.slot === entry.slotIndex)) return null;
+          return renderAbsoluteSlot(entry, isGridEditing)
+        })}
           <FlyerWatermark visible={showWatermark} />
         </div>
         <SelectionOutline label="Product Grid" active={isGridEditing && selectedElement.type === "grid"} hovered={isGridEditing && hovered && selectedElement.type !== "product"} />

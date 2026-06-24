@@ -87,6 +87,7 @@ function LabeledSlider({
   absolute?: boolean
   onChange: (value: number) => void
 }) {
+  const hasCenter = min < 0 && max > 0 && Math.abs(min) === max
   return (
     <div className="grid gap-1.5">
       <div className="flex items-center justify-between gap-2 whitespace-nowrap text-sm font-semibold text-foreground">
@@ -95,12 +96,23 @@ function LabeledSlider({
           {absolute ? `${value}${suffix}` : valueLabel(value, suffix)}
         </span>
       </div>
-      <Slider min={min} max={max} step={step} value={[value]} onValueChange={(next) => onChange(sliderValue(next))} />
+      <div className="relative flex items-center py-1">
+        {hasCenter && (
+          <div className="pointer-events-none absolute left-1/2 top-1/2 z-0 h-3 w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-zinc-300 dark:bg-zinc-600" />
+        )}
+        <Slider className="relative z-10 flex-1" min={min} max={max} step={step} value={[value]} onValueChange={(next) => onChange(sliderValue(next))} />
+      </div>
       {ticks ? (
         <div className="flex justify-between text-[10px] font-medium text-muted-foreground">
           <span>{ticks[0]}</span>
           <span>{ticks[1]}</span>
           <span>{ticks[2]}</span>
+        </div>
+      ) : hasCenter ? (
+        <div className="flex justify-between text-[10px] font-medium text-muted-foreground">
+          <span>{min}{suffix}</span>
+          <span>0{suffix}</span>
+          <span>+{max}{suffix}</span>
         </div>
       ) : null}
       {helper ? <p className="text-xs text-muted-foreground">{helper}</p> : null}

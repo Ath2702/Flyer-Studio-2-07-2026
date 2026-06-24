@@ -12,7 +12,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const devPreview = process.env.NEXT_PUBLIC_DEV_PREVIEW === "1"
 
   if (!devPreview) {
-    const supabase = getServerSupabase()
+    const supabase = await getServerSupabase()
 
     if (!supabase) {
       redirect("/login")

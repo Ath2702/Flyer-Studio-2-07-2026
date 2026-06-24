@@ -5,7 +5,7 @@ import { memo } from "react"
 import { SafeProductImage } from "@/components/common/SafeProductImage"
 import { clampPriceBlockPosition, formatInr, getOfferBadgeLabel } from "@/lib/discount"
 import type { Lang, OfferBadgeType, PriceTagStyle, ProductCardSize, ProductState } from "@/lib/types"
-import { cn } from "@/lib/utils"
+import { cn, getContrastTextColor } from "@/lib/utils"
 
 type PricingStyle = PriceTagStyle | NonNullable<ProductState["pricing_container_style"]>
 
@@ -162,6 +162,7 @@ function ProductCardComponent({
   const imageTransform = `translate(${imageOffsetX}%, ${imageOffsetY}%) scale(${effectiveImageScale})`
   const compact = resolvedStyle === "minimal"
   const cardBg = cardTransparent ? "transparent" : cardBackground
+  const textColor = getContrastTextColor(cardBg)
   const NAME_STRIP_HEIGHT = 44 // px; reserved at bottom of card so image area never shrinks when price toggles
   const priceStackTop = PRICE_STACK_TOP_BY_VARIANT[sizeVariant] ?? PRICE_STACK_TOP_BY_VARIANT.medium
   const showNameStrip = showName && Boolean(name)
@@ -208,11 +209,12 @@ function ProductCardComponent({
     // Square the price block's top-left corner only when a yellow MRP tab sits above it.
     const priceRadius = mrpTab ? "0 4px 4px 4px" : "4px"
     const priceBg = resolvedStyle === "minimal" ? "#2D3340" : badgeColor
+    const priceTextColor = getContrastTextColor(priceBg)
 
     const priceContent = hasSalePrice ? (
       <div
-        className="inline-flex flex-col items-center text-center text-white"
-        style={{ background: priceBg, borderRadius: priceRadius, padding: "2px 8px", minWidth: 44, boxShadow: "0 2px 6px rgba(0,0,0,0.13)" }}
+        className="inline-flex flex-col items-center text-center"
+        style={{ background: priceBg, color: priceTextColor, borderRadius: priceRadius, padding: "2px 8px", minWidth: 44, boxShadow: "0 2px 6px rgba(0,0,0,0.13)" }}
       >
         <span data-testid="price" className="whitespace-nowrap font-black leading-none" style={{ fontSize: priceFontSize }}>
           {formatInr(sale_price)}
@@ -227,15 +229,23 @@ function ProductCardComponent({
       // Editor-only placeholder price block. Exports hide [data-editor-only].
       <div
         data-editor-only="true"
-        className="inline-flex items-center justify-center text-center font-black leading-none text-white"
-        style={{ background: priceBg, borderRadius: priceRadius, padding: "2px 8px", minWidth: 44, boxShadow: "0 2px 6px rgba(0,0,0,0.13)", fontSize: priceFontSize }}
+        className="inline-flex items-center justify-center text-center font-black leading-none"
+        style={{ background: priceBg, color: priceTextColor, borderRadius: priceRadius, padding: "2px 8px", minWidth: 44, boxShadow: "0 2px 6px rgba(0,0,0,0.13)", fontSize: priceFontSize }}
       >
         ₹—
       </div>
     )
 
     return (
-      <div data-testid="price-strip" className="inline-flex flex-col items-center leading-none" style={{ transform: `scale(${priceScale})`, transformOrigin: "left top" }}>
+      <div 
+        data-testid="price-block" 
+        className="pointer-events-none absolute z-30 inline-flex flex-col items-center leading-none max-w-[72%]" 
+        style={{ 
+          ...priceBlockStyle,
+          transform: `scale(${priceScale}) ${priceBlockStyle.transform || ""}`, 
+          transformOrigin: "left top" 
+        }}
+      >
         {mrpTab}
         {priceContent}
       </div>
@@ -250,9 +260,10 @@ function ProductCardComponent({
     return (
       <div
         data-testid="offer-badge"
-        className="absolute right-2 top-2 z-30 flex flex-col items-center justify-center rounded-full text-center font-black uppercase text-white"
+        className="pointer-events-none absolute right-2 top-2 z-30 flex flex-col items-center justify-center rounded-full text-center font-black uppercase"
         style={{
           background: offerBadgeBg,
+          color: getContrastTextColor(offerBadgeBg),
           right: 8,
           top: 8,
           width: dim,
@@ -289,6 +300,7 @@ function ProductCardComponent({
         background: cardBg,
         borderRadius: cardRadius,
         borderColor,
+        color: textColor,
       }}
       onClick={(event) => {
         event.stopPropagation()
@@ -311,10 +323,10 @@ function ProductCardComponent({
 
       {/* Price + MRP layer (z-30): floating tag over the image, top-left. pointer-events-none so the
           hover edit overlay (z-40) is never blocked. Never shrinks the image area. */}
-      <div data-testid="price-block" className="pointer-events-none absolute z-30 max-w-[72%]" style={priceBlockStyle}>{renderPriceStrip()}</div>
+      {renderPriceStrip()}
 
       {/* Offer badge layer (z-30): absolute top-right, non-blocking. */}
-      <div className="pointer-events-none">{renderOfferBadge()}</div>
+      {renderOfferBadge()}
 
       {/* Name strip: absolute bottom. */}
       {showNameStrip ? (

@@ -9,7 +9,6 @@ import { LogoPositionControl, nearestLegacyLogoPosition } from "@/components/edi
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { saveLocalImage } from "@/lib/image-storage"
 import { getStoreProfile, saveStoreProfile, useStoreProfile, type StoreProfile } from "@/lib/store-profile"
@@ -50,46 +49,46 @@ export function StoreEditor() {
   }
 
   return (
-    <div data-editor-panel="store" data-testid="panel-store" className="grid gap-4 p-4">
+    <div data-editor-panel="store" data-testid="panel-store" className="grid gap-6 p-5">
       <header>
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Store</div>
-        <h2 className="mt-1 text-lg font-bold">Footer store details</h2>
+        <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Store</div>
+        <h2 className="mt-1 text-xl font-bold tracking-tight text-zinc-900 dark:text-white">Footer store details</h2>
       </header>
-      <Card className="gap-4 rounded-lg p-4">
+      <div className="grid gap-5 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
         <div className="grid gap-3">
-          <div className="text-sm font-medium">Your Store Logo</div>
+          <div className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Your Store Logo</div>
           <div className="flex items-center gap-3">
             <LogoBadge logo_url={draft.logo_url} variant="footer" size="small" show_placeholder />
-            <div className="grid min-w-0 flex-1 gap-2">
-              <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90">
+            <div className="grid min-w-0 flex-1 gap-2.5">
+              <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg bg-white px-4 text-[13px] font-bold text-slate-900 shadow-sm ring-1 ring-slate-200 transition-all hover:bg-slate-50 hover:shadow-md dark:bg-zinc-100 dark:shadow-[0_0_15px_rgba(255,255,255,0.1)] dark:ring-0 dark:hover:bg-white dark:hover:shadow-[0_0_20px_rgba(255,255,255,0.2)]">
                 <Upload className="size-4" /> Upload/Replace Logo
                 <input type="file" accept="image/*" className="hidden" onChange={(event) => void uploadLogo(event)} />
               </label>
-              <Button type="button" variant="outline" size="sm" onClick={removeLogo} disabled={!draft.logo_url}>
-                <Trash2 /> Remove Logo
+              <Button type="button" variant="ghost" size="sm" className="rounded-lg border border-zinc-200/60 bg-white text-[13px] text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:border-0 dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white" onClick={removeLogo} disabled={!draft.logo_url}>
+                <Trash2 className="mr-1.5 size-4" /> Remove Logo
               </Button>
             </div>
           </div>
         </div>
-        <label className="grid gap-2 text-sm font-medium">
+        <label className="grid gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
           Store name
           <Input value={draft.name} onChange={(event) => update("name", event.target.value)} />
         </label>
-        <label className="grid gap-2 text-sm font-medium">
+        <label className="grid gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
           Address
           <Input value={draft.address} onChange={(event) => update("address", event.target.value)} />
         </label>
-        <label className="grid gap-2 text-sm font-medium">
+        <label className="grid gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
           Phone
           <Input value={draft.phone ?? ""} onChange={(event) => update("phone", event.target.value)} />
         </label>
-        <label className="grid gap-2 text-sm font-medium">
+        <label className="grid gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
           WhatsApp number
           <Input value={draft.whatsapp_number} onChange={(event) => update("whatsapp_number", event.target.value)} />
         </label>
-      </Card>
-      <Card className="gap-3 rounded-lg p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Your Store Logo Placement</div>
+      </div>
+      <div className="grid gap-4 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
+        <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Your Store Logo Placement</div>
         <Toggle
           label="Show logo on hero"
           checked={Boolean(zones?.hero.show_logo_placeholder ?? zones?.hero.logoVisible)}
@@ -133,15 +132,15 @@ export function StoreEditor() {
           ]}
           onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, logo_size: value, logoSize: value } }))}
         />
-      </Card>
-      <Card className="gap-3 rounded-lg p-4">
+      </div>
+      <div className="grid gap-4 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
         <Toggle label="Footer visible" checked={true} onChange={() => undefined} />
         <Toggle label="Social icons visible" checked={Boolean(zones?.footer.socialIconsVisible)} onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, socialIconsVisible: checked } }))} />
         <Toggle label="QR / Google Maps placeholder visible" checked={Boolean(zones?.footer.qrVisible)} onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, qrVisible: checked } }))} />
-        <Button type="button" onClick={() => saveStoreProfile(draft)}>
+        <Button type="button" variant="ghost" className="mt-2 w-full rounded-lg border border-zinc-300 bg-white font-bold text-zinc-700 shadow-sm transition-all hover:bg-zinc-100 hover:text-zinc-900 dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:shadow-none dark:hover:bg-white/[0.05] dark:hover:text-white" onClick={() => saveStoreProfile(draft)}>
           Save store settings
         </Button>
-      </Card>
+      </div>
     </div>
   )
 }

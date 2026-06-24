@@ -33,7 +33,40 @@ describe("inventory bulk-insert route", () => {
     })
   }
 
-  it("returns image matches without touching Supabase when store_id is omitted", async () => {
+  function authedClient(opts: { user: { id: string } | null; store?: unknown; upsert?: ReturnType<typeof vi.fn> }) {
+    const upsert = opts.upsert ?? vi.fn(async () => ({ error: null }))
+    const storesQuery = {
+      select: vi.fn(() => storesQuery),
+      eq: vi.fn(() => storesQuery),
+      maybeSingle: vi.fn(async () => ({ data: opts.store ?? null, error: null })),
+    }
+    const from = vi.fn((table: string) => (table === "stores" ? storesQuery : { upsert }))
+    return {
+      client: {
+        auth: { getUser: vi.fn(async () => ({ data: { user: opts.user } })) },
+        from,
+      },
+      upsert,
+      storesQuery,
+      from,
+    }
+  }
+
+  it("rejects unauthenticated match-only requests (no store_id)", async () => {
+    const { client, upsert } = authedClient({ user: null })
+    supabaseMocks.getServerSupabase.mockReturnValue(client)
+
+    const response = await POST(requestBody({ products: [{ name: "Tomato", sku: "TOM-1" }] }))
+
+    expect(response.status).toBe(401)
+    await expect(response.json()).resolves.toEqual({ error: "Not authenticated" })
+    expect(upsert).not.toHaveBeenCalled()
+  })
+
+  it("returns image matches for an authenticated user without writing when store_id is omitted", async () => {
+    const { client, upsert, from } = authedClient({ user: { id: "user-1" } })
+    supabaseMocks.getServerSupabase.mockReturnValue(client)
+
     const response = await POST(requestBody({ products: [{ name: "Tomato", sku: "TOM-1" }] }))
 
     expect(response.status).toBe(200)
@@ -42,16 +75,13 @@ describe("inventory bulk-insert route", () => {
       image_matched: 1,
       needing_review: 0,
     })
-    expect(supabaseMocks.getServerSupabase).not.toHaveBeenCalled()
+    expect(from).not.toHaveBeenCalledWith("products")
+    expect(upsert).not.toHaveBeenCalled()
   })
 
   it("rejects store writes when the request is not authenticated", async () => {
-    const upsert = vi.fn(async () => ({ error: null }))
-    const from = vi.fn(() => ({ upsert }))
-    supabaseMocks.getServerSupabase.mockReturnValue({
-      auth: { getUser: vi.fn(async () => ({ data: { user: null } })) },
-      from,
-    })
+    const { client, upsert } = authedClient({ user: null })
+    supabaseMocks.getServerSupabase.mockReturnValue(client)
 
     const response = await POST(requestBody({ store_id: "store-1", products: [{ name: "Tomato" }] }))
 
@@ -61,17 +91,8 @@ describe("inventory bulk-insert route", () => {
   })
 
   it("upserts products only after confirming the store belongs to the current user", async () => {
-    const upsert = vi.fn(async () => ({ error: null }))
-    const storesQuery = {
-      select: vi.fn(() => storesQuery),
-      eq: vi.fn(() => storesQuery),
-      maybeSingle: vi.fn(async () => ({ data: { id: "store-1" }, error: null })),
-    }
-    const from = vi.fn((table: string) => (table === "stores" ? storesQuery : { upsert }))
-    supabaseMocks.getServerSupabase.mockReturnValue({
-      auth: { getUser: vi.fn(async () => ({ data: { user: { id: "user-1" } } })) },
-      from,
-    })
+    const { client, upsert, storesQuery, from } = authedClient({ user: { id: "user-1" }, store: { id: "store-1" } })
+    supabaseMocks.getServerSupabase.mockReturnValue(client)
 
     const response = await POST(
       requestBody({
@@ -117,17 +138,8 @@ describe("inventory bulk-insert route", () => {
   })
 
   it("does not upsert when store_id is not owned by the current user", async () => {
-    const upsert = vi.fn(async () => ({ error: null }))
-    const storesQuery = {
-      select: vi.fn(() => storesQuery),
-      eq: vi.fn(() => storesQuery),
-      maybeSingle: vi.fn(async () => ({ data: null, error: null })),
-    }
-    const from = vi.fn((table: string) => (table === "stores" ? storesQuery : { upsert }))
-    supabaseMocks.getServerSupabase.mockReturnValue({
-      auth: { getUser: vi.fn(async () => ({ data: { user: { id: "user-1" } } })) },
-      from,
-    })
+    const { client, upsert } = authedClient({ user: { id: "user-1" }, store: null })
+    supabaseMocks.getServerSupabase.mockReturnValue(client)
 
     const response = await POST(requestBody({ store_id: "store-2", products: [{ name: "Tomato" }] }))
 

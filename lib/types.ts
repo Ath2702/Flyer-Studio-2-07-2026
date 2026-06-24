@@ -42,8 +42,13 @@ export interface PricingSettings {
   }
 }
 
+export type DateBadgeMode = "preset" | "range" | "custom"
+export type DateBadgePreset = "today" | "weekend" | "week"
+
 export interface DateContainerSettings {
   enabled: boolean
+  // Rendered string (single source of truth for display + export). Kept in sync
+  // from the structured fields below so old flyers (text-only) still render.
   text: string
   position: "bottom-center" | "bottom-left" | "bottom-right" | "top-right"
   background_color: string
@@ -51,6 +56,16 @@ export interface DateContainerSettings {
   radius: number
   opacity: number
   font_size: number
+  // Structured date controls (optional → backwards compatible with old flyers).
+  mode?: DateBadgeMode
+  preset?: DateBadgePreset
+  start_date?: string // ISO yyyy-mm-dd
+  end_date?: string // ISO yyyy-mm-dd
+  // Advanced manual label; when set it overrides the generated text.
+  text_override?: string
+  // When true the user picked an explicit color; otherwise the flyer palette wins.
+  background_color_override?: boolean
+  text_color_override?: boolean
 }
 
 export interface TemplateStyle {
@@ -119,6 +134,7 @@ export interface FlyerZones {
   language: Lang
   copyOverrides: Record<string, string>
   templateSlug?: string
+  style_json?: TemplateStyle | object
   pricing_settings?: PricingSettings
   store_overrides?: {
     logo_url?: string | null
@@ -428,7 +444,7 @@ export interface TemplateDefinition {
     accent: string
   }
   style: TemplateStyle
-  style_json?: TemplateStyle
+  style_json?: TemplateStyle | object
   hero_mode: HeroRenderMode
   show_logo_placeholder: boolean
   show_headline_overlay: boolean

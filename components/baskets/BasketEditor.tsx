@@ -172,21 +172,31 @@ export function BasketEditor({
     const unit = item.unit.trim() || null
     if (!validSale && !validMrp && !unit) return
 
-    const { updated, created } = rememberPriceToInventory({
-      image_bank_id: item.image_bank_id,
-      name,
-      sale_price: validSale ? sale : null,
-      mrp: validMrp ? mrp : null,
-      unit,
-      image_url: item.image_url,
-    })
-    if (!silent && (updated || created)) {
-      toast.success("Price saved to inventory for next time.")
+    // Price memory is a best-effort convenience — it must never throw and break
+    // basket save (e.g. localStorage quota full). Swallow any failure.
+    try {
+      const { updated, created, saved } = rememberPriceToInventory({
+        image_bank_id: item.image_bank_id,
+        name,
+        sale_price: validSale ? sale : null,
+        mrp: validMrp ? mrp : null,
+        unit,
+        image_url: item.image_url,
+      })
+      if (!silent && saved && (updated || created)) {
+        toast.success("Price saved to inventory for next time.")
+      }
+    } catch {
+      // ignore — basket save continues regardless of local price memory
     }
   }, [])
 
   function syncAllPricesToInventory() {
-    stateRef.current.items.forEach((_, index) => rememberItemPrice(index, { silent: true }))
+    try {
+      stateRef.current.items.forEach((_, index) => rememberItemPrice(index, { silent: true }))
+    } catch {
+      // never let local price memory block a successful basket save
+    }
   }
 
   function removeItem(index: number) {

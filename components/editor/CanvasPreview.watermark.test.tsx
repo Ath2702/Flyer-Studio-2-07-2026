@@ -24,17 +24,12 @@ describe("CanvasPreview watermark entitlements", () => {
     seedEditor()
   })
 
-  it("renders the preview watermark for Starter", () => {
+  it("does not render the preview watermark for Starter", () => {
     seedPlan("starter")
 
     render(<CanvasPreview />)
 
-    const watermark = screen.getByTestId("flyer-watermark")
-
-    expect(watermark).toBeInTheDocument()
-    expect(watermark.closest('[data-testid="zone-grid"]')).toBe(screen.getByTestId("zone-grid"))
-    expect(watermark.closest('[data-testid="zone-hero"]')).toBeNull()
-    expect(screen.getAllByText("CREATED WITH FLYER STUDIO").length).toBeGreaterThanOrEqual(24)
+    expect(screen.queryByTestId("flyer-watermark")).toBeNull()
   })
 
   it("does not render the preview watermark for Growth or Pro", () => {

@@ -9,8 +9,12 @@ export interface ImageBankPriorityAsset {
   name?: string | null
   brand?: string | null
   category?: string | null
+  subcategory?: string | null
+  pack_size?: string | null
   aliases?: string[] | null
   search_keywords?: string[] | null
+  search_text?: string | null
+  quality_score?: number | null
   is_popular_fmcg?: boolean | null
   source?: ImageBankSource
   created_at?: string | null
@@ -170,6 +174,9 @@ function assetText(asset: ImageBankPriorityAsset) {
       asset.canonical_name,
       asset.brand,
       asset.category,
+      asset.subcategory,
+      asset.pack_size,
+      asset.search_text,
       ...(asset.aliases ?? []),
       ...(asset.search_keywords ?? []),
     ].join(" ")
@@ -290,6 +297,11 @@ export function sortImageBankResults<T extends ImageBankPriorityAsset>(results: 
     const aScore = scoreFor(a, aMeta, aText)
     const bScore = scoreFor(b, bMeta, bText)
     if (aScore !== bScore) return bScore - aScore
+
+    // Higher curated quality_score wins before falling back to recency/name.
+    const aQuality = typeof a.quality_score === "number" ? a.quality_score : 0
+    const bQuality = typeof b.quality_score === "number" ? b.quality_score : 0
+    if (aQuality !== bQuality) return bQuality - aQuality
 
     const aDate = Date.parse(a.created_at ?? "")
     const bDate = Date.parse(b.created_at ?? "")

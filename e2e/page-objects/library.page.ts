@@ -9,7 +9,7 @@ export class LibraryPage {
 
   async goto() {
     await this.page.goto("/library");
-    await expect(this.page.getByRole("heading", { name: /your image library/i })).toBeVisible();
+    await expect(this.page.getByRole("heading", { name: /image library/i })).toBeVisible();
   }
 
   async uploadImage(fileName = "sample-product.png") {

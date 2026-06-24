@@ -1,3 +1,4 @@
+import { unwrapPalette, type PaletteWrapper } from "@/lib/palette/wrapper"
 import type { TemplateStyle } from "@/lib/types"
 
 export const DEFAULT_RETAIL_PALETTE: TemplateStyle = {
@@ -100,10 +101,15 @@ const MANUAL_PALETTES: Record<string, TemplateStyle> = {
   },
 }
 
-export function normalizeTemplatePalette(value: Partial<TemplateStyle> | null | undefined): TemplateStyle {
+// Accepts either a flat TemplateStyle or an Auto Palette `style_json` wrapper
+// ({ palette_source, extracted_colors, palette, confidence_score, warnings })
+// and always returns a complete flat palette with sane retail defaults.
+export function normalizeTemplatePalette(
+  value: PaletteWrapper | Partial<TemplateStyle> | Record<string, unknown> | null | undefined
+): TemplateStyle {
   return {
     ...DEFAULT_RETAIL_PALETTE,
-    ...value,
+    ...unwrapPalette(value),
   }
 }
 

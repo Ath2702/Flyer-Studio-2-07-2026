@@ -1,7 +1,6 @@
 "use client"
 
-import { useEffect, useState, type CSSProperties } from "react"
-import { AnimatePresence, motion } from "motion/react"
+import { useEffect, useMemo, useState, type CSSProperties } from "react"
 
 import { LogoBadge, resolveLogoUrl } from "@/components/editor/canvas/LogoBadge"
 import { SelectionOutline } from "@/components/editor/canvas/SelectionOutline"
@@ -10,6 +9,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input"
 import { useStoreProfile } from "@/lib/store-profile"
 import { useEditorStore } from "@/lib/editor-store"
+import { resolveFlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
 import { normalizeDateContainerSettings } from "@/lib/hero-date"
 import { resolveCopy, useLang } from "@/lib/i18n"
 import { BROKEN_TEMPLATE_IMAGE_URLS_KEY, getTemplateBySlug, readCachedSupabaseTemplateHeroUrl } from "@/lib/sample-templates"
@@ -79,6 +79,7 @@ export function HeroZone() {
   const [dateModalOpen, setDateModalOpen] = useState(false)
   const [dateDraft, setDateDraft] = useState("")
   const profile = useStoreProfile()
+  const zones = useEditorStore((state) => state.zones)
   const hero = useEditorStore((state) => state.zones?.hero)
   const copyOverrides = useEditorStore((state) => state.zones?.copyOverrides)
   const templateSlug = useEditorStore((state) => state.zones?.templateSlug)
@@ -88,6 +89,7 @@ export function HeroZone() {
   const updateZones = useEditorStore((state) => state.updateZones)
   const lang = useLang()
   const template = templateSlug ? getTemplateBySlug(templateSlug) : null
+  const surfacePalette = useMemo(() => (zones ? resolveFlyerSurfacePalette(zones, template) : null), [zones, template])
   const heroBackgroundImage = hero?.backgroundImage ?? null
   const cachedSupabaseHeroUrl =
     templateSlug && isTemplateManagedHeroSrc(heroBackgroundImage)
@@ -182,6 +184,9 @@ export function HeroZone() {
       const nextDate = {
         ...normalizeDateContainerSettings(oldZones.hero.date_container, oldZones.hero),
         enabled: Boolean(dateDraft.trim()),
+        // Inline canvas edits act as a manual custom label override.
+        mode: "custom" as const,
+        text_override: dateDraft,
         text: dateDraft,
       }
       return {
@@ -229,7 +234,7 @@ export function HeroZone() {
   return (
     <section
       data-testid="zone-hero"
-      className="relative h-full min-h-0 overflow-hidden bg-slate-950 transition-all duration-700 ease-in-out"
+      className="relative h-full min-h-0 overflow-hidden bg-slate-950"
       onClick={(event) => {
         event.stopPropagation()
         selectElement({ type: "hero" })
@@ -238,32 +243,26 @@ export function HeroZone() {
       onMouseLeave={() => setHovered(false)}
     >
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_24%,rgba(255,215,0,.9),transparent_18%),radial-gradient(circle_at_82%_20%,rgba(237,22,72,.72),transparent_24%),radial-gradient(circle_at_66%_74%,rgba(22,163,74,.55),transparent_24%),linear-gradient(135deg,#ED1648_0%,#6b102a_48%,#063f32_100%)]" />
-      <AnimatePresence mode="popLayout">
-        {heroSrc ? (
-          <motion.img
-            key={heroSrc}
-            src={heroSrc}
-            alt=""
-            data-testid="hero-image"
-            data-hero-fit-mode={heroFit}
-            className="absolute inset-0 h-full w-full"
-            style={{
-              objectFit: isContainFit ? "contain" : "cover",
-              objectPosition: `${50 + heroOffsetX / 2}% ${50 + heroOffsetY / 2}%`,
-              transform: `scale(${heroScale})`,
-              transformOrigin: "center",
-            }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.7, ease: "easeInOut" }}
-            crossOrigin="anonymous"
-            loading="eager"
-            decoding="async"
-            onError={handleHeroError}
-          />
-        ) : null}
-      </AnimatePresence>
+      {heroSrc ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={heroSrc}
+          alt=""
+          data-testid="hero-image"
+          data-hero-fit-mode={heroFit}
+          className="absolute inset-0 h-full w-full"
+          style={{
+            objectFit: isContainFit ? "contain" : "cover",
+            objectPosition: `${50 + heroOffsetX / 2}% ${50 + heroOffsetY / 2}%`,
+            transform: `scale(${heroScale})`,
+            transformOrigin: "center",
+          }}
+          crossOrigin="anonymous"
+          loading="eager"
+          decoding="async"
+          onError={handleHeroError}
+        />
+      ) : null}
       {overlayDarkness > 0 ? <div className="absolute inset-0" style={{ background: `rgba(0, 0, 0, ${overlayDarkness})` }} /> : null}
       {showLogoPlaceholder ? (
         <button
@@ -284,7 +283,7 @@ export function HeroZone() {
         </button>
       ) : null}
       <div
-        className={cn("relative z-10 flex h-full min-h-0 flex-col justify-end gap-3 p-8 pt-24 transition-all duration-700 ease-in-out", hero.textAlign === "center" && "items-center text-center", hero.textAlign === "right" && "items-end text-right")}
+        className={cn("relative z-10 flex h-full min-h-0 flex-col justify-end gap-3 p-8 pt-24", hero.textAlign === "center" && "items-center text-center", hero.textAlign === "right" && "items-end text-right")}
         style={{ color: hero.textColor }}
       >
         {showHeadlineOverlay && headline ? (
@@ -322,8 +321,13 @@ export function HeroZone() {
           data-testid="hero-offer-date"
           className={cn("absolute z-20 w-fit px-4 py-2 font-black shadow-sm", datePositionClass)}
           style={{
-            background: dateContainer.background_color,
-            color: dateContainer.text_color,
+            // Default to the resolved flyer palette; user-picked colors win once set.
+            background: dateContainer.background_color_override
+              ? dateContainer.background_color
+              : surfacePalette?.dateBadgeBackground ?? dateContainer.background_color,
+            color: dateContainer.text_color_override
+              ? dateContainer.text_color
+              : surfacePalette?.dateBadgeText ?? dateContainer.text_color,
             borderRadius: dateContainer.radius,
             opacity: dateContainer.opacity,
             fontSize: dateContainer.font_size,

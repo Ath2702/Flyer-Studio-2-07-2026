@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server"
 
+import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 // Returns image_bank items the current user has previously used in any basket.
-export async function GET() {
+export async function GET(request: Request) {
   const supabase = await getServerSupabase()
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
@@ -14,6 +15,10 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
   }
+
+  // Per-user limit (fall back to IP) — the handler fans out to several queries.
+  const limit429 = rateLimit("image-bank-library", user.id || getClientIp(request), { limit: 60, windowMs: 60_000 })
+  if (limit429.limited) return rateLimitResponse(limit429)
 
   const { data: store } = await supabase
     .from("stores")
@@ -30,7 +35,7 @@ export async function GET() {
     .select("id")
     .eq("store_id", store.id)
 
-  const basketIds = (baskets ?? []).map((b) => b.id)
+  const basketIds = (baskets ?? []).map((b: { id: string }) => b.id)
   if (basketIds.length === 0) {
     return NextResponse.json({ results: [], count: 0 })
   }
@@ -45,7 +50,7 @@ export async function GET() {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
-  const uniqueIds = Array.from(new Set((items ?? []).map((row) => row.image_bank_id as string)))
+  const uniqueIds = Array.from(new Set((items ?? []).map((row: Record<string, unknown>) => row.image_bank_id as string)))
   if (uniqueIds.length === 0) {
     return NextResponse.json({ results: [], count: 0 })
   }

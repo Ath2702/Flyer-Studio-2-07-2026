@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server"
 
 import { MAX_ITEMS_PER_BASKET, type BasketItemInput } from "@/lib/baskets"
+import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
+
+const MAX_BASKET_BODY_CHARS = 256 * 1024
 
 async function getOwnedBasket(id: string) {
   const supabase = await getServerSupabase()
@@ -50,6 +53,14 @@ function sanitizeItems(items: unknown): BasketItemInput[] {
       unit: typeof item.unit === "string" && item.unit.trim() ? item.unit.trim() : null,
       image_url: typeof item.image_url === "string" && item.image_url.trim() ? item.image_url : null,
       image_bank_id: typeof item.image_bank_id === "string" && item.image_bank_id.trim() ? item.image_bank_id : null,
+      brand: typeof item.brand === "string" && item.brand.trim() ? item.brand.trim() : null,
+      category: typeof item.category === "string" && item.category.trim() ? item.category.trim() : null,
+      thumb_url: typeof item.thumb_url === "string" && item.thumb_url.trim() ? item.thumb_url.trim() : null,
+      source: typeof item.source === "string" && item.source.trim() ? item.source.trim() : null,
+      needs_details:
+        typeof item.needs_details === "boolean"
+          ? item.needs_details
+          : item.price == null || item.mrp == null || !item.unit,
     })
   })
   return sanitized.slice(0, MAX_ITEMS_PER_BASKET)
@@ -63,7 +74,7 @@ export async function GET(_request: Request, props: { params: Promise<{ id: stri
 
   const { data: items, error } = await supabase
     .from("basket_items")
-    .select("id, basket_id, position, product_name, price, mrp, unit, image_url, image_bank_id")
+    .select("id, basket_id, position, product_name, price, mrp, unit, image_url, image_bank_id, brand, category, thumb_url, source, needs_details")
     .eq("basket_id", basket.id)
     .order("position", { ascending: true })
 
@@ -78,8 +89,12 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { supabase, basket } = ctx
 
-  const body = (await request.json().catch(() => null)) as { name?: unknown; items?: unknown } | null
-  if (!body) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
+  const limited = rateLimit("baskets-update", basket.store_id, { limit: 60, windowMs: 60_000 })
+  if (limited.limited) return rateLimitResponse(limited)
+
+  const parsed = await readJsonWithLimit<{ name?: unknown; items?: unknown }>(request, MAX_BASKET_BODY_CHARS)
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status })
+  const body = parsed.data
 
   const patch: { name?: string } = {}
   if (typeof body.name === "string") {
@@ -108,6 +123,11 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
         unit: item.unit,
         image_url: item.image_url,
         image_bank_id: item.image_bank_id,
+        brand: item.brand,
+        category: item.category,
+        thumb_url: item.thumb_url,
+        source: item.source ?? (item.image_bank_id ? "library" : "upload"),
+        needs_details: item.needs_details ?? (item.price == null || item.mrp == null || !item.unit),
       }))
       const { error: insertError } = await supabase.from("basket_items").insert(rows)
       if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 })
@@ -129,6 +149,9 @@ export async function DELETE(_request: Request, props: { params: Promise<{ id: s
   const ctx = await getOwnedBasket(id)
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { supabase, basket } = ctx
+
+  const limited = rateLimit("baskets-delete", basket.store_id, { limit: 60, windowMs: 60_000 })
+  if (limited.limited) return rateLimitResponse(limited)
 
   const { error } = await supabase.from("baskets").delete().eq("id", basket.id)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })

@@ -66,4 +66,13 @@ describe("ColorEditor", () => {
     expect(zones?.productGrid.cardBackground).toBe("#ECFDF5")
     expect(zones?.productGrid.globalCardBackground).toBe("#ECFDF5")
   })
+
+  it("shows compact chips for the generated flyer palette roles", () => {
+    render(<ColorEditor />)
+
+    expect(screen.getByTestId("palette-chip-grid")).toBeInTheDocument()
+    expect(screen.getByTestId("palette-chip-footer")).toBeInTheDocument()
+    expect(screen.getByTestId("palette-chip-price-badge")).toBeInTheDocument()
+    expect(screen.getByTestId("palette-chip-date-badge")).toBeInTheDocument()
+  })
 })

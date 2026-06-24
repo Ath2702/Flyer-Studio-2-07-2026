@@ -45,10 +45,69 @@ export function getInventoryProducts(baseProducts: Product[]): Product[] {
   return [...mergedStored, ...missingBase]
 }
 
+function isQuotaError(error: unknown) {
+  return (
+    error instanceof DOMException &&
+    (error.name === "QuotaExceededError" || error.name === "NS_ERROR_DOM_QUOTA_REACHED" || error.code === 22)
+  )
+}
+
+// Persist inventory products. NEVER throws — a full localStorage quota must not
+// crash basket save / CSV import. Returns the products (back-compat) and exposes
+// the last write status via `getLastSaveStatus()` for callers that care.
+let lastSaveStatus: { ok: boolean; error?: string } = { ok: true }
+export function getLastInventorySaveStatus() {
+  return lastSaveStatus
+}
+
+// A stored entry is worth keeping only if it carries the owner's own data
+// (a remembered price or any explicit pricing signal). Entries without it are
+// base/catalog rows that earlier versions wrongly baked into storage — they are
+// safely re-merged from the base catalog at read time, so we can drop them to
+// reclaim quota.
+function hasOwnerValue(p: Product): boolean {
+  return Boolean(
+    p?.price_source ||
+      p?.last_price_updated_at ||
+      p?.is_custom_image ||
+      (typeof p?.sale_price === "number" && p.sale_price > 0) ||
+      (p as { mrp?: number | null })?.mrp ||
+      (p?.unit && String(p.unit).trim())
+  )
+}
+
 export function saveInventoryProducts(products: Product[]) {
   if (typeof window === "undefined") return products
-  localStorage.setItem(INVENTORY_PRODUCTS_KEY, JSON.stringify(products))
-  dispatchInventoryChanged()
+  try {
+    localStorage.setItem(INVENTORY_PRODUCTS_KEY, JSON.stringify(products))
+    lastSaveStatus = { ok: true }
+    dispatchInventoryChanged()
+    return products
+  } catch (error) {
+    if (isQuotaError(error)) {
+      // Reclaim space: drop baked-in base copies (no owner value), keep overrides.
+      const pruned = products.filter(hasOwnerValue)
+      if (pruned.length < products.length) {
+        try {
+          localStorage.setItem(INVENTORY_PRODUCTS_KEY, JSON.stringify(pruned))
+          lastSaveStatus = { ok: true }
+          dispatchInventoryChanged()
+          if (typeof console !== "undefined") {
+            console.warn(`[inventory-store] localStorage quota hit — pruned ${products.length - pruned.length} base rows; kept ${pruned.length} owner entries.`)
+          }
+          return pruned
+        } catch {
+          /* fall through to graceful failure */
+        }
+      }
+    }
+    lastSaveStatus = { ok: false, error: isQuotaError(error) ? "quota-exceeded" : "write-failed" }
+    // Swallow: callers (basket save, CSV import) must keep working even if the
+    // local price memory can't be persisted. The data lives server-side anyway.
+    if (typeof console !== "undefined") {
+      console.warn("[inventory-store] Could not persist inventory products (kept in-memory only):", error)
+    }
+  }
   return products
 }
 

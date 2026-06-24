@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server"
 
 import { MAX_BASKETS_PER_STORE, MAX_ITEMS_PER_BASKET, type BasketItemInput } from "@/lib/baskets"
+import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
+
+// A full basket is ~15 small items; this comfortably bounds a legitimate payload
+// while rejecting oversized abuse bodies.
+const MAX_BASKET_BODY_CHARS = 256 * 1024
 
 async function getCurrentStore({ autoCreate = false }: { autoCreate?: boolean } = {}) {
   const supabase = await getServerSupabase()
@@ -59,7 +64,7 @@ export async function GET() {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  const summaries = (baskets ?? []).map((row) => {
+  const summaries = (baskets ?? []).map((row: Record<string, unknown>) => {
     const items = (row as { basket_items?: Array<{ image_url: string | null; position: number }> }).basket_items ?? []
     const sorted = [...items].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
     const item_image_urls = sorted
@@ -100,6 +105,14 @@ function sanitizeItems(items: unknown): BasketItemInput[] {
       unit: typeof item.unit === "string" && item.unit.trim() ? item.unit.trim() : null,
       image_url: typeof item.image_url === "string" && item.image_url.trim() ? item.image_url : null,
       image_bank_id: typeof item.image_bank_id === "string" && item.image_bank_id.trim() ? item.image_bank_id : null,
+      brand: typeof item.brand === "string" && item.brand.trim() ? item.brand.trim() : null,
+      category: typeof item.category === "string" && item.category.trim() ? item.category.trim() : null,
+      thumb_url: typeof item.thumb_url === "string" && item.thumb_url.trim() ? item.thumb_url.trim() : null,
+      source: typeof item.source === "string" && item.source.trim() ? item.source.trim() : null,
+      needs_details:
+        typeof item.needs_details === "boolean"
+          ? item.needs_details
+          : item.price == null || item.mrp == null || !item.unit,
     })
   })
   return sanitized.slice(0, MAX_ITEMS_PER_BASKET)
@@ -110,8 +123,12 @@ export async function POST(request: Request) {
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { supabase, store } = ctx
 
-  const body = (await request.json().catch(() => null)) as { name?: unknown; items?: unknown } | null
-  if (!body) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
+  const limited = rateLimit("baskets-create", store.id, { limit: 30, windowMs: 60_000 })
+  if (limited.limited) return rateLimitResponse(limited)
+
+  const parsed = await readJsonWithLimit<{ name?: unknown; items?: unknown }>(request, MAX_BASKET_BODY_CHARS)
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status })
+  const body = parsed.data
 
   const name = typeof body.name === "string" ? body.name.trim() : ""
   if (!name) return NextResponse.json({ error: "Basket name is required" }, { status: 400 })
@@ -151,6 +168,11 @@ export async function POST(request: Request) {
       unit: item.unit,
       image_url: item.image_url,
       image_bank_id: item.image_bank_id,
+      brand: item.brand,
+      category: item.category,
+      thumb_url: item.thumb_url,
+      source: item.source ?? (item.image_bank_id ? "library" : "upload"),
+      needs_details: item.needs_details ?? (item.price == null || item.mrp == null || !item.unit),
     }))
     const { error: itemsError } = await supabase.from("basket_items").insert(rows)
     if (itemsError) {

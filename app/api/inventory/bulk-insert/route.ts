@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server"
 import { imageBank } from "@/lib/sample-data"
 import { matchImageBank } from "@/lib/matching"
+import {
+  getClientIp,
+  isDevPreview,
+  rateLimit,
+  rateLimitResponse,
+  readJsonWithLimit,
+} from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 type BulkInsertProduct = {
@@ -12,33 +19,53 @@ type BulkInsertProduct = {
   category?: string
 }
 
+// Bulk product import + image matching. Matching is in-memory (no paid call), but
+// the route must still require authentication outside dev preview so an anonymous
+// caller can't spam it, and store writes only happen for a store the caller owns.
+const MAX_PRODUCTS = 2000
+const MAX_BODY_CHARS = 1024 * 1024 // 1 MB
+
 export async function POST(request: Request) {
-  const body = (await request.json()) as { store_id?: string; products?: BulkInsertProduct[] }
-  const products = body.products ?? []
-  const matches = matchImageBank(products, imageBank)
-  const matched = matches.filter((match) => match.image_url).length
-  const storeId = body.store_id
+  const parsed = await readJsonWithLimit<{ store_id?: string; products?: BulkInsertProduct[] }>(
+    request,
+    MAX_BODY_CHARS
+  )
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status })
 
-  if (storeId) {
-    const supabase = await getServerSupabase()
+  const body = parsed.data
+  const allProducts = Array.isArray(body.products) ? body.products : []
+  const products = allProducts.slice(0, MAX_PRODUCTS)
+  const storeId = typeof body.store_id === "string" && body.store_id.trim() ? body.store_id.trim() : undefined
 
-    if (!supabase) {
-      return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
-    }
+  // Authenticate (and rate-limit) outside dev preview before doing any work.
+  let rateKey = getClientIp(request)
+  let supabase: NonNullable<Awaited<ReturnType<typeof getServerSupabase>>> | null = null
+  let userId: string | null = null
 
+  if (!isDevPreview()) {
+    supabase = await getServerSupabase()
+    if (!supabase) return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
     const {
       data: { user },
     } = await supabase.auth.getUser()
+    if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
+    userId = user.id
+    rateKey = user.id
+  }
 
-    if (!user) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
-    }
+  const limited = rateLimit("inventory-bulk-insert", rateKey, { limit: 20, windowMs: 60_000 })
+  if (limited.limited) return rateLimitResponse(limited)
 
+  const matches = matchImageBank(products, imageBank)
+  const matched = matches.filter((match) => match.image_url).length
+
+  // Persist only when a store id is supplied AND owned by the caller.
+  if (storeId && supabase && userId) {
     const { data: store, error: storeError } = await supabase
       .from("stores")
       .select("id")
       .eq("id", storeId)
-      .eq("owner_id", user.id)
+      .eq("owner_id", userId)
       .maybeSingle()
 
     if (storeError) {

@@ -17,7 +17,10 @@ export function ChooseFromBasketsButton() {
   const [loading, setLoading] = useState(false)
   const [baskets, setBaskets] = useState<BasketSummary[]>([])
   const [loadingId, setLoadingId] = useState<string | null>(null)
+  const [confirmingId, setConfirmingId] = useState<string | null>(null)
 
+  const productGrid = useEditorStore((state) => state.zones?.productGrid)
+  const products = useEditorStore((state) => state.products)
   const setProducts = useEditorStore((state) => state.setProducts)
   const setProductStates = useEditorStore((state) => state.setProductStates)
   const updateZones = useEditorStore((state) => state.updateZones)
@@ -39,12 +42,21 @@ export function ChooseFromBasketsButton() {
   }, [open])
 
   async function handlePick(summary: BasketSummary) {
+    const currentCount = productGrid?.productIds?.length || productGrid?.productCount || products.length
+    setConfirmingId(summary.id)
     const proceed = await confirm({
-      title: `Load "${summary.name}"?`,
-      description: `Your current ${summary.item_count}-product layout will be replaced with this basket.`,
+      title: "Load basket?",
+      description: (
+        <>
+          This will replace the current {currentCount} product{currentCount === 1 ? "" : "s"} with{" "}
+          <span className="font-semibold text-foreground">“{summary.name}”</span>.
+        </>
+      ),
       confirmText: "Replace products",
       cancelText: "Keep current",
+      variant: "destructive",
     })
+    setConfirmingId(null)
     if (!proceed) return
     setLoadingId(summary.id)
     try {
@@ -87,12 +99,13 @@ export function ChooseFromBasketsButton() {
               {baskets.map((basket, index) => {
                 const isRecent = index === 0
                 const isLoading = loadingId === basket.id
+                const isConfirming = confirmingId === basket.id
                 return (
                   <button
                     key={basket.id}
                     type="button"
                     onClick={() => void handlePick(basket)}
-                    disabled={isLoading}
+                    disabled={Boolean(confirmingId) || isLoading}
                     className="group relative overflow-hidden rounded-[8px] border bg-card text-left transition hover:border-primary hover:shadow-md disabled:opacity-60"
                   >
                     {isRecent ? (
@@ -113,9 +126,9 @@ export function ChooseFromBasketsButton() {
                           <ShoppingBasket className="size-10 opacity-40" aria-hidden />
                         </div>
                       )}
-                      {isLoading ? (
+                      {isLoading || isConfirming ? (
                         <div className="absolute inset-0 grid place-items-center bg-background/70">
-                          <Loader2 className="size-6 animate-spin" aria-hidden />
+                          {isLoading ? <Loader2 className="size-6 animate-spin" aria-hidden /> : null}
                         </div>
                       ) : null}
                     </div>

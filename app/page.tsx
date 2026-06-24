@@ -1,6 +1,7 @@
 import Image from "next/image"
 import Link from "next/link"
 
+import { FlyingFlyerHero } from "@/components/landing/FlyingFlyerHero"
 import { APP_BRAND } from "@/lib/brand"
 import { getHeroImageUrl } from "@/lib/sample-images"
 
@@ -23,12 +24,13 @@ export default function Home() {
           </Link>
         </nav>
 
-        <section className="flex flex-1 items-end px-6 pb-20 pt-20 sm:px-10 lg:pb-32">
-          <div className="max-w-4xl">
+        <section className="relative flex flex-1 items-end px-6 pb-20 pt-20 sm:px-10 lg:pb-32">
+          <FlyingFlyerHero />
+          <div className="relative z-10 max-w-4xl lg:max-w-2xl">
             <p className="mb-4 text-sm font-black uppercase tracking-widest text-primary animate-in fade-in slide-in-from-bottom-4 duration-700 delay-150 fill-mode-both">{APP_BRAND.subtitle}</p>
             <h1 className="text-5xl font-black leading-tight sm:text-7xl lg:text-8xl animate-in fade-in slide-in-from-bottom-6 duration-700 delay-300 fill-mode-both drop-shadow-sm">{APP_BRAND.name}</h1>
             <p className="mt-6 max-w-2xl text-lg font-medium text-white/80 sm:text-xl animate-in fade-in slide-in-from-bottom-6 duration-700 delay-500 fill-mode-both leading-relaxed">
-              Build WhatsApp-ready and print-ready grocery offers with real product images, reusable templates, and fast local uploads.
+              Turn supermarket products into WhatsApp-ready offer flyers in minutes — with real product images, reusable templates, prices, and store branding.
             </p>
             <div className="mt-10 flex flex-wrap gap-4 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-700 fill-mode-both">
               <Link href="/templates" className="rounded-full bg-primary px-8 py-3.5 text-sm font-black text-primary-foreground shadow-lg shadow-primary/25 transition-all duration-300 hover:scale-105 hover:bg-primary/90 hover:shadow-primary/40">

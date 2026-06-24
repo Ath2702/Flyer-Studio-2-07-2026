@@ -214,7 +214,7 @@ async function readAILabStudioPayload(flyerId: string): Promise<AILabStudioPaylo
   }
 }
 
-function normalizeZones(flyerId: string): { title: string; zones: FlyerZones; products: Product[]; productStates: ProductState[] } {
+function normalizeZones(flyerId: string, ignoreLocalStorage = false): { title: string; zones: FlyerZones; products: Product[]; productStates: ProductState[] } {
   const flyer = createDemoFlyer(flyerId === "demo-flyer" ? "weekend-big-deals" : flyerId, flyerId)
   const template = getTemplateBySlug(flyer.template_slug)
   const selectedTemplateHeroUrl = readCachedSupabaseTemplateHeroUrl(flyer.template_slug) ?? template?.defaultZones.hero.backgroundImage ?? flyer.header_image_url
@@ -231,7 +231,7 @@ function normalizeZones(flyerId: string): { title: string; zones: FlyerZones; pr
     },
   }, flyer.template_slug), selectedTemplateHeroUrl)
 
-  if (typeof window !== "undefined") {
+  if (typeof window !== "undefined" && !ignoreLocalStorage) {
     try {
       const stored = localStorage.getItem(localStorageKey(flyerId))
       if (stored) {
@@ -289,7 +289,7 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
       }
     }
 
-    async function hydrate() {
+    async function hydrate(forceRefresh = false) {
       const sessionPayload = await readAILabStudioPayload(flyerId)
       if (sessionPayload) persistAILabStudioPayload(flyerId, sessionPayload)
       const aiPayload = sessionPayload ?? readCachedAILabStudioPayload(flyerId)
@@ -315,7 +315,7 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
         return
       }
 
-      const next = normalizeZones(flyerId)
+      const next = normalizeZones(flyerId, forceRefresh)
       setTitle(next.title)
       init(flyerId, next.zones, next.productStates, next.title)
       setProducts(next.products)
@@ -370,8 +370,8 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
 
     function refreshTemplateDraft() {
       if (looksLikeFlyerUuid(flyerId)) return
-      if (useEditorStore.getState().isDirty) return
-      void hydrate()
+      if (useEditorStore.getState().isDirty || hasStoredLocalDraft(flyerId)) return
+      void hydrate(true)
     }
 
     function handleStorage(event: StorageEvent) {
@@ -388,7 +388,7 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
     // Ensure the Supabase template catalog (incl. hero_image_url) is loaded so a
     // freshly opened template renders its Supabase hero; re-hydrate when it arrives.
     void fetchSupabaseTemplates().then(() => {
-      if (!looksLikeFlyerUuid(flyerId) && !useEditorStore.getState().isDirty) void hydrate()
+      if (!looksLikeFlyerUuid(flyerId) && !useEditorStore.getState().isDirty && !hasStoredLocalDraft(flyerId)) void hydrate(true)
     })
     return () => {
       window.removeEventListener("inventory-products-changed", refreshTemplateDraft)

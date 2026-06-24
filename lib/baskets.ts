@@ -9,6 +9,11 @@ export interface BasketItemInput {
   unit?: string | null
   image_url?: string | null
   image_bank_id?: string | null
+  brand?: string | null
+  category?: string | null
+  thumb_url?: string | null
+  source?: string | null
+  needs_details?: boolean | null
 }
 
 export interface BasketItem {
@@ -21,6 +26,11 @@ export interface BasketItem {
   unit: string | null
   image_url: string | null
   image_bank_id: string | null
+  brand?: string | null
+  category?: string | null
+  thumb_url?: string | null
+  source?: string | null
+  needs_details?: boolean | null
 }
 
 export interface Basket {

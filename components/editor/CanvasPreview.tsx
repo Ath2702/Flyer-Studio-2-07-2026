@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useMemo } from "react"
 
 import { CanvasViewport } from "@/components/editor/CanvasViewport"
 import { FooterZone } from "@/components/editor/canvas/FooterZone"
@@ -9,15 +9,18 @@ import { ProductGridZone } from "@/components/editor/canvas/ProductGridZone"
 import { useLocalEntitlements } from "@/lib/billing/entitlements"
 import { useEditorStore } from "@/lib/editor-store"
 import { getPaperDimensions } from "@/lib/flyer"
+import { resolveFlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
 import { fontClassFor, useLang } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
 export function CanvasPreview() {
   const selectElement = useEditorStore((state) => state.selectElement)
   const paperSize = useEditorStore((state) => state.paperSize)
+  const zones = useEditorStore((state) => state.zones)
   const lang = useLang()
   const { entitlements } = useLocalEntitlements()
   const dimensions = getPaperDimensions(paperSize)
+  const surfacePalette = useMemo(() => (zones ? resolveFlyerSurfacePalette(zones) : undefined), [zones])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -48,8 +51,8 @@ export function CanvasPreview() {
             style={{ width: dimensions.width, height: dimensions.height, gridTemplateRows: "40% 50% 10%" }}
           >
             <HeroZone />
-            <ProductGridZone showWatermark={entitlements.watermark_required_on_preview} />
-            <FooterZone />
+            <ProductGridZone showWatermark={entitlements.watermark_required_on_preview} surfacePalette={surfacePalette} />
+            <FooterZone surfacePalette={surfacePalette} />
           </div>
         </div>
       </CanvasViewport>

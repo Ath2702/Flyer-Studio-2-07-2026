@@ -1,22 +1,28 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Check, Package, Plus, Search, X } from "lucide-react"
+import { Check, LayoutGrid, Package, Plus, Rows3, Search, X } from "lucide-react"
 import { toast } from "sonner"
 
+import { VirtualGrid } from "@/components/catalog/VirtualGrid"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import {
+  IMAGE_BANK_COMPACT_PAGE_SIZE,
   IMAGE_BANK_PAGE_SIZE,
+  categoryLabel,
+  fetchImageBankFacets,
   fetchMyLibraryImageBank,
   searchImageBank,
   toProductPick,
+  type ImageBankFacets,
   type ImageBankRow,
   type ProductPick,
 } from "@/lib/image-bank-api"
 import { searchImageBankItems } from "@/lib/image-bank-search"
 import { useLocalImages } from "@/lib/image-storage"
+import { shouldRequestProductLibraryPage } from "@/lib/product-library-search"
 import { cn } from "@/lib/utils"
 
 export type ProductLookupMode = "single" | "multi"
@@ -38,7 +44,8 @@ interface ProductLookupDialogProps {
 
 type CardState = "idle" | "selected" | "excluded" | "disabled"
 
-function ResultImage({ src, alt }: { src: string; alt: string }) {
+// Renders into a parent that owns the box size (the card sets height + bg).
+function ResultImageInner({ src, alt }: { src: string; alt: string }) {
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -49,15 +56,15 @@ function ResultImage({ src, alt }: { src: string; alt: string }) {
 
   if (failed) {
     return (
-      <div className="flex h-[120px] w-full items-center justify-center rounded-[8px] bg-muted text-muted-foreground">
+      <div className="flex h-full w-full items-center justify-center text-muted-foreground">
         <Package className="size-8 opacity-45" aria-hidden />
       </div>
     )
   }
 
   return (
-    <div className="relative h-[120px] w-full overflow-hidden rounded-[8px] bg-muted">
-      {!loaded ? <div className="absolute inset-0 animate-pulse rounded-[8px] bg-gradient-to-br from-muted to-muted/50" /> : null}
+    <>
+      {!loaded ? <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-muted to-muted/50" /> : null}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
@@ -68,9 +75,9 @@ function ResultImage({ src, alt }: { src: string; alt: string }) {
           setFailed(true)
           setLoaded(true)
         }}
-        className={cn("h-full w-full rounded-[8px] object-contain transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")}
+        className={cn("h-full w-full object-contain transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")}
       />
-    </div>
+    </>
   )
 }
 
@@ -78,19 +85,26 @@ interface ResultsGridProps {
   results: ImageBankRow[]
   loading: boolean
   emptyText: string
+  compact?: boolean
   cardStateFor: (id: string) => CardState
   onCardClick: (row: ImageBankRow) => void
 }
 
-function ResultsGrid({ results, loading, emptyText, cardStateFor, onCardClick }: ResultsGridProps) {
-  const gridClass = "grid max-h-[56vh] min-h-[340px] grid-cols-2 content-start gap-3 overflow-auto pr-1 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+function ResultsGrid({ results, loading, emptyText, compact = false, cardStateFor, onCardClick }: ResultsGridProps) {
+  const gridClass = cn(
+    "grid max-h-[56vh] min-h-[340px] content-start overflow-auto pr-1",
+    compact
+      ? "grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8"
+      : "grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+  )
+  const imgHeight = compact ? "h-[84px]" : "h-[120px]"
 
   if (loading) {
     return (
       <div className={gridClass}>
         {Array.from({ length: 15 }).map((_, idx) => (
           <div key={idx} className="rounded-[8px] border p-2">
-            <div className="h-[120px] w-full animate-pulse rounded-[8px] bg-muted" />
+            <div className={cn("w-full animate-pulse rounded-[8px] bg-muted", imgHeight)} />
             <div className="mt-2 h-3 w-3/4 animate-pulse rounded bg-muted" />
           </div>
         ))}
@@ -107,8 +121,14 @@ function ResultsGrid({ results, loading, emptyText, cardStateFor, onCardClick }:
   }
 
   return (
-    <div className={gridClass}>
-      {results.map((row) => {
+    <VirtualGrid
+      items={results}
+      minItemWidth={compact ? 116 : 148}
+      rowHeight={compact ? 166 : 220}
+      gap={compact ? 8 : 12}
+      className="max-h-[56vh] min-h-[340px]"
+      getKey={(row) => row.id}
+      renderItem={(row) => {
         const state = cardStateFor(row.id)
         const selected = state === "selected"
         const excluded = state === "excluded"
@@ -122,7 +142,7 @@ function ResultsGrid({ results, loading, emptyText, cardStateFor, onCardClick }:
             disabled={excluded}
             className={cn(
               "group relative rounded-[8px] border p-2 text-left transition",
-              selected ? "border-[#ED1648] bg-red-50 ring-1 ring-[#ED1648]" : "border-slate-200 bg-white",
+              selected ? "border-[#ED1648] bg-[#ED1648]/10 ring-1 ring-[#ED1648]" : "border-border bg-card",
               !excluded && !disabled && !selected && "hover:border-primary hover:bg-primary/5",
               excluded && "cursor-not-allowed opacity-60",
               disabled && !selected && "opacity-50"
@@ -139,15 +159,29 @@ function ResultsGrid({ results, loading, emptyText, cardStateFor, onCardClick }:
                 In basket
               </span>
             ) : null}
-            <ResultImage src={row.image_url} alt={row.display_name} />
-            <div className="mt-1.5 line-clamp-2 min-h-[28px] text-xs font-semibold leading-snug">{row.display_name}</div>
-            {row.brand ? (
-              <div className="line-clamp-1 text-[10px] text-muted-foreground">{row.brand}</div>
+            <div className={cn("relative w-full overflow-hidden rounded-[8px] bg-muted", imgHeight)}>
+              <ResultImageInner src={row.thumb_url || row.image_url} alt={row.display_name} />
+            </div>
+            <div className={cn("mt-1.5 line-clamp-2 font-semibold leading-snug", compact ? "min-h-[24px] text-[11px]" : "min-h-[28px] text-xs")}>
+              {row.display_name}
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1">
+              {row.brand ? (
+                <span className="line-clamp-1 text-[10px] font-medium text-muted-foreground">{row.brand}</span>
+              ) : null}
+              {row.pack_size ? (
+                <span className="rounded-full bg-amber-400/20 px-1.5 py-px text-[9px] font-semibold text-foreground">{row.pack_size}</span>
+              ) : null}
+            </div>
+            {!compact && row.category ? (
+              <div className="mt-0.5 line-clamp-1 text-[9px] uppercase tracking-wide text-muted-foreground">
+                {categoryLabel(row.category)}
+              </div>
             ) : null}
           </button>
         )
-      })}
-    </div>
+      }}
+    />
   )
 }
 
@@ -156,14 +190,31 @@ interface TabProps {
   onCardClick: (row: ImageBankRow) => void
 }
 
+const FILTER_SELECT_CLASS =
+  "h-9 rounded-[8px] border border-input bg-background px-2 text-xs font-semibold text-foreground focus:border-[#00AEEF] focus:outline-none focus:ring-1 focus:ring-[#00AEEF]"
+
 function SearchTab({ cardStateFor, onCardClick }: TabProps) {
   const [query, setQuery] = useState("")
   const [debouncedQuery, setDebouncedQuery] = useState("")
+  const [category, setCategory] = useState("")
+  const [brand, setBrand] = useState("")
+  const [compact, setCompact] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [results, setResults] = useState<ImageBankRow[]>([])
   const [count, setCount] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [facets, setFacets] = useState<ImageBankFacets>({ categories: [], brands: [], total: 0 })
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchImageBankFacets(controller.signal)
+      .then(setFacets)
+      .catch(() => {
+        /* filters are optional; ignore facet load failures */
+      })
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     const handle = setTimeout(() => setDebouncedQuery(query), 300)
@@ -172,11 +223,28 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
 
   useEffect(() => {
     const controller = new AbortController()
+    const pageLimit = compact ? IMAGE_BANK_COMPACT_PAGE_SIZE : IMAGE_BANK_PAGE_SIZE
+    const searchParams = { query: debouncedQuery, category, brand, source: "system" }
+    if (!shouldRequestProductLibraryPage(searchParams)) {
+      setLoading(false)
+      return () => controller.abort()
+    }
     setLoading(true)
     setError(null)
-    searchImageBank({ q: debouncedQuery, offset: 0, limit: IMAGE_BANK_PAGE_SIZE }, controller.signal)
+    searchImageBank(
+      {
+        q: debouncedQuery,
+        category,
+        brand,
+        source: "system",
+        sort: debouncedQuery ? "branded_first" : "popular",
+        offset: 0,
+        limit: pageLimit,
+      },
+      controller.signal
+    )
       .then(({ results, count }) => {
-        setResults(searchImageBankItems(results.map((row) => ({ ...row, source: "system" as const })), { query: debouncedQuery, brandPriority: "branded-first" }))
+        setResults(results)
         setCount(count)
       })
       .catch((err) => {
@@ -187,16 +255,24 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
       })
       .finally(() => setLoading(false))
     return () => controller.abort()
-  }, [debouncedQuery])
+  }, [debouncedQuery, category, brand, compact])
 
   async function loadMore() {
     setLoadingMore(true)
     try {
-      const page = await searchImageBank({ q: debouncedQuery, offset: results.length, limit: IMAGE_BANK_PAGE_SIZE })
+      const pageLimit = compact ? IMAGE_BANK_COMPACT_PAGE_SIZE : IMAGE_BANK_PAGE_SIZE
+      const page = await searchImageBank({
+        q: debouncedQuery,
+        category,
+        brand,
+        source: "system",
+        sort: debouncedQuery ? "branded_first" : "popular",
+        offset: results.length,
+        limit: pageLimit,
+      })
       setResults((current) => {
         const seen = new Set(current.map((row) => row.id))
-        const merged = [...current, ...page.results.filter((row) => !seen.has(row.id))]
-        return searchImageBankItems(merged.map((row) => ({ ...row, source: "system" as const })), { query: debouncedQuery, brandPriority: "branded-first" })
+        return [...current, ...page.results.filter((row) => !seen.has(row.id))]
       })
       setCount(page.count)
     } catch {
@@ -212,22 +288,91 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
     return `Showing ${results.length} of ${count} result${count === 1 ? "" : "s"}`
   }, [count, results.length, loading, error])
 
+  const hasFilters = Boolean(query || category || brand)
+
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-3">
       <div className="flex items-center gap-2 rounded-[8px] border bg-background px-3">
         <Search className="size-4 text-muted-foreground" aria-hidden />
         <Input
           className="border-0 shadow-none focus-visible:ring-0"
-          placeholder="Search by product or brand..."
+          placeholder="Search product library: Amul milk, Tata Tea, Surf Excel..."
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          data-testid="lookup-search-input"
         />
       </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          className={FILTER_SELECT_CLASS}
+          value={category}
+          onChange={(event) => setCategory(event.target.value)}
+          aria-label="Filter by category"
+          data-testid="lookup-category-filter"
+        >
+          <option value="">All categories</option>
+          {facets.categories.map((c) => (
+            <option key={c} value={c}>
+              {categoryLabel(c)}
+            </option>
+          ))}
+        </select>
+        <select
+          className={FILTER_SELECT_CLASS}
+          value={brand}
+          onChange={(event) => setBrand(event.target.value)}
+          aria-label="Filter by brand"
+          data-testid="lookup-brand-filter"
+        >
+          <option value="">All brands</option>
+          {facets.brands.map((b) => (
+            <option key={b} value={b}>
+              {b}
+            </option>
+          ))}
+        </select>
+        {hasFilters ? (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("")
+              setCategory("")
+              setBrand("")
+            }}
+            className="h-9 rounded-[8px] px-2 text-xs font-semibold text-[#ED1648] hover:underline"
+          >
+            Clear
+          </button>
+        ) : null}
+        <div className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setCompact(false)}
+            aria-label="Comfortable grid"
+            aria-pressed={!compact}
+            className={cn("grid size-8 place-items-center rounded-[8px] border", !compact ? "border-[#00AEEF] text-[#00AEEF]" : "border-border text-muted-foreground")}
+          >
+            <LayoutGrid className="size-4" aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => setCompact(true)}
+            aria-label="Compact grid"
+            aria-pressed={compact}
+            className={cn("grid size-8 place-items-center rounded-[8px] border", compact ? "border-[#00AEEF] text-[#00AEEF]" : "border-border text-muted-foreground")}
+          >
+            <Rows3 className="size-4" aria-hidden />
+          </button>
+        </div>
+      </div>
+
       <div className="text-xs font-semibold text-muted-foreground" data-testid="lookup-showing-count">{status}</div>
       <ResultsGrid
         results={results}
         loading={loading}
-        emptyText={debouncedQuery ? "No matching products" : "Type to search the product catalog"}
+        compact={compact}
+        emptyText={hasFilters ? "No matching products" : "Type to search or pick a category to browse"}
         cardStateFor={cardStateFor}
         onCardClick={onCardClick}
       />

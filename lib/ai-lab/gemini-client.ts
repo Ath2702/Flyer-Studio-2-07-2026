@@ -1,4 +1,5 @@
 import { stripJsonFence, validateFlyerCopy, type CopyResult } from "@/lib/ai-lab/copy-validation"
+import { fetchWithTimeout } from "@/lib/server/fetch-timeout"
 
 // Model names are env-overridable so a Google model deprecation is a .env change, not a code fix.
 // Text: gemini-1.5-flash was retired; gemini-2.5-flash-lite is the cheapest current model and is
@@ -32,7 +33,7 @@ export async function generateFlyerCopy(prompt: string): Promise<CopyResult> {
   const key = apiKey()
   if (!key) throw new Error("GEMINI_API_KEY is not configured")
 
-  const response = await fetch(`${TEXT_MODEL_URL}?key=${encodeURIComponent(key)}`, {
+  const response = await fetchWithTimeout(`${TEXT_MODEL_URL}?key=${encodeURIComponent(key)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -96,17 +97,21 @@ export async function generateHeroImageNanoBanana(imagePrompt: string): Promise<
   }
 
   try {
-    const response = await fetch(`${IMAGE_MODEL_URL}?key=${encodeURIComponent(key)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: imagePrompt }] }],
-        generationConfig: {
-          responseModalities: ["IMAGE"],
-          imageConfig: imageConfig(),
-        },
-      }),
-    })
+    const response = await fetchWithTimeout(
+      `${IMAGE_MODEL_URL}?key=${encodeURIComponent(key)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: imagePrompt }] }],
+          generationConfig: {
+            responseModalities: ["IMAGE"],
+            imageConfig: imageConfig(),
+          },
+        }),
+      },
+      45_000 // image gen is slower; allow more headroom than the default
+    )
 
     if (!response.ok) {
       logImageDiagnostic("provider response", {

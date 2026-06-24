@@ -1,16 +1,19 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ChevronDown, Image as ImageIcon, Search, Trash2, Upload, X } from "lucide-react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Check, ChevronDown, Image as ImageIcon, Loader2, Plus, RefreshCw, Search, ShoppingBasket, Trash2, Upload, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { SafeProductImage } from "@/components/common/SafeProductImage"
+import { VirtualGrid } from "@/components/catalog/VirtualGrid"
 import { AddToBasketMenu } from "@/components/library/AddToBasketMenu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import {
+  IMAGE_BANK_COMPACT_PAGE_SIZE,
   IMAGE_BANK_PAGE_SIZE,
   categoryLabel,
   fetchImageBankFacets,
@@ -33,10 +36,11 @@ import {
   type LocalImage,
   type LocalImageSource,
 } from "@/lib/image-storage"
+import { shouldRequestProductLibraryPage } from "@/lib/product-library-search"
+import type { BasketSummary } from "@/lib/baskets"
 import { cn } from "@/lib/utils"
 
 const ALL = "__all__"
-const PAGE_SIZE = IMAGE_BANK_PAGE_SIZE
 
 type LibraryTab = "popular" | "all" | "system" | "uploads" | "needs_details"
 type SourceFilter = "all" | "system" | "upload" | "needs_details"
@@ -77,19 +81,27 @@ const MORE_CATEGORY_LABELS = [
 
 interface LibraryItem extends SearchableImageBankItem {
   source: "system" | "upload"
+  image_bank_id?: string | null
+  thumb_url?: string | null
+  needs_details?: boolean | null
+  popularity_score?: number | null
   local?: LocalImage
 }
 
 function bankRowToItem(row: ImageBankRow): LibraryItem {
   return {
     id: `bank-${row.id}`,
+    image_bank_id: row.id,
     canonical_name: row.canonical_name,
     display_name: row.display_name,
     image_url: row.image_url,
+    thumb_url: row.thumb_url ?? null,
     category: row.category,
     brand: row.brand,
     aliases: row.aliases ?? [],
     variants: row.variants,
+    needs_details: row.needs_details ?? (!row.brand || !row.category),
+    popularity_score: row.popularity_score ?? row.quality_score ?? 0,
     source: "system",
     created_at: row.created_at ?? null,
   }
@@ -101,10 +113,12 @@ function localToItem(image: LocalImage): LibraryItem {
     canonical_name: image.display_name,
     display_name: image.display_name,
     image_url: image.image_url,
+    thumb_url: null,
     category: image.category ?? image.fmcg_category ?? null,
     brand: image.brand ?? null,
     aliases: image.aliases ?? [],
     is_popular_fmcg: image.is_popular_fmcg ?? false,
+    needs_details: needsDetails(image),
     source: "upload",
     created_at: image.created_at,
     local: image,
@@ -120,13 +134,47 @@ function matchesCategoryOption(option: string, terms: string[]) {
   return terms.some((term) => normalized.includes(term))
 }
 
+function pageSizeForMode(mode: DisplayMode) {
+  return mode === "compact" ? IMAGE_BANK_COMPACT_PAGE_SIZE : IMAGE_BANK_PAGE_SIZE
+}
+
+function sortForLibrary(tab: LibraryTab, brandPriority: BrandPriorityFilter, isSearchMode = false) {
+  if (isSearchMode) return brandPriority === "generic-only" ? "name_az" : "branded_first"
+  if (tab === "popular") return "popular"
+  if (brandPriority === "branded-first") return "branded_first"
+  if (brandPriority === "generic-only") return "name_az"
+  return "popular"
+}
+
+function basketPayloadFromItem(item: LibraryItem) {
+  const variants = item.variants as { price?: number | null; mrp?: number | null } | null | undefined
+  const price = typeof variants?.price === "number" ? variants.price : null
+  const mrp = typeof variants?.mrp === "number" ? variants.mrp : null
+  return {
+    product_name: item.display_name,
+    image_url: item.image_url,
+    thumb_url: item.thumb_url ?? null,
+    image_bank_id: item.image_bank_id ?? null,
+    brand: item.brand ?? null,
+    category: item.category ?? null,
+    source: item.image_bank_id ? "library" : "upload",
+    price,
+    mrp,
+    unit: null,
+    needs_details: item.needs_details ?? (price == null || mrp == null),
+  }
+}
+
 export default function LibraryPage() {
   const uploads = useLocalImages()
   const inputRef = useRef<HTMLInputElement>(null)
   const dragDepth = useRef(0)
-  const [tab, setTab] = useState<LibraryTab>("popular")
+  const bankRequestSeq = useRef(0)
+  const [tab, setTab] = useState<LibraryTab>("all")
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all")
   const [displayMode, setDisplayMode] = useState<DisplayMode>("compact")
+  // Keep the quick-category row to a few important chips; the rest collapse behind "More".
+  const [showAllCategories, setShowAllCategories] = useState(false)
   const [brandPriority, setBrandPriority] = useState<BrandPriorityFilter>("branded-first")
   const [search, setSearch] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
@@ -140,8 +188,17 @@ export default function LibraryPage() {
   const [bankLoading, setBankLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [bankError, setBankError] = useState<string | null>(null)
+  const [bankRetryKey, setBankRetryKey] = useState(0)
+  const [selectedItemsById, setSelectedItemsById] = useState<Record<string, LibraryItem>>({})
+  const [basketDialogOpen, setBasketDialogOpen] = useState(false)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const normalizedSearch = debouncedSearch.trim()
+  const isSearchMode = normalizedSearch.length > 0
+  const baseEffectiveSource: SourceFilter =
+    tab === "system" ? "system" : tab === "uploads" ? "upload" : tab === "needs_details" ? "needs_details" : sourceFilter
+  const effectiveSource: SourceFilter =
+    isSearchMode && (baseEffectiveSource === "all" || baseEffectiveSource === "system") ? "system" : baseEffectiveSource
 
   const handleFiles = useCallback(async (files: FileList | null, source: LocalImageSource = "library-upload") => {
     if (!files) return
@@ -188,7 +245,7 @@ export default function LibraryPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    const effectiveSource = tab === "uploads" || sourceFilter === "upload" ? "upload" : tab === "needs_details" ? "needs_details" : sourceFilter
+    const requestId = ++bankRequestSeq.current
     if (effectiveSource === "upload" || effectiveSource === "needs_details") {
       setBankLoading(false)
       setBankRows([])
@@ -196,41 +253,66 @@ export default function LibraryPage() {
       return () => controller.abort()
     }
 
-    setBankLoading(true)
+    const pageLimit = pageSizeForMode(displayMode)
+    const searchParams = {
+      query: debouncedSearch,
+      category: categoryFilter === ALL ? "" : categoryFilter,
+      brand: brandFilter === ALL ? "" : brandFilter,
+      source: "system",
+    }
     setBankError(null)
+    if (!shouldRequestProductLibraryPage(searchParams)) {
+      setBankRows([])
+      setBankCount(0)
+      setBankLoading(false)
+      return () => controller.abort()
+    }
+
+    setBankLoading(true)
+    setBankRows([])
+    setBankCount(0)
     searchImageBank(
       {
         q: debouncedSearch,
         category: categoryFilter === ALL ? "" : categoryFilter,
         brand: brandFilter === ALL ? "" : brandFilter,
+        source: "system",
+        sort: sortForLibrary(tab, brandPriority, isSearchMode),
         offset: 0,
-        limit: PAGE_SIZE,
+        limit: pageLimit,
       },
       controller.signal
     )
       .then(({ results, count }) => {
+        if (requestId !== bankRequestSeq.current || controller.signal.aborted) return
         setBankRows(results)
         setBankCount(count)
       })
       .catch((err: Error) => {
         if (err.name === "AbortError") return
+        if (requestId !== bankRequestSeq.current || controller.signal.aborted) return
         setBankError("Could not load the system image bank.")
         setBankRows([])
         setBankCount(0)
       })
-      .finally(() => setBankLoading(false))
+      .finally(() => {
+        if (requestId === bankRequestSeq.current && !controller.signal.aborted) setBankLoading(false)
+      })
     return () => controller.abort()
-  }, [debouncedSearch, categoryFilter, brandFilter, tab, sourceFilter])
+  }, [debouncedSearch, categoryFilter, brandFilter, effectiveSource, displayMode, brandPriority, tab, isSearchMode, bankRetryKey])
 
   async function loadMore() {
+    const pageLimit = pageSizeForMode(displayMode)
     setLoadingMore(true)
     try {
       const { results, count } = await searchImageBank({
         q: debouncedSearch,
         category: categoryFilter === ALL ? "" : categoryFilter,
         brand: brandFilter === ALL ? "" : brandFilter,
+        source: "system",
+        sort: sortForLibrary(tab, brandPriority, isSearchMode),
         offset: bankRows.length,
-        limit: PAGE_SIZE,
+        limit: pageLimit,
       })
       setBankRows((current) => {
         const seen = new Set(current.map((row) => row.id))
@@ -270,18 +352,15 @@ export default function LibraryPage() {
     return Array.from(new Set([...preferredMore, ...categoryOptions.filter((option) => !primaryMatches.has(option))]))
   }, [categoryOptions])
 
-  const effectiveSource: SourceFilter =
-    tab === "system" ? "system" : tab === "uploads" ? "upload" : tab === "needs_details" ? "needs_details" : sourceFilter
-
   const visibleItems = useMemo(() => {
     let items: LibraryItem[] = effectiveSource === "system" ? bankItems : effectiveSource === "upload" || effectiveSource === "needs_details" ? uploadItems : [...uploadItems, ...bankItems]
     if (effectiveSource === "needs_details") items = items.filter((item) => item.local && needsDetails(item.local))
 
-    if (tab === "popular" && !debouncedSearch.trim() && categoryFilter === ALL && brandFilter === ALL) {
+    if (tab === "popular" && !isSearchMode && categoryFilter === ALL && brandFilter === ALL) {
       return buildPopularImageBank(items).flatMap((group) => group.items)
     }
 
-    if (debouncedSearch.trim() && (effectiveSource === "all" || effectiveSource === "system")) {
+    if (isSearchMode && (effectiveSource === "all" || effectiveSource === "system")) {
       const rankedBankItems = brandPriority === "generic-only" ? bankItems.filter(isGenericImage) : bankItems
       if (effectiveSource === "system") return rankedBankItems
       const uploadMatches = searchImageBankItems(uploadItems, {
@@ -301,34 +380,51 @@ export default function LibraryPage() {
       source: effectiveSource === "all" || effectiveSource === "needs_details" ? "all" : effectiveSource,
       brandPriority,
     })
-  }, [bankItems, uploadItems, effectiveSource, tab, debouncedSearch, categoryFilter, brandFilter, brandPriority])
+  }, [bankItems, uploadItems, effectiveSource, tab, debouncedSearch, isSearchMode, categoryFilter, brandFilter, brandPriority])
 
+  const popularSourceItems = useMemo(
+    () => (effectiveSource === "system" ? bankItems : effectiveSource === "upload" ? uploadItems : [...uploadItems, ...bankItems]),
+    [bankItems, effectiveSource, uploadItems]
+  )
+  const popularCount = useMemo(
+    () => buildPopularImageBank([...uploadItems, ...bankItems]).reduce((count, group) => count + group.items.length, 0),
+    [bankItems, uploadItems]
+  )
   const popularGroups = useMemo(() => {
-    if (tab !== "popular" || debouncedSearch.trim() || categoryFilter !== ALL || brandFilter !== ALL) return []
-    const items: LibraryItem[] = effectiveSource === "system" ? bankItems : effectiveSource === "upload" ? uploadItems : [...uploadItems, ...bankItems]
-    return buildPopularImageBank(items)
-  }, [tab, debouncedSearch, categoryFilter, brandFilter, effectiveSource, bankItems, uploadItems])
+    if (tab !== "popular" || isSearchMode || categoryFilter !== ALL || brandFilter !== ALL) return []
+    return buildPopularImageBank(popularSourceItems)
+  }, [tab, isSearchMode, categoryFilter, brandFilter, popularSourceItems])
 
   const needsDetailsItems = useMemo(
     () => sortImageBankResults(uploadItems.filter((item) => item.local && needsDetails(item.local)), debouncedSearch, { brandPriority }),
     [uploadItems, debouncedSearch, brandPriority]
   )
+  const selectedItems = useMemo(() => Object.values(selectedItemsById), [selectedItemsById])
   const uploadsNeedingDetails = needsDetailsItems.length
-  const bankFiltered = Boolean(debouncedSearch.trim()) || categoryFilter !== ALL || brandFilter !== ALL
+  const bankFiltered = isSearchMode || categoryFilter !== ALL || brandFilter !== ALL
   const canLoadMore = (effectiveSource === "all" || effectiveSource === "system") && bankRows.length < bankCount
   const showUploadTarget = uploadOpen || dragging
   const suggestions = getSuggestedImageBankQueries(debouncedSearch)
 
   function clearFilters() {
     setSearch("")
+    setTab("all")
     setCategoryFilter(ALL)
     setBrandFilter(ALL)
     setSourceFilter("all")
     setBrandPriority("branded-first")
   }
 
+  function handleSearchChange(value: string) {
+    setSearch(value)
+    if (!value.trim() && search.trim() && tab === "popular") {
+      setTab("all")
+      setSourceFilter("all")
+    }
+  }
+
   function tabCount(id: LibraryTab) {
-    if (id === "popular") return visibleItems.length
+    if (id === "popular") return popularCount
     if (id === "all") return uploads.length + (bankFiltered ? bankCount : bankTotal || bankCount)
     if (id === "system") return bankFiltered ? bankCount : bankTotal || bankCount
     if (id === "uploads") return uploads.length
@@ -340,10 +436,27 @@ export default function LibraryPage() {
     if (match) setCategoryFilter(match)
   }
 
+  function toggleSelectedItem(item: LibraryItem) {
+    setSelectedItemsById((current) => {
+      if (current[item.id]) {
+        const next = { ...current }
+        delete next[item.id]
+        return next
+      }
+      return { ...current, [item.id]: item }
+    })
+  }
+
+  function clearSelectedItems() {
+    setSelectedItemsById({})
+  }
+
   const gridClass =
     displayMode === "compact"
       ? "grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10"
       : "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+  const virtualMinWidth = displayMode === "compact" ? 132 : 176
+  const virtualRowHeight = displayMode === "compact" ? 250 : 318
 
   return (
     <div
@@ -370,8 +483,8 @@ export default function LibraryPage() {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black tracking-normal text-foreground">Image Library</h1>
-          <p className="text-sm text-muted-foreground">Search ready-to-use FMCG product images for flyers.</p>
+          <h1 className="text-xl font-black tracking-tight text-foreground">Image Library</h1>
+          <p className="text-xs text-muted-foreground">Search ready-to-use FMCG product images for flyers.</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button
@@ -406,7 +519,7 @@ export default function LibraryPage() {
             <Input
               placeholder="Search biscuits, Tata Tea, surf, atta 5kg..."
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => handleSearchChange(event.target.value)}
               className="h-10 border-0 px-0 shadow-none focus-visible:ring-0"
             />
           </div>
@@ -485,17 +598,18 @@ export default function LibraryPage() {
             onClick={() => {
               setTab("popular")
               setCategoryFilter(ALL)
+              setSourceFilter("all")
             }}
             className={cn(
               "shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition",
-              tab === "popular" && categoryFilter === ALL
+              tab === "popular" && !isSearchMode && categoryFilter === ALL
                 ? "border-[#ED1648] bg-[#ED1648] text-white"
                 : "bg-card text-foreground hover:border-[#ED1648]"
             )}
           >
             Popular
           </button>
-          {PRIMARY_CATEGORIES.map((group) => {
+          {(showAllCategories ? PRIMARY_CATEGORIES : PRIMARY_CATEGORIES.slice(0, 5)).map((group) => {
             const active = categoryFilter !== ALL && matchesCategoryOption(categoryFilter, group.terms)
             return (
               <button
@@ -511,6 +625,16 @@ export default function LibraryPage() {
               </button>
             )
           })}
+          {PRIMARY_CATEGORIES.length > 5 ? (
+            <button
+              type="button"
+              onClick={() => setShowAllCategories((value) => !value)}
+              className="shrink-0 rounded-full border bg-card px-3 py-1 text-xs font-bold text-foreground transition hover:border-[#ED1648]"
+              aria-expanded={showAllCategories}
+            >
+              {showAllCategories ? "Less" : "More"}
+            </button>
+          ) : null}
           {moreCategoryOptions.length ? (
             <label className="relative shrink-0">
               <span className="sr-only">More Categories</span>
@@ -542,35 +666,52 @@ export default function LibraryPage() {
       ) : null}
 
       <div className="flex flex-wrap items-center gap-1 border-b">
-        {TABS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => {
-              setTab(item.id)
-              if (item.id === "popular" || item.id === "all") setSourceFilter("all")
-              if (item.id === "system") setSourceFilter("system")
-              if (item.id === "uploads") setSourceFilter("upload")
-              if (item.id === "needs_details") setSourceFilter("needs_details")
-            }}
-            className={cn(
-              "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-semibold transition",
-              tab === item.id ? "border-[#ED1648] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {item.label}
-            <span className="rounded-full bg-muted px-1.5 text-[10px] font-bold text-muted-foreground">{tabCount(item.id)}</span>
-          </button>
-        ))}
+        {TABS.map((item) => {
+          const label = item.id === tab && (item.id === "popular" || item.id === "all") && isSearchMode ? "Search Results" : item.label
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setTab(item.id)
+                if (item.id === "popular" || item.id === "all") setSourceFilter("all")
+                if (item.id === "system") setSourceFilter("system")
+                if (item.id === "uploads") setSourceFilter("upload")
+                if (item.id === "needs_details") setSourceFilter("needs_details")
+              }}
+              className={cn(
+                "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-semibold transition",
+                tab === item.id ? "border-[#ED1648] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {label}
+              <span className="rounded-full bg-muted px-1.5 text-[10px] font-bold text-muted-foreground">{tabCount(item.id)}</span>
+            </button>
+          )
+        })}
       </div>
 
       {bankError && (effectiveSource === "all" || effectiveSource === "system") ? (
-        <p className="rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{bankError}</p>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+        >
+          <span>{bankError}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setBankRetryKey((value) => value + 1)}
+            className="h-8 border-amber-300 bg-amber-100 text-amber-950 hover:bg-amber-200"
+          >
+            <RefreshCw className="size-3.5" aria-hidden /> Retry
+          </Button>
+        </div>
       ) : null}
 
       {effectiveSource !== "upload" && effectiveSource !== "needs_details" && !bankLoading ? (
         <p className="text-xs font-semibold text-muted-foreground" data-testid="library-showing-count">
-          Showing {bankRows.length} of {bankCount} system image{bankCount === 1 ? "" : "s"}
+          {isSearchMode ? "Search results: " : ""}Showing {bankRows.length} of {bankCount} system image{bankCount === 1 ? "" : "s"}
           {bankFiltered && bankTotal ? ` (${bankTotal} in the full bank)` : ""}
           {effectiveSource === "all" && uploadItems.length ? ` + ${uploadItems.length} upload${uploadItems.length === 1 ? "" : "s"}` : ""}
         </p>
@@ -596,18 +737,36 @@ export default function LibraryPage() {
               </h2>
               <div className={cn(gridClass, "stagger-reveal")}>
                 {group.items.map((item) => (
-                  <LibraryImageCard key={item.id} item={item} displayMode={displayMode} editable={false} />
+                  <LibraryImageCard
+                    key={item.id}
+                    item={item}
+                    displayMode={displayMode}
+                    editable={false}
+                    selected={Boolean(selectedItemsById[item.id])}
+                    onToggleSelect={toggleSelectedItem}
+                  />
                 ))}
               </div>
             </section>
           ))}
         </div>
       ) : visibleItems.length > 0 ? (
-        <div className={cn(gridClass, "stagger-reveal")}>
-          {visibleItems.map((item) => (
-            <LibraryImageCard key={item.id} item={item} displayMode={displayMode} editable={tab === "uploads" && item.source === "upload"} />
-          ))}
-        </div>
+        <VirtualGrid
+          items={visibleItems}
+          minItemWidth={virtualMinWidth}
+          rowHeight={virtualRowHeight}
+          gap={displayMode === "compact" ? 8 : 12}
+          getKey={(item) => item.id}
+          renderItem={(item) => (
+            <LibraryImageCard
+              item={item}
+              displayMode={displayMode}
+              editable={tab === "uploads" && item.source === "upload"}
+              selected={Boolean(selectedItemsById[item.id])}
+              onToggleSelect={toggleSelectedItem}
+            />
+          )}
+        />
       ) : (
         <EmptyState
           search={debouncedSearch}
@@ -625,13 +784,39 @@ export default function LibraryPage() {
           </Button>
         </div>
       ) : null}
+
+      {selectedItems.length ? (
+        <SelectedBasketBar
+          count={selectedItems.length}
+          onAdd={() => setBasketDialogOpen(true)}
+          onClear={clearSelectedItems}
+        />
+      ) : null}
+      <LibraryAddToBasketDialog
+        open={basketDialogOpen}
+        onOpenChange={setBasketDialogOpen}
+        items={selectedItems}
+        onAdded={clearSelectedItems}
+      />
     </div>
   )
 }
 
-function LibraryImageCard({ item, displayMode, editable }: { item: LibraryItem; displayMode: DisplayMode; editable: boolean }) {
+const LibraryImageCard = memo(function LibraryImageCard({
+  item,
+  displayMode,
+  editable,
+  selected,
+  onToggleSelect,
+}: {
+  item: LibraryItem
+  displayMode: DisplayMode
+  editable: boolean
+  selected: boolean
+  onToggleSelect: (item: LibraryItem) => void
+}) {
   const meta = getImageBankPriorityMeta(item)
-  const basketImage: LocalImage = item.local ?? {
+  const basketImage: LocalImage & { image_bank_id?: string | null; thumb_url?: string | null; needs_details?: boolean | null } = item.local ?? {
     id: item.id,
     display_name: item.display_name,
     image_url: item.image_url,
@@ -640,18 +825,42 @@ function LibraryImageCard({ item, displayMode, editable }: { item: LibraryItem; 
     category: item.category,
     brand: item.brand,
     aliases: item.aliases ?? [],
+    image_bank_id: item.image_bank_id ?? null,
+    thumb_url: item.thumb_url ?? null,
+    needs_details: item.needs_details ?? true,
   }
   const missing = item.local ? needsDetails(item.local) : !item.brand || !item.category
 
   return (
-    <Card data-testid={item.source === "upload" ? "library-image" : "library-bank-image"} className="group relative overflow-visible rounded-[8px] border bg-card shadow-none transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10">
+    <Card
+      data-testid={item.source === "upload" ? "library-image" : "library-bank-image"}
+      className={cn(
+        "group relative overflow-visible rounded-[8px] border bg-card shadow-none transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10",
+        selected && "border-[#ED1648] ring-1 ring-[#ED1648]"
+      )}
+    >
       <div
         className={cn(
-          "relative overflow-hidden rounded-t-[8px] bg-[repeating-conic-gradient(#f4f4f5_0%_25%,#ffffff_0%_50%)] bg-[length:14px_14px]",
+          "relative overflow-hidden rounded-t-[8px] bg-[repeating-conic-gradient(#f4f4f5_0%_25%,#ffffff_0%_50%)] bg-[length:14px_14px] dark:bg-[repeating-conic-gradient(#27272a_0%_25%,#18181b_0%_50%)]",
           displayMode === "compact" ? "h-[128px]" : "h-[176px]"
         )}
       >
-        <SafeProductImage src={item.image_url} alt={item.display_name} fallbackName={item.display_name} className="h-full w-full object-contain p-2" />
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation()
+            onToggleSelect(item)
+          }}
+          className={cn(
+            "absolute left-2 top-2 z-10 grid size-7 place-items-center rounded-[6px] border bg-background/90 shadow-sm transition",
+            selected ? "border-[#ED1648] bg-[#ED1648] text-white" : "border-border text-muted-foreground hover:border-[#ED1648]"
+          )}
+          aria-label={selected ? `Deselect ${item.display_name}` : `Select ${item.display_name}`}
+          aria-pressed={selected}
+        >
+          {selected ? <Check className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+        </button>
+        <SafeProductImage src={item.thumb_url || item.image_url} alt={item.display_name} fallbackName={item.display_name} className="h-full w-full object-contain p-2" />
         <AddToBasketMenu image={basketImage} />
         {item.local ? (
           <button
@@ -721,6 +930,174 @@ function LibraryImageCard({ item, displayMode, editable }: { item: LibraryItem; 
         </div>
       </div>
     </Card>
+  )
+})
+
+function SelectedBasketBar({
+  count,
+  onAdd,
+  onClear,
+}: {
+  count: number
+  onAdd: () => void
+  onClear: () => void
+}) {
+  return (
+    <div className="fixed bottom-4 left-1/2 z-40 flex w-[min(620px,calc(100vw-24px))] -translate-x-1/2 items-center justify-between gap-3 rounded-[8px] border border-border bg-card px-4 py-3 shadow-xl">
+      <div className="min-w-0 text-sm font-bold text-foreground">
+        {count} product{count === 1 ? "" : "s"} selected
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <Button type="button" size="sm" onClick={onAdd} className="bg-[#ED1648] hover:bg-[#d81240]">
+          <ShoppingBasket className="size-4" aria-hidden /> Add to Basket
+        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={onClear}>
+          Clear
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function LibraryAddToBasketDialog({
+  open,
+  onOpenChange,
+  items,
+  onAdded,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  items: LibraryItem[]
+  onAdded: () => void
+}) {
+  const [baskets, setBaskets] = useState<BasketSummary[]>([])
+  const [selectedBasketId, setSelectedBasketId] = useState("")
+  const [newBasketName, setNewBasketName] = useState("")
+  const [loading, setLoading] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    setLoading(true)
+    fetch("/api/baskets")
+      .then(async (response) => {
+        if (!response.ok) {
+          setBaskets([])
+          setSelectedBasketId("__new__")
+          return
+        }
+        const data = await response.json()
+        const nextBaskets = (data.baskets ?? []) as BasketSummary[]
+        setBaskets(nextBaskets)
+        setSelectedBasketId(nextBaskets[0]?.id ?? "__new__")
+      })
+      .catch(() => {
+        setBaskets([])
+        setSelectedBasketId("__new__")
+      })
+      .finally(() => setLoading(false))
+  }, [open])
+
+  async function addProducts() {
+    if (items.length === 0) return
+    const payloadItems = items.map(basketPayloadFromItem)
+    const creating = selectedBasketId === "__new__"
+    const basketName = creating ? newBasketName.trim() : baskets.find((basket) => basket.id === selectedBasketId)?.name ?? "basket"
+    if (creating && !basketName) {
+      toast.error("Add a basket name first.")
+      return
+    }
+    if (!creating && !selectedBasketId) {
+      toast.error("Choose a basket to add products.")
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const response = creating
+        ? await fetch("/api/baskets", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: basketName, items: payloadItems }),
+          })
+        : await fetch(`/api/baskets/${selectedBasketId}/items`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ items: payloadItems }),
+          })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) {
+        toast.error(data?.error ?? "Could not add products to basket")
+        return
+      }
+      const added = creating ? payloadItems.length : data?.added ?? payloadItems.length
+      const duplicates = creating ? 0 : data?.duplicates ?? 0
+      if (duplicates > 0) {
+        toast.success(`${added} added, ${duplicates} already existed in ${basketName}`)
+      } else {
+        toast.success(`Added ${added} product${added === 1 ? "" : "s"} to ${basketName}`)
+      }
+      onAdded()
+      onOpenChange(false)
+      setNewBasketName("")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const creating = selectedBasketId === "__new__"
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="w-[min(420px,94vw)] rounded-[8px]">
+        <DialogHeader>
+          <DialogTitle>Add products to basket</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-3">
+          <label className="grid gap-1 text-sm font-semibold text-foreground">
+            Choose basket
+            <select
+              className="h-10 rounded-[8px] border border-input bg-background px-3 text-sm font-medium text-foreground"
+              value={selectedBasketId}
+              onChange={(event) => setSelectedBasketId(event.target.value)}
+              disabled={loading}
+            >
+              {baskets.map((basket) => (
+                <option key={basket.id} value={basket.id}>
+                  {basket.name}
+                </option>
+              ))}
+              <option value="__new__">+ Create new basket</option>
+            </select>
+          </label>
+          {creating ? (
+            <Input
+              value={newBasketName}
+              onChange={(event) => setNewBasketName(event.target.value)}
+              placeholder="Weekend Big Deals"
+              aria-label="New basket name"
+            />
+          ) : null}
+          <div className="rounded-[8px] bg-muted px-3 py-2 text-sm font-semibold text-muted-foreground">
+            Products selected: {items.length}
+          </div>
+          {loading ? (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="size-3 animate-spin" aria-hidden /> Loading baskets...
+            </div>
+          ) : null}
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
+            Cancel
+          </Button>
+          <Button type="button" onClick={() => void addProducts()} disabled={submitting || loading || items.length === 0}>
+            {submitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ShoppingBasket className="size-4" aria-hidden />}
+            Add to Basket
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

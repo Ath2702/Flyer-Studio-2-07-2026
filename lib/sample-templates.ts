@@ -200,7 +200,8 @@ function template(input: TemplateInput, sort_order: number): TemplateDefinition 
   const imageOverride = templateImageOverride(input.slug)
   const hero_image_url = imageOverride ?? input.hero_image_url
   const preview_image_url = imageOverride ?? (input.hero_source ? resolveHeroPreviewUrl(input.hero_source) : input.hero_image_url)
-  const style = normalizeTemplatePalette(input.style ?? input.style_json ?? getTemplatePalette(input.slug, hero_image_url))
+  const inputStyleJson = input.style_json as Record<string, unknown> | undefined
+  const style = normalizeTemplatePalette(input.style ?? inputStyleJson ?? getTemplatePalette(input.slug, hero_image_url))
   const hero_mode = input.hero_mode ?? "designed_image"
   const show_logo_placeholder = input.show_logo_placeholder ?? true
   const show_headline_overlay = input.show_headline_overlay ?? hero_mode === "editable_overlay"
@@ -218,7 +219,7 @@ function template(input: TemplateInput, sort_order: number): TemplateDefinition 
     occasion_key: input.occasion_key ?? taxonomy?.occasion_key,
     occasion_label: input.occasion_label ?? taxonomy?.occasion_label,
     style,
-    style_json: style,
+    style_json: inputStyleJson ?? style,
     hero_mode,
     show_logo_placeholder,
     show_headline_overlay,
@@ -1050,8 +1051,9 @@ function normalizeAiTemplate(template: Partial<TemplateDefinition> & Record<stri
     is_ai: true,
   }
   const defaultCopy = normalizeDefaultCopy(template, normalized)
+  const templateStyleJson = typeof template.style_json === "object" && template.style_json ? (template.style_json as Record<string, unknown>) : undefined
   const style = normalizeTemplatePalette(
-    typeof template.style === "object" && template.style ? (template.style as Partial<TemplateStyle>) : typeof template.style_json === "object" && template.style_json ? (template.style_json as Partial<TemplateStyle>) : undefined
+    typeof template.style === "object" && template.style ? (template.style as Partial<TemplateStyle>) : templateStyleJson
   )
   const hero_mode = (template.hero_mode === "editable_overlay" || template.hero_mode === "designed_image" ? template.hero_mode : "designed_image") as HeroRenderMode
   const show_logo_placeholder = typeof template.show_logo_placeholder === "boolean" ? template.show_logo_placeholder : true
@@ -1062,7 +1064,7 @@ function normalizeAiTemplate(template: Partial<TemplateDefinition> & Record<stri
   return {
     ...normalized,
     style,
-    style_json: style,
+    style_json: templateStyleJson ?? style,
     hero_mode,
     show_logo_placeholder,
     show_headline_overlay,
@@ -1145,7 +1147,7 @@ export function normalizeSupabaseTemplate(row: Record<string, unknown>, base?: T
   const tags = Array.isArray(row.tags) ? row.tags.map(String) : base?.tags ?? []
   const badges = Array.isArray(row.badges) ? row.badges.map(String) : base?.badges ?? []
 
-  const styleSource = typeof row.style_json === "object" && row.style_json ? (row.style_json as Partial<TemplateStyle>) : undefined
+  const styleSource = typeof row.style_json === "object" && row.style_json ? (row.style_json as Record<string, unknown>) : undefined
   const style = normalizeTemplatePalette(styleSource ?? base?.style)
   const color_palette = base?.color_palette ?? { primary: style.primary_color, accent: style.accent_color }
 
@@ -1156,10 +1158,10 @@ export function normalizeSupabaseTemplate(row: Record<string, unknown>, base?: T
   const defaultCopy = createDefaultCopy({ name, description, title, subtitle, defaultCopy: defaultCopyRaw })
 
   const hero_mode = ((row.hero_mode === "editable_overlay" || row.hero_mode === "designed_image" ? row.hero_mode : base?.hero_mode) ?? "designed_image") as HeroRenderMode
-  const show_logo_placeholder = base?.show_logo_placeholder ?? true
-  const show_headline_overlay = base?.show_headline_overlay ?? hero_mode === "editable_overlay"
-  const show_subheadline_overlay = base?.show_subheadline_overlay ?? hero_mode === "editable_overlay"
-  const show_date_badge = base?.show_date_badge ?? hero_mode === "editable_overlay"
+  const show_logo_placeholder = typeof row.show_logo_placeholder === "boolean" ? row.show_logo_placeholder : (base?.show_logo_placeholder ?? true)
+  const show_headline_overlay = typeof row.show_headline_overlay === "boolean" ? row.show_headline_overlay : (base?.show_headline_overlay ?? hero_mode === "editable_overlay")
+  const show_subheadline_overlay = typeof row.show_subheadline_overlay === "boolean" ? row.show_subheadline_overlay : (base?.show_subheadline_overlay ?? hero_mode === "editable_overlay")
+  const show_date_badge = typeof row.show_date_badge === "boolean" ? row.show_date_badge : (base?.show_date_badge ?? hero_mode === "editable_overlay")
 
   const supportedLanguages = base?.supportedLanguages ?? (defaultCopy.hi ? ["en", "hi"] : defaultCopy.mr ? ["en", "mr"] : ["en"])
   const language_label = nonEmptyString(row.language_label) ?? base?.language_label ?? (language === "mr" ? "मराठी" : language === "hi" ? "हिन्दी" : "English")
@@ -1217,7 +1219,7 @@ export function normalizeSupabaseTemplate(row: Record<string, unknown>, base?: T
     vibe: base?.vibe ?? "",
     color_palette,
     style,
-    style_json: style,
+    style_json: styleSource ?? base?.style_json ?? style,
     hero_mode,
     show_logo_placeholder,
     show_headline_overlay,

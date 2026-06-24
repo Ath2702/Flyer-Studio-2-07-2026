@@ -77,3 +77,9 @@ RESUME-PROMPT.md
 SHIP-PROMPT.md
 PUSH-TO-GITHUB.ps1
 PUSH-TO-GITHUB.sh
+
+.env
+.env.local
+.env.test
+.env.production
+.env.development

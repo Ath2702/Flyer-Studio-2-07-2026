@@ -378,5 +378,10 @@ export async function shareFlyerToWhatsApp({
 
   downloadDataUrl(dataUrl, filename)
   toast.success("Image downloaded. You can now share it on WhatsApp.")
+  if (typeof window !== "undefined") {
+    const publicUrl = window.location.href
+    const waLink = `https://wa.me/?text=${encodeURIComponent(`${title} — ${publicUrl}`)}`
+    window.open(waLink, "_blank")
+  }
   return "downloaded" as const
 }

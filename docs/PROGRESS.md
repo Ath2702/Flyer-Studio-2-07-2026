@@ -1,6 +1,167 @@
 # Progress
 
-Last updated: 2026-06-16
+Last updated: 2026-06-24
+
+## Fix: product card resize snapping back (reflow neighbours) - 2026-06-24
+
+Branch: `safe/templates-editor-dark-ui-cleanup`. UI only — no DB/security/auth/billing/migrations/package changes. Not production-ready.
+
+Problem: in grid edit mode, enlarging a product card snapped back to its old size. Root cause: `handleResizeStop` saved the new size only if `canPlaceLayout` found no overlap; in a packed grid any enlargement overlaps a neighbour, so it always reverted.
+
+Fix:
+- New pure helper `reflowSlotsWithPinned` in `lib/grid-layout.ts`: repacks all slots into the fixed-column grid while keeping the resized ("pinned") card at its requested cell + size; other slots flow into the first free space and the grid grows extra rows when needed, so a resize is never rejected for lack of room. Returns normalized [0,1] non-overlapping cells.
+- `ProductGridZone.handleResizeStop`: keeps the simple single-card save when the new size fits; otherwise calls `reflowResize` (active quick layouts) which reflows neighbours and writes the new `grid_layout.cells` (mode → freeform). Falls back to the old revert only if reflow can't produce a full set of cells. Result: enlarging a card now pushes neighbours aside / down instead of snapping back.
+
+Files changed: `lib/grid-layout.ts` (+ `grid-layout.test.ts`: reflow no-overlap / row-growth / shrink tests), `components/editor/canvas/ProductGridZone.tsx`.
+
+Verified (in isolation): `tsc --noEmit` clean for these changes; reflow + grid + palette tests pass (31), editor tests pass (82 earlier). NOTE: a PARALLEL session is editing this same worktree live (it added `RightPanel.tsx` / `UniversalCanvasControls.tsx`, rewrote `GridEditor.tsx` — which clobbered the earlier compact "Grid editing" card — and caused transient `tsc`/`npm run build` failures in files this task never touched: `UniversalCanvasControls.tsx`, `.next/types/.../ai-lab/api/route.ts`). A clean full `npm run build` could not be captured while that session keeps writing. Recommend only one session edits this branch at a time, then re-run the build.
+
+## Regression fixes: palette hue guardrails + grid edit visibility + layout bounds - 2026-06-24
+
+Branch: `safe/templates-editor-dark-ui-cleanup`. UI/palette only — no DB/security/auth/billing/migrations/package changes. NOT production-ready (needs manual studio visual pass).
+
+- Palette (Part 1): fixed `classifyPaletteFamily` in `lib/flyer/palette-resolver.ts` — the red-by-colour heuristic ran *before* category, so a slightly-red template primary forced hygiene/care/cleaning flyers to a red grid/footer. New precedence: (1) cool product categories (hygiene/cleaning/fresh/monsoon) suppress red, (2) a *strongly* red primary (sat>0.4, red hue) is a true red sale, (3) remaining warm/neutral categories (dairy/masala/snacks/warm-grocery), (4) warm-gold/cream primary or sale/festival copy → warm grocery, else generic. Added `guardSurfacePrimary`: when falling back to a template/style colour (NOT a genuine hero-extracted custom palette), the grid/footer surface is snapped back into the family hue lane (cool families never go warm/red; warm families never go cool). Hero-extracted custom palettes are still trusted. Added opt-in diagnostics (`NEXT_PUBLIC_DEBUG_PALETTE=1`) logging slug, paletteSource, family, heroBackground, dominant, surfacePrimary, gridBackground, gridGutter, footerBackground, priceBadgeBackground, reason.
+- Grid edit visibility (Part 2): enlarged the resize handle marker (14px, 2px white ring + shadow) so it reads at ~67% zoom; added a subtle dashed cyan "editable" outline on non-selected cards while grid edit mode is on (rendered as `selection-chrome` → export/preview hidden). The selected-card blue outline + the "Grid edit mode: drag to move • resize from corners" hint (editor-only) already shipped in the previous task.
+- Layout bounds (Parts 3–4): the grid gutter is part of the layout math (metrics gap + quick-layout half-gutter inset) from the spacing pass; `ProductCard` already keeps price (top-left) and offer/save (top-right) badges in opposite corners with positive margins inside an `overflow-hidden` card, so the card safe-area (Part 6) holds. Added a test asserting the requested quick layouts (uniform/railroad/hero-top-left/twin-peaks/banner-breaker/mosaic/center-stage) produce no negative positions, no overflow of the [0,1] grid, and no card overlap at 15 products.
+
+Files changed: `lib/flyer/palette-resolver.ts` (+ test, 2 new guardrail cases), `app/globals.css`, `components/editor/canvas/ProductGridZone.tsx` (+ test: edit-hint toggle), `lib/grid-layouts.test.ts` (+ bounds/overlap test), `lib/hero-date.ts` (resolveDateBadgeText param widened to optional).
+
+Verified: next/eslint-config-next pinned 14.2.35; `tsc --noEmit` clean; `npm run build` passed (35/35); affected tests 82/82 pass; full `vitest run` 698/699. The one failure — `lib/palette/gemini-review.test.ts` ("skips cleanly when no API key") — is in another session's in-progress `lib/palette/wrapper.ts` enrichment vs its own stale test (I did not author or touch it; it was already failing before this task). Manual visual check still required for Hygiene Care, Weekend Grocery, Weekend Offer Mahotsav, Cooking Oil & Ghee, Dairy & Breakfast.
+
+## Grid edit UX + date badge controls - 2026-06-24
+
+Branch: `safe/templates-editor-dark-ui-cleanup`. UI/UX only — no security/DB/rate-limit/storage/billing/auth, no migrations, no package changes. Not production-ready; needs a manual visual pass in the studio.
+
+- Part A (grid edit handles + hint): styled `.product-rnd-handle` in `app/globals.css` as small blue (#00AEEF) corner/edge markers (react-rnd's handles were invisible). They only show on the selected card in grid-edit mode and are already hidden in export + preview (`body.export-rendering` / `body.flyer-previewing`). Added an editor-only hint banner in `ProductGridZone` ("Grid edit mode: drag to move • resize from corners") shown only while editing (`data-editor-only`, `editor-chrome` → export/preview hidden). Selected-card outline already existed via `SelectionOutline`.
+- Part B (compact grid control): added a "Grid editing" card directly under Load Basket in `GridEditor.tsx` — Edit grid / Finish editing toggle (reuses `setGridEditing`), a "{columns} columns · {n} products" summary, and a compact Quick layout `<select>` reusing `QUICK_GRID_LAYOUTS` + `applyQuickLayout` (no duplication of the full quick-layout section, which stays below).
+- Part C (date range controls): extended `DateContainerSettings` with optional `mode`/`preset`/`start_date`/`end_date`/`text_override` (all optional → old flyers unaffected). New `lib/hero-date.ts` helpers: `formatDateRange` ("25 Feb – 02 Mar 2024", collapses same-month, includes both years across a boundary), `resolvePresetRange` (today / weekend / this-week), `resolveDateBadgeText` (override → mode → legacy `text`). `TextEditor` now offers Today / Weekend / This week / Custom range + start/end pickers + a live "Shows:" preview, with the old free text moved to a collapsed "Advanced custom label". The rendered `text` stays the single source of truth (kept in sync), so export and old flyers render unchanged; inline canvas date edits persist as a custom override.
+- Part D (palette-aware date badge): `HeroZone` already defaulted the badge to the resolved palette (`dateBadgeBackground`/`dateBadgeText`); now user colors only win when `background_color_override`/`text_color_override` are set. `TextEditor` color pickers set those flags and offer "Use template colors" to revert to palette. Editor and export share `HeroZone`, so they match.
+
+Files changed: `lib/types.ts`, `lib/hero-date.ts` (+ `lib/hero-date.test.ts` new), `components/editor/panels/TextEditor.tsx` (+ test), `components/editor/canvas/HeroZone.tsx` (+ test), `components/editor/canvas/ProductGridZone.tsx`, `components/editor/panels/GridEditor.tsx`, `app/globals.css`.
+
+Verified: `npm ls` next/eslint-config-next still 14.2.35; `tsc --noEmit` clean; `npm run build` passed (35/35 pages); affected tests (hero-date, TextEditor, HeroZone, GridEditor, ProductGridZone) 65/65 pass. Full `vitest run` = 694/695; the single failure is `lib/palette/gemini-review.test.ts` ("skips cleanly when no API key"), which lives in `lib/palette/*` code that a concurrent process modified during this session (I did not author or touch it — it passed earlier this session before those external edits). NOTE: the working tree currently contains many files modified outside this task by a parallel process.
+
+## Product-grid gutters: cards no longer touch (paper-scaled spacing) - 2026-06-22
+
+Branch: `safe/templates-editor-dark-ui-cleanup`. UI/layout only — no basket/product data, DB, security, auth, or billing changes.
+
+Problem: product cards in the Flyer Studio canvas touched edge-to-edge (especially Quick Layouts), so the grid looked flat/cramped vs the Flyerworks reference (visible colored gutters between cards).
+
+Root cause: of the four `ProductGridZone` render paths, the uniform CSS grid, the mixed grid, and the drag/metrics path already apply the gap, but the **quick-layout cell path placed cells at full-cell `%` size with no gap**, so cards tiled flush.
+
+What was done:
+
+- New `lib/flyer/grid-spacing.ts`: `resolveGridGutter(paperSize, cardSpacing)` (paper-scaled gap — A5 ×0.7, A4 ×1, A3 ×1.35, Social ×1, clamped 3–40px; the "Card spacing" slider stays the base) and `resolveGridOuterPadding(paperSize)` (A5 8 / A4 12 / A3 14 / Social 12 px).
+- `components/editor/canvas/ProductGridZone.tsx`: one resolved `gutter` now drives the grid metrics (so drag/resize snap accounts for the gap), the uniform CSS grid `gap`, and the mixed grid `gap`. Quick-layout/cell cards are inset by a half-gutter on every side (inner padding, box-border) so adjacent cards leave a full gutter of grid background between them — the slot `%` positions are unchanged, so quick-layout positioning/tests are unaffected. The section gets paper-scaled outer `padding`, and the inner grid area paints `var(--flyer-grid-gutter)` so the resolved palette gutter (not a fixed red) shows between cards.
+- Editor preview and export are the same component (`CanvasPreview` → `ProductGridZone`, `body.export-rendering`), so PNG/PDF export matches the editor exactly. Edit handles still sit on the cell boundary (the snap unit); add-product slots and 15-product layouts stay clean.
+
+Files changed: `lib/flyer/grid-spacing.ts` (new) + `lib/flyer/grid-spacing.test.ts` (new), `components/editor/canvas/ProductGridZone.tsx`.
+
+Verified: `tsc --noEmit` clean; `npm run build` passed (35/35 pages); `vitest run` 108 files / 673 tests passed (incl. ProductGridZone, grid-layout(s), sample-templates, new grid-spacing). Live studio screenshot not run (studio preview is flaky headless per project notes); recommend a quick manual visual pass across A5/A4/A3/Social + a Quick Layout before merge.
+
+## Public home hero: animated "flyer assembling" visual (CSS-only) - 2026-06-22
+
+Branch: `safe/templates-editor-dark-ui-cleanup`. UI only — no deps, no DB/security/auth/billing.
+
+What was done:
+
+- New `components/landing/FlyingFlyerHero.tsx` — a decorative, server-safe (no hooks), `aria-hidden`, `pointer-events-none` right-side visual: a tilted red-outlined flyer card (hero strip + 3×2 mini product-card grid with price-badge circles + footer line), 2 translucent offset sheets behind it, a red radial glow + dot texture + soft diagonal lines backdrop, and 4 floating outline-flyer particles (desktop only). Conveys flyer creation / speed / offers / product-grid auto-assembly with a premium dark feel.
+- All animation is CSS keyframes added to `app/globals.css` (`hero-*`): a one-time `hero-assemble` entrance on the card, staggered `hero-cell-in` for the grid (auto-assembly hint), gentle infinite `hero-float`, `hero-edge-glow`, `hero-glow-breathe`, and `hero-particle-rise`. Transform/opacity only (GPU-friendly), no JS, no new packages.
+- `prefers-reduced-motion: reduce` disables every hero animation (`!important`) and hides the particles; base CSS resolves to the fully-composed static flyer so reduced-motion users still see a complete visual.
+- `app/page.tsx`: section made `relative`, hero mounted as a `z-0` layer behind the `z-10` text (text constrained to `lg:max-w-2xl`), so no layout shift and the existing `overflow-hidden` clips it (no horizontal scroll). Hero copy refined to: "Turn supermarket products into WhatsApp-ready offer flyers in minutes — with real product images, reusable templates, prices, and store branding." Headline/label/CTAs unchanged.
+- Responsive: desktop (lg+) = right ~50%; tablet/mobile = softer behind-text layer (`opacity-50 sm:opacity-70`) with particles hidden below `lg`.
+
+Files changed: `components/landing/FlyingFlyerHero.tsx` (new), `app/globals.css`, `app/page.tsx`.
+
+Verified: `tsc --noEmit` clean; `vitest run` 105 files / 654 tests passed. `npm run build` could NOT be completed in this session — the machine had only ~2.3–2.75 GB free RAM and the Next build worker OOM'd (`FATAL ERROR: Zone Allocation failed - process out of memory`) at the compile step on every attempt; this is an environment memory condition, not a code issue (the same build passed earlier this session and tsc is clean). Re-run `npm run build` once more RAM is free. Live browser screenshot also skipped (port 3000 was held by the user's main-checkout dev server).
+
+## UI Cleanup Pack: Templates speed, Editor QR toggle, Dark product cards, Library clutter - 2026-06-22
+
+Branch: `safe/templates-editor-dark-ui-cleanup` (from clean `main`). UI/perf only — no DB/security/auth/billing/migrations touched.
+
+What was done:
+
+- Part A (Templates load + fallback): `TemplateCard` now shows a shimmer skeleton until the optimized 640px thumbnail decodes (was bare grey `bg-muted`), and renders a **branded fallback** (gradient + store icon + name) when every image source fails instead of hiding the card — so templates stay selectable and there are no permanent blank grey cards. Existing next/image + lazy IntersectionObserver + `priority={index<4}` first-row eager loading retained. No flyer/export hero resolution changed.
+- Part B (QR/Maps toggle): removed the "QR / Google Maps placeholder visible" Toggle from `StoreEditor.tsx`. The `footer.qrVisible` data field is kept (defaults false everywhere; old flyers don't crash) and `FooterZone` still honors it — the control is just no longer surfaced, and exports stay QR-free by default.
+- Part C (dark product cards): `ProductLookupDialog` (Add Products to Basket) cards now use theme-aware `bg-card`/`border-border` with a `bg-[#ED1648]/10` selected tint (was `bg-white`/`bg-red-50`), readable `text-muted-foreground`/`text-foreground` (was `text-[#2D3340]`), and theme-aware filter selects/density toggles. Library cards: image well checkerboard now has a dark variant, the select button + selected basket bar + add-to-basket dialog select use theme tokens. Light mode unchanged.
+- Part D (Library clutter): shrank the oversized title row (text-3xl→text-xl, tighter subtitle) and capped the quick-category chips to the first 5 (Popular + 5) with a "More"/"Less" toggle; the rest collapse, and the existing "More Categories" dropdown is kept. Product grid moves higher; search + brand/category/source/sort/density filters all stay in the compact sticky row.
+
+Files changed:
+
+- `components/templates-browser/TemplateCard.tsx` (+ `TemplateCard.test.tsx` updated: fallback instead of hide)
+- `components/editor/panels/StoreEditor.tsx`
+- `components/product-lookup/ProductLookupDialog.tsx`
+- `app/(app)/library/page.tsx`
+
+Verified:
+
+- `npm ls next eslint-config-next` → `next@14.2.35`, `eslint-config-next@14.2.35` (unchanged).
+- `npx tsc --noEmit --pretty false` passed.
+- `npm run build` passed (clean `.next`).
+- `npx vitest run` (full): 105 files, 653 tests passed.
+- Visual verification: via build + tests (no live preview run — image-heavy pages are flaky under headless screenshot here); a quick human visual pass on Templates / Add-Products modal / Library in dark mode is recommended before merge.
+
+## DB + Security Production Readiness Pass - 2026-06-22
+
+What was done:
+
+- DB performance: read the `search_product_images` RPC and found the slow text predicate — a non-indexable `category ilike '%q%'` branch plus per-column ilikes that are redundant with `search_text`. Authored a drop-in optimization (same 7-arg signature, identical ranking/sort/total_count) collapsing the predicate to `search_text`-only fuzzy + substring + word branches, all GIN-index-backed. Proved via `EXPLAIN` that the plan is now a `BitmapOr` over the trigram/tsvector indexes (no seq scan). Replaced the 10k-row facets route scan with a SQL aggregate RPC `image_bank_facets()` (route falls back to old read if RPC absent). Added an optional `(basket_id, position)` basket index.
+- Security (code): added `lib/server/env-guard.ts` (production gate that throws if `NEXT_PUBLIC_DEV_PREVIEW=1` in prod; wired into `getServerSupabase()` + `instrumentation.ts`), `lib/server/request-guards.ts` (shared in-memory rate limit + JSON body caps), `lib/server/admin.ts` (template-admin allowlist), `lib/server/fetch-timeout.ts` (AbortController timeouts on Gemini/remove.bg). Applied guards to image-bank search/facets/library, baskets (+items), flyers/create, match-images, inventory bulk-insert, templates/palette. Hardened inventory bulk-insert (auth required, HIGH-1), template palette save (admin-only, HIGH-2), remove-bg (user-scoped path, HIGH-3), auth callback (removed PII/provider-detail logs), provider error responses (no raw leak).
+- Security (live verify on same-schema proxy `alphenta-flyer-studio-test`): confirmed RLS enabled + owner-scoped on all private tables, templates public-read-only. Found + fixed a real hole — `image_bank` had RLS disabled with anon/authenticated write grants; new migration enables RLS + public-read + revokes writes, validated as `anon` (read ✓, insert → 42501 denied). Pinned function `search_path` (advisor warnings cleared). Captured storage bucket posture.
+- The live app DB (`ktlosjkidtwypppohiuf`) was NOT reachable by this session's token, so migrations are proxy-validated but NOT applied to live; exact apply+verify SQL is in `artifacts/db-production-readiness/live-verify-and-apply.sql`.
+
+Files changed:
+
+- New: `lib/server/env-guard.ts`, `lib/server/request-guards.ts`, `lib/server/admin.ts`, `lib/server/fetch-timeout.ts`, `instrumentation.ts`, plus tests `lib/server/*.test.ts`, `app/api/image-bank/facets/route.test.ts`, `app/api/baskets/[id]/route.test.ts`, `app/api/credits/use/route.test.ts`.
+- Edited: `next.config.mjs`, `lib/supabase/server.ts`, `lib/ai-lab/gemini-client.ts`, `app/auth/callback/route.ts`, and routes under `app/api/{image-bank,baskets,flyers,match-images,inventory,templates,remove-bg,generate-template}`; updated tests for inventory bulk-insert / palette / remove-bg.
+- New migrations: `20260622130000_image_bank_facets_rpc.sql`, `20260622131500_search_product_images_optimize.sql`, `20260622132000_image_bank_enable_rls_public_read.sql`, `20260622132500_harden_function_search_path.sql`, `20260622133000_basket_items_basket_position_idx.sql`.
+- Reports: `artifacts/db-production-readiness/report.md` (+ `live-verify-and-apply.sql`), `artifacts/security-audit-pre-deploy/security-report.md` (§18).
+
+Verified:
+
+- `npm ls next eslint-config-next` → `next@14.2.35`, `eslint-config-next@14.2.35` (unchanged).
+- `npx tsc --noEmit --pretty false` passed.
+- `npx vitest run` (full): 105 files, 653 tests passed.
+- All 5 new migrations applied + validated on the `alphenta-flyer-studio-test` proxy (seed data removed afterward); Supabase security advisor ERROR (image_bank RLS) and 3 search_path WARNs cleared.
+- `npm run build` NOT run: dev servers were live on :3000/:3001 and the project gotcha forbids building over a running dev server. Run after stopping them.
+
+Live apply (2026-06-22, manual SQL path — operator ran SQL in Supabase editor):
+
+- `image_bank` public write/delete/truncate risk: **FIXED on live `ktlosjkidtwypppohiuf`**. Live already had RLS + public SELECT policy, so the full `20260622132000` was NOT used; instead `20260622140000_image_bank_revoke_public_writes.sql` revoked anon/authenticated write privileges. After: anon → SELECT only, authenticated → SELECT only, service_role → full (unchanged); `search_product_images('dahi',…)` still returns 20 rows.
+- #4 search_path hardening: **applied + verified live** — `basket_items_touch_updated_at`, `image_bank_compose_search_text`, `image_bank_set_catalog_fields` all now show `search_path=public`.
+- #1 facets RPC: **applied + verified live** — `image_bank_facets()` returned category_count=26, brand_count=1341, total=5315, matching live `image_bank` active_count 5315 exactly; `search_product_images('dahi',…)` still 20 rows after apply.
+- Live search after fixes: still working. Storage policies: not changed. #2 search RPC optimization: not applied. #5 basket index: not applied. Production-ready: not claimed (production hardening improved).
+- New migration file added: `supabase/migrations/20260622140000_image_bank_revoke_public_writes.sql`.
+
+Remaining (needs live DB access):
+
+- Apply the remaining migrations on live `ktlosjkidtwypppohiuf` (backup current function via `pg_get_functiondef` → #2 search optimize; then #5 via `CREATE INDEX CONCURRENTLY`) and capture before/after `EXPLAIN ANALYZE` timings.
+- Confirm live storage posture for `store-uploads` / `flyers-generated` (private + signed URLs vs intended public).
+- Replace in-memory rate limiting with a durable shared store for true multi-instance production.
+
+## DB Index Performance Audit - 2026-06-22
+
+What was done:
+
+- Audited current DB/query performance for image-bank search, facets, basket loading, My Flyers/Studio load, templates, and product lookup.
+- Measured live Supabase Data API row counts and timings using service-role auth without printing secrets.
+- Confirmed direct SQL/`EXPLAIN ANALYZE` is blocked from this workspace: no DB URL/password, no `psql`, Supabase CLI link lacks privileges, and PostgREST plan output is disabled.
+- Found the measured slow path is text search through `public.search_product_images(...)` (~390-431 ms median for text terms) while basket/flyer/template/product reads are ~30-65 ms median.
+- Added one focused migration index matching the RPC predicate `coalesce(search_text, '') % q`: `image_bank_active_search_text_coalesce_trgm_idx`.
+- Wrote `artifacts/db-index-performance-audit/report.md` with row counts, index inventory, route query shapes, timings, migration rationale, and manual production SQL.
+
+Files changed:
+
+- `supabase/migrations/20260622054541_performance_indexes.sql`
+- `artifacts/db-index-performance-audit/report.md`
+- `docs/PROGRESS.md`
+
+Verified:
+
+- `npm ci` completed in the isolated worktree. It reported existing audit advisories; no audit fix was run.
+- `npm ls next eslint-config-next` passed and confirmed `next@14.2.35` plus `eslint-config-next@14.2.35`.
+- `npx tsc --noEmit --pretty false` passed.
+- `npm run build` passed with existing Tailwind `duration-[10s]` ambiguity and edge-runtime static-generation warnings.
 
 ## AI Lab Production-Safe Curated-Hero-First Flow - 2026-06-16
 

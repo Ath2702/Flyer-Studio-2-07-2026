@@ -1,0 +1,20 @@
+import { readFileSync, readdirSync } from "node:fs"
+import { join } from "node:path"
+
+import { describe, expect, it } from "vitest"
+
+describe("product catalog search migration", () => {
+  it("adds the image_bank RPC, search indexes, and basket duplicate guard", () => {
+    const migrationDir = join(process.cwd(), "supabase", "migrations")
+    const sql = readdirSync(migrationDir)
+      .filter((file) => file.endsWith(".sql"))
+      .map((file) => readFileSync(join(migrationDir, file), "utf8"))
+      .join("\n")
+
+    expect(sql).toContain("create or replace function search_product_images")
+    expect(sql).toContain("image_bank_search_text_trgm_idx")
+    expect(sql).toContain("image_bank_search_vector_idx")
+    expect(sql).toContain("basket_items_unique_image_bank_per_basket_idx")
+    expect(sql).toContain("where image_bank_id is not null")
+  })
+})

@@ -193,6 +193,8 @@ function normalizeZones(zones: FlyerZones): FlyerZones {
       discountBadgeBg: pricingSettings.offer_badge_color,
       priceBadgeSize: pricingSettings.price_badge_size,
       cardHeightScale: zones.productGrid.cardHeightScale ?? 1,
+      productNameBackground: zones.productGrid.productNameBackground || undefined,
+      productNameTextColor: zones.productGrid.productNameTextColor || "#111827",
       grid_layout: normalizeProductGridLayout(zones.productGrid),
     },
   }

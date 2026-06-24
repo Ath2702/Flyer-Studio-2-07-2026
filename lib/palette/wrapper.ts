@@ -3,6 +3,7 @@
 // compatibility with older editor/export code.
 
 import type { TemplateStyle } from "@/lib/types"
+import { DEFAULT_PRICE_BADGE_COLOR } from "@/lib/price-badge"
 import { contrastRatio, darken, ensureContrast, lighten, normalizeHex } from "./contrast"
 
 export type PaletteSource = "hero-auto" | "manual" | "fallback" | "auto_v1" | "auto_v1_gemini" | "template_default"
@@ -23,6 +24,7 @@ export interface FlyerPaletteCustom {
   dateBadgeBackground: string
   dateBadgeText: string
   cardBackground: string
+  productNameBackground: string
   cardBorder: string
 }
 
@@ -114,9 +116,10 @@ function normalizePaletteCustom(input: Partial<FlyerPaletteCustom>): FlyerPalett
   const footerBackground = color(input.footerBackground, darken(color(input.heroSecondary, heroDominant), 0.35))
   const footerText = readableAccent(color(input.footerText, readableText(footerBackground)), footerBackground, readableText(footerBackground), 4.5)
   const footerAccent = readableAccent(color(input.footerAccent, accent), footerBackground, footerText, 3)
-  const priceBadgeBackground = color(input.priceBadgeBackground, heroDominant)
+  const priceBadgeBackground = color(input.priceBadgeBackground, DEFAULT_PRICE_BADGE_COLOR)
   const dateBadgeBackground = color(input.dateBadgeBackground, accent)
-  const cardBackground = color(input.cardBackground, "#FFFFFF")
+  const cardBackground = "#FFFFFF"
+  const productNameBackground = color(input.productNameBackground ?? input.cardBackground, "#FFFFFF")
 
   return {
     heroDominant,
@@ -134,6 +137,7 @@ function normalizePaletteCustom(input: Partial<FlyerPaletteCustom>): FlyerPalett
     dateBadgeBackground,
     dateBadgeText: readableAccent(color(input.dateBadgeText, readableText(dateBadgeBackground)), dateBadgeBackground, readableText(dateBadgeBackground), 4.5),
     cardBackground,
+    productNameBackground,
     cardBorder: color(input.cardBorder, readableAccent(lighten(gridBackground, 0.5), cardBackground, gridBackground, 1.25)),
   }
 }
@@ -161,7 +165,8 @@ export function paletteCustomFromTemplateStyle(palette: TemplateStyle): FlyerPal
     priceBadgeText: readableText(priceBadgeBackground),
     dateBadgeBackground,
     dateBadgeText: readableText(dateBadgeBackground),
-    cardBackground: normalizeHex(palette.product_card_background_color ?? palette.card_background_color ?? palette.card_bg),
+    cardBackground: "#FFFFFF",
+    productNameBackground: normalizeHex(palette.product_name_background_color ?? "#FFFFFF"),
   })
 }
 
@@ -179,6 +184,7 @@ export function templateStyleFromPaletteCustom(custom: Partial<FlyerPaletteCusto
     card_bg: normalized.cardBackground,
     product_card_background_color: normalized.cardBackground,
     card_background_color: normalized.cardBackground,
+    product_name_background_color: normalized.productNameBackground,
     footer_bg: normalized.footerBackground,
     footer_background_color: normalized.footerBackground,
     footer_text_color: normalized.footerText,

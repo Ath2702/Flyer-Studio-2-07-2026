@@ -7,50 +7,100 @@ import {
   createUniformLayouts,
   findLayoutAtPoint,
   findOverlappingLayout,
+  fitCellWithoutOverlap,
   layoutToCell,
-  reflowSlotsWithPinned,
-  type ReflowCell,
 } from "@/lib/grid-layout"
+import { getQuickGridLayout } from "@/lib/grid-layouts"
 
-function cellsOverlap(a: ReflowCell, b: ReflowCell) {
-  const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)
-  const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)
-  return ox > 0.0001 && oy > 0.0001
-}
+describe("fitCellWithoutOverlap (stable grid-edit resize)", () => {
+  const metrics = createGridMetrics({ width: 500, height: 300, columns: 5, rows: 3, gap: 10 })
+  const ids = Array.from({ length: 15 }, (_, index) => `p${index}`)
 
-describe("reflowSlotsWithPinned", () => {
-  const uniform15 = Array.from({ length: 15 }, (_, slot_index) => ({ slot_index, col_span: 1, row_span: 1 }))
-
-  it("enlarges a pinned card in a packed grid by reflowing neighbours (no overlap, all slots kept)", () => {
-    const cells = reflowSlotsWithPinned(uniform15, { slot_index: 0, col: 0, row: 0, col_span: 2, row_span: 1 }, 5, 3)
-
-    expect(cells).toHaveLength(15)
-    const pinned = cells.find((cell) => cell.slot_index === 0)!
-    expect(pinned.w).toBeCloseTo(2 / 5, 5)
-
-    for (const cell of cells) {
-      expect(cell.x).toBeGreaterThanOrEqual(-0.0001)
-      expect(cell.y).toBeGreaterThanOrEqual(-0.0001)
-      expect(cell.x + cell.w).toBeLessThanOrEqual(1.0001)
-      expect(cell.y + cell.h).toBeLessThanOrEqual(1.0001)
-    }
-    for (let i = 0; i < cells.length; i += 1) {
-      for (let j = i + 1; j < cells.length; j += 1) {
-        expect(cellsOverlap(cells[i], cells[j]), `slots ${cells[i].slot_index}&${cells[j].slot_index}`).toBe(false)
-      }
-    }
+  it("clamps growth in a packed grid so it never overlaps a neighbour", () => {
+    const layouts = createUniformLayouts(ids, metrics)
+    // p0 at col0/row0 tries to grow 2 wide, but p1 occupies col1/row0.
+    const fitted = fitCellWithoutOverlap(layouts, "p0", { col: 0, row: 0, col_span: 2, row_span: 1 }, metrics)
+    expect(fitted).toEqual({ col: 0, row: 0, col_span: 1, row_span: 1 })
+    // And the result is collision-free.
+    expect(canPlaceLayout(layouts, "p0", cellToLayout(metrics, fitted))).toBe(true)
   })
 
-  it("grows the grid to extra rows when the pinned card needs more room", () => {
-    const cells = reflowSlotsWithPinned(uniform15, { slot_index: 0, col: 0, row: 0, col_span: 2, row_span: 1 }, 5, 3)
-    const minHeight = Math.min(...cells.map((cell) => cell.h))
-    expect(Math.round(1 / minHeight)).toBe(4)
+  it("grows into genuinely free space", () => {
+    const layouts = createUniformLayouts(ids, metrics)
+    delete layouts.p1 // free up col1/row0
+    const fitted = fitCellWithoutOverlap(layouts, "p0", { col: 0, row: 0, col_span: 2, row_span: 1 }, metrics)
+    expect(fitted).toEqual({ col: 0, row: 0, col_span: 2, row_span: 1 })
   })
 
-  it("keeps a shrink-or-equal resize within the original rows", () => {
-    const cells = reflowSlotsWithPinned(uniform15, { slot_index: 0, col: 0, row: 0, col_span: 1, row_span: 1 }, 5, 3)
-    const minHeight = Math.min(...cells.map((cell) => cell.h))
-    expect(Math.round(1 / minHeight)).toBe(3)
+  it("shrinks height first when only a wider-but-shorter span fits", () => {
+    const layouts = createUniformLayouts(ids, metrics)
+    delete layouts.p1 // col1/row0 free, but row1 (p5,p6) still occupied
+    const fitted = fitCellWithoutOverlap(layouts, "p0", { col: 0, row: 0, col_span: 2, row_span: 2 }, metrics)
+    expect(fitted).toEqual({ col: 0, row: 0, col_span: 2, row_span: 1 })
+  })
+
+  it("does not mutate the other cards' layouts", () => {
+    const layouts = createUniformLayouts(ids, metrics)
+    const before = JSON.stringify(layouts)
+    fitCellWithoutOverlap(layouts, "p0", { col: 0, row: 0, col_span: 3, row_span: 2 }, metrics)
+    expect(JSON.stringify(layouts)).toBe(before)
+  })
+
+  it("chooses the largest safe rectangle instead of the first wide-but-short fit", () => {
+    const openMetrics = createGridMetrics({ width: 500, height: 400, columns: 5, rows: 4, gap: 10 })
+    const layouts = {
+      p0: cellToLayout(openMetrics, { col: 0, row: 0, col_span: 1, row_span: 1 }),
+      blocker: cellToLayout(openMetrics, { col: 2, row: 1, col_span: 1, row_span: 1 }),
+    }
+
+    const fitted = fitCellWithoutOverlap(layouts, "p0", { col: 0, row: 0, col_span: 3, row_span: 3 }, openMetrics)
+
+    expect(fitted).toEqual({ col: 0, row: 0, col_span: 2, row_span: 3 })
+    expect(canPlaceLayout(layouts, "p0", cellToLayout(openMetrics, fitted))).toBe(true)
+  })
+
+  it("clamps requested cells at the grid boundary before returning the fitted rect", () => {
+    const fitted = fitCellWithoutOverlap({}, "p0", { col: 4, row: 2, col_span: 3, row_span: 2 }, metrics)
+
+    expect(fitted).toEqual({ col: 2, row: 1, col_span: 3, row_span: 2 })
+    expect(cellToLayout(metrics, fitted)).toMatchObject({ col: 2, row: 1, col_span: 3, row_span: 2 })
+  })
+
+  it("keeps a dense 5x3 grid stable when a middle card tries to resize into neighbours", () => {
+    const layouts = createUniformLayouts(ids, metrics)
+    const beforeUnrelated = {
+      p1: layouts.p1,
+      p6: layouts.p6,
+      p7: layouts.p7,
+      p11: layouts.p11,
+    }
+
+    const fitted = fitCellWithoutOverlap(layouts, "p6", { col: 1, row: 1, col_span: 3, row_span: 2 }, metrics)
+
+    expect(fitted).toEqual({ col: 1, row: 1, col_span: 1, row_span: 1 })
+    expect({ p1: layouts.p1, p6: layouts.p6, p7: layouts.p7, p11: layouts.p11 }).toEqual(beforeUnrelated)
+    expect(canPlaceLayout(layouts, "p6", cellToLayout(metrics, fitted))).toBe(true)
+  })
+
+  it("keeps a Banner Breaker quick layout stable when a card tries to resize into occupied space", () => {
+    const layout = getQuickGridLayout("banner-breaker", 15)
+    const bannerMetrics = createGridMetrics({ width: 500, height: 300, columns: layout.columns, rows: layout.rows, gap: 10 })
+    const layouts = Object.fromEntries(layout.cells.map((cell) => [
+      `p${cell.slot_index}`,
+      cellToLayout(bannerMetrics, {
+        col: Math.round(cell.x * layout.columns),
+        row: Math.round(cell.y * layout.rows),
+        col_span: Math.round(cell.w * layout.columns),
+        row_span: Math.round(cell.h * layout.rows),
+      }),
+    ]))
+    const beforeUnrelated = JSON.stringify(Object.fromEntries(Object.entries(layouts).filter(([id]) => id !== "p5")))
+
+    const fitted = fitCellWithoutOverlap(layouts, "p5", { col: layouts.p5.col, row: layouts.p5.row, col_span: 3, row_span: 2 }, bannerMetrics)
+
+    expect(canPlaceLayout(layouts, "p5", cellToLayout(bannerMetrics, fitted))).toBe(true)
+    expect(JSON.stringify(Object.fromEntries(Object.entries(layouts).filter(([id]) => id !== "p5")))).toBe(beforeUnrelated)
+    expect(fitted.col_span * fitted.row_span).toBeLessThan(6)
   })
 })
 

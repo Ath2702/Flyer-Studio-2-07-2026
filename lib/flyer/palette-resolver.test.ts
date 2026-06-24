@@ -18,6 +18,11 @@ function templateFor(slug: string): TemplateDefinition {
   return JSON.parse(JSON.stringify(template)) as TemplateDefinition
 }
 
+function removeSavedPriceBadgeColor(zones: FlyerZones) {
+  if (zones.pricing_settings) delete (zones.pricing_settings as Partial<NonNullable<FlyerZones["pricing_settings"]>>).price_badge_color
+  delete (zones.productGrid as Partial<FlyerZones["productGrid"]>).priceBadgeColor
+}
+
 describe("resolveFlyerSurfacePalette", () => {
   it("turns the default red hero palette into dark red grid gutters and an accent footer", () => {
     expect(resolveFlyerSurfacePalette(zonesFor("weekend-big-deals"))).toMatchObject({
@@ -28,7 +33,7 @@ describe("resolveFlyerSurfacePalette", () => {
       footerBackground: "#7A120F",
       footerText: "#FFFFFF",
       footerAccent: "#FFB300",
-      priceBadgeBackground: "#B91C1C",
+      priceBadgeBackground: "#ED1648",
       priceBadgeText: "#FFFFFF",
     })
   })
@@ -42,30 +47,32 @@ describe("resolveFlyerSurfacePalette", () => {
       footerBackground: "#0F2F66",
       footerText: "#FFFFFF",
       footerAccent: "#FACC15",
-      priceBadgeBackground: "#1D4ED8",
+      priceBadgeBackground: "#ED1648",
       priceBadgeText: "#FFFFFF",
     })
   })
 
-  it("preserves explicit grid and footer color overrides", () => {
+  it("preserves explicit product area/footer overrides but ignores manual divider overrides", () => {
     const zones = zonesFor("weekend-big-deals")
     zones.productGrid.productAreaBackground = "#ECFDF5"
-    zones.productGrid.gridBorderColor = "#84CC16"
+    zones.productGrid.gridBorderColor = "#000000"
     zones.footer.backgroundColor = "#134E4A"
     zones.footer.textColor = "#FFFFFF"
     zones.footer.accentColor = "#FDE68A"
 
-    expect(resolveFlyerSurfacePalette(zones)).toMatchObject({
+    const result = resolveFlyerSurfacePalette(zones)
+
+    expect(result).toMatchObject({
       gridBackground: "#ECFDF5",
       gridGutter: "#ECFDF5",
-      gridBorder: "#84CC16",
       footerBackground: "#134E4A",
       footerText: "#FFFFFF",
       footerAccent: "#FDE68A",
     })
+    expect(result.gridBorder).not.toBe("#000000")
   })
 
-  it("uses style_json.palette_custom for blue/teal hygiene palettes instead of retail red/yellow", () => {
+  it("uses style_json.palette_custom for blue/teal hygiene surfaces without tinting grid or footer red", () => {
     const base = templateFor("household-value-days")
     const template: TemplateDefinition = {
       ...base,
@@ -83,6 +90,7 @@ describe("resolveFlyerSurfacePalette", () => {
     }
     const zones = JSON.parse(JSON.stringify(base.defaultZones)) as FlyerZones
     zones.templateSlug = template.slug
+    zones.style_json = undefined
 
     const result = resolveFlyerSurfacePalette(zones, template)
 
@@ -91,7 +99,7 @@ describe("resolveFlyerSurfacePalette", () => {
       gridBorder: "#22C55E",
       footerBackground: "#0E7490",
       footerAccent: "#6FD996",
-      priceBadgeBackground: "#0F766E",
+      priceBadgeBackground: "#C61515",
     })
     expect(result.gridBorder).not.toBe("#ED1648")
     expect(result.footerBackground).not.toBe("#FFD700")
@@ -141,7 +149,8 @@ describe("resolveFlyerSurfacePalette", () => {
       priceBadgeText: "#FFFFFF",
       dateBadgeBackground: "#22C55E",
       dateBadgeText: "#052E16",
-      cardBackground: "#F0FDFA",
+      cardBackground: "#FFFFFF",
+      productNameBackground: "#F0FDFA",
       cardBorder: "#99F6E4",
     })
     expect(result.gridBackground).not.toBe("#B06200")
@@ -180,7 +189,7 @@ describe("resolveFlyerSurfacePalette", () => {
     })
   })
 
-  it("uses warm grocery color_palette values instead of default retail red for staples templates", () => {
+  it("uses warm grocery color_palette values for surfaces while the default price badge stays retail red", () => {
     const result = resolveFlyerSurfacePalette(zonesFor("daily-staples-super-sale"))
 
     expect(result).toMatchObject({
@@ -188,7 +197,7 @@ describe("resolveFlyerSurfacePalette", () => {
       gridBackground: "#B06200",
       gridBorder: "#FBC02D",
       footerBackground: "#9A3412",
-      priceBadgeBackground: "#FB8C00",
+      priceBadgeBackground: "#C61515",
     })
     expect(result.gridBackground).not.toBe("#A60F32")
     expect(result.priceBadgeBackground).not.toBe("#ED1648")
@@ -202,7 +211,7 @@ describe("resolveFlyerSurfacePalette", () => {
       gridBackground: "#015F92",
       gridBorder: "#14B8A6",
       footerBackground: "#0F3A5B",
-      priceBadgeBackground: "#0288D1",
+      priceBadgeBackground: "#C61515",
     })
     expect(result.gridBorder).not.toBe("#ED1648")
     expect(result.footerBackground).not.toBe("#FFD700")
@@ -284,5 +293,71 @@ describe("resolveFlyerSurfacePalette", () => {
 
     expect(isReddishHue(result.gridBackground)).toBe(false)
     expect(result.footerBackground).toBe("#9A3412")
+  })
+
+  it("uses the retail red price badge fallback when no price badge color is saved", () => {
+    const base = templateFor("daily-staples-super-sale")
+    const template: TemplateDefinition = {
+      ...base,
+      slug: "retail-price-fallback",
+      style: DEFAULT_RETAIL_PALETTE,
+      style_json: undefined,
+    }
+    const zones = JSON.parse(JSON.stringify(base.defaultZones)) as FlyerZones
+    zones.templateSlug = template.slug
+    zones.style_json = undefined
+    removeSavedPriceBadgeColor(zones)
+
+    const result = resolveFlyerSurfacePalette(zones, template)
+
+    expect(result.priceBadgeBackground).toBe("#C61515")
+    expect(result.gridBackground).not.toBe("#C61515")
+    expect(result.footerBackground).not.toBe("#C61515")
+  })
+
+  it("lets an explicit template price badge color win over the retail red fallback", () => {
+    const base = templateFor("daily-staples-super-sale")
+    const template: TemplateDefinition = {
+      ...base,
+      slug: "explicit-template-price-badge",
+      style: {
+        ...DEFAULT_RETAIL_PALETTE,
+        price_badge_color: "#7C3AED",
+      },
+      style_json: undefined,
+    }
+    const zones = JSON.parse(JSON.stringify(base.defaultZones)) as FlyerZones
+    zones.templateSlug = template.slug
+    zones.style_json = undefined
+    removeSavedPriceBadgeColor(zones)
+
+    expect(resolveFlyerSurfacePalette(zones, template).priceBadgeBackground).toBe("#7C3AED")
+  })
+
+  it("lets an explicit flyer price badge color win over the retail red fallback", () => {
+    const zones = zonesFor("daily-staples-super-sale")
+    zones.pricing_settings = {
+      ...zones.pricing_settings!,
+      price_badge_color: "#EA580C",
+    }
+    zones.productGrid.priceBadgeColor = "#EA580C"
+
+    expect(resolveFlyerSurfacePalette(zones).priceBadgeBackground).toBe("#EA580C")
+  })
+
+  it("routes hero/custom card support colors to the product name background, not the full card", () => {
+    const zones = zonesFor("weekend-big-deals")
+    zones.style_json = {
+      palette_custom: {
+        cardBackground: "#7C3AED",
+      },
+    }
+    zones.productGrid.cardBackground = "#FFFFFF"
+    zones.productGrid.globalCardBackground = undefined
+
+    const result = resolveFlyerSurfacePalette(zones)
+
+    expect(result.cardBackground).toBe("#FFFFFF")
+    expect(result.productNameBackground).toBe("#7C3AED")
   })
 })

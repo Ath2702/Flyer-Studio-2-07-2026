@@ -1,4 +1,5 @@
 import { formatMoney } from "@/lib/currency"
+import { DEFAULT_PRICE_BADGE_COLOR } from "@/lib/price-badge"
 import type { OfferBadgeType, PriceTagStyle, PricingSettings, Product, ProductState } from "@/lib/types"
 
 export const DEFAULT_PRICING_SETTINGS: PricingSettings = {
@@ -10,7 +11,7 @@ export const DEFAULT_PRICING_SETTINGS: PricingSettings = {
   price_position: "top-left",
   mrp_position: "left_block",
   offer_badge_position: "top-right",
-  price_badge_color: "#ED1648",
+  price_badge_color: DEFAULT_PRICE_BADGE_COLOR,
   mrp_badge_color: "#F97316",
   offer_badge_color: "#15803D",
   lock_price_positions: true,

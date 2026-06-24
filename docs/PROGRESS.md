@@ -2,6 +2,118 @@
 
 Last updated: 2026-06-24
 
+## Hero Palette Engine v2 — hero-driven grid/footer palette - 2026-06-24
+
+Branch: `safe/product-position-controls`. Palette extraction/resolution/application only. No deps/DB/auth/billing/cache/migrations. Next 14.2.35. Not committed.
+
+Root cause: fresh templates rendered their palette from `resolveFlyerSurfacePalette` (template *family* classification + curated flat style), which never looks at the actual hero pixels — and `guardSurfacePrimary` actively *replaced* a cool primary (e.g. a purple Flash-Sale hero) with a warm family colour. Hero pixel extraction only ran on an explicit "Generate palette from hero" click or a hero upload, so bundled templates showed family red/teal instead of the hero's purple/pink.
+
+What was done:
+- **Engine v2 role selection** (`lib/palette/roles.ts`): surfaces now derive from the *dominant* hero colour. footer_bg = darkened dominant hero colour; grid_border = dominant (contrast-checked, falls back to support→accent); grid_bg = a *very light tint* of the dominant hue (not a saturated fill); footer_accent = brightest accent, contrast-safe; price_badge = hero red if present else `#C61515` only; offer_badge = hero green else `#15803D`; card_bg always `#FFFFFF`. Added `selectPaletteRoles()` returning a full **debug report** (extracted colours, per-role winner + reason). Gemini is NOT involved — extraction is pure, deterministic pixel maths (`lib/palette/extract.ts` + `roles.ts`); the only optional Gemini hook (`palette/gemini-review`) is unchanged and off this path.
+- **Decision/resolution layer** (`lib/flyer/palette-extraction.ts`, new): `shouldRegenerateHeroPalette(zones)` (regenerate only for a fresh template hero with flat/family style — never over a saved/curated/user wrapper), `classifyPaletteSource()` → user|template_curated|hero_extracted|family_fallback|safe_fallback, and `describeHeroPalette(pixels)` debug helper.
+- **Auto-application** (`components/editor/HeroPaletteAutoSync.tsx`, new; mounted in `FlyerEditorShell`): on a *fresh* template open (no saved draft, not dirty, not a UUID/AI flyer, no palette wrapper) it reads the current hero pixels, runs Engine v2, and applies grid/footer/badges + a `hero-auto` `style_json` wrapper. Strict guards mean it never clobbers a user override or curated palette; CORS-tainted/offline heroes silently keep the family fallback. Hero uploads already regenerate via `ImageEditor`; "Generate palette from hero" already uses the current hero image.
+- card_bg untouched by palettes (kept from the prior Colors task); precedence = user → saved flyer → curated template → hero-extracted → family → safe.
+
+Files changed: `lib/palette/roles.ts`; new `lib/flyer/palette-extraction.ts`, `components/editor/HeroPaletteAutoSync.tsx`; `components/editor/FlyerEditorShell.tsx` (mount). New tests: `lib/flyer/palette-extraction.test.ts`; engine cluster tests added to `lib/palette/roles.test.ts`.
+
+Verified: `tsc --noEmit` clean; `next lint --max-warnings=0` clean; `npm run build` exit 0 (dev server stopped for build, `.next` cleared, dev restarted on :3000, /login 200); full suite `--pool=forks --maxWorkers=1` → 117 files / 774 tests passed.
+
+## Color system: ownership, white card default, palette precedence, templates scroll - 2026-06-24
+
+Branch: `safe/product-position-controls`. UI + pure-logic only. No deps/DB/auth/billing/cache/Supabase migrations. Next 14.2.35 unchanged. Not committed.
+
+What was done:
+- **Color control ownership (Grid → Colors):** removed all color editing from `GridEditor` (Sale price / MRP / Offer badge color fields + the whole "Card Background (All)" block, the `SmoothCardBackgroundField` component, hex helpers, and now-unused imports). Grid is layout-only; Price Position untouched; badge size sliders stay, badge colors moved.
+- **Colors module reorganized** into 5 sections: Auto Palette (non-overlapping wrapping buttons, chips now include Card), Flyer Palette, Price & Badge, Selected Product Colors (only when a product is selected, + reset), Reset Actions (reset to template palette / reset card backgrounds to white / reset all overrides / apply brand). Removed duplicate card/header/terms fields.
+- **Default card background = white, no silent tint, no stale leak:** `applyPaletteToZones` no longer writes card background (auto palette = grid/footer/badge/date only); `createDefaultZones` seeds `globalCardBackground: style.card_bg` so a fresh template is deterministic. `#C61515` stays price-badge fallback-only; explicit colors win.
+- **Palette precedence** in `lib/flyer/palette-resolver.ts` verified: user override → template style_json → hero/family-derived → safe fallback.
+- **Templates scroll/filter restore:** new `lib/templates-scroll.ts` (sessionStorage `alphenta.templates.scroll.v1`); `TemplatesBrowser` restores scroll+filters on return and snapshots on card open via `TemplateCard.onBeforeNavigate`; direct visits start at top.
+
+Files changed: `components/editor/panels/GridEditor.tsx`, `components/editor/panels/ColorEditor.tsx`, `lib/palette/apply-to-zones.ts`, `lib/sample-templates.ts`, `components/templates-browser/TemplatesBrowser.tsx`, `components/templates-browser/TemplateCard.tsx`; new `lib/templates-scroll.ts`; tests updated/added (`GridEditor.test`, `ColorEditor.test`, `apply-to-zones.test`, `templates-scroll.test`).
+
+Verified: `tsc --noEmit` clean; `next lint --max-warnings=0` clean; focused tests 42/42; full suite 116 files / 756 tests passed. `npm run build` deliberately skipped — a `next dev` server is live on this worktree and a production build would clobber its `.next` dev chunks (standing gotcha); run it after stopping the dev server.
+
+## QA safety: Reset Grid recovery action - 2026-06-24
+
+Branch: `safe/product-position-controls`. UI-only safety recovery. No DB/auth/billing/cache/Supabase migrations/package changes. Do not commit yet.
+
+Fix:
+- Added a compact `Reset grid` button beside the applied Quick layout summary in `GridEditor`.
+- Clicking it opens a confirmation dialog (`Reset product grid?`) explaining that only product card positions/sizes reset while products, colors, prices, and image settings stay.
+- Confirming clears only `ProductState.layout` overrides for products currently in `productGrid.productIds`, then replaces `productGrid.grid_layout` with a fresh `getQuickGridLayout(...)` for the current quick layout/base layout and current product count.
+- Preserves product IDs/basket, pricing settings and Price Position, Product Position, image scale/offsets, colors, hero/footer/store settings, and all non-layout product state.
+
+Tests added/updated:
+- `components/editor/panels/GridResetControl.test.tsx`: button/confirmation coverage plus reset behavior and preservation checks.
+- `components/editor/panels/GridEditor.test.tsx`: confirms Reset Grid appears alongside existing Grid controls while Product Position remains outside Grid.
+
+Verified:
+- `npm ls next eslint-config-next`: Next 14.2.35 / eslint-config-next 14.2.35.
+- `npx vitest run components/editor/panels/GridEditor.test.tsx components/editor/panels/GridResetControl.test.tsx components/editor/canvas/ProductGridZone.test.tsx lib/grid-layout.test.ts lib/grid-layouts.test.ts`: 5 files / 65 tests passed.
+- `npx tsc --noEmit --pretty false`: passed.
+- `npm run build`: passed (existing Tailwind `duration-[10s]` ambiguity warning and edge-runtime static-generation warning only).
+- Full `npm run test -- --pool=forks --maxWorkers=1`: 115 files / 749 tests passed (jsdom logged existing "Not implemented" navigation/open messages).
+
+## QA fix: grid resize clamp, product pad drag, color swatch smoothing - 2026-06-24
+
+Branch: `safe/product-position-controls`. UI-only interaction fix. No DB/auth/billing/cache/Supabase migrations/package changes. Do not commit yet.
+
+Root cause:
+- Grid resize was collision-clamped only on resize stop; the live `onResize` preview still rendered the raw dragged width/height, so the selected card visually expanded into occupied neighbours before the final save. The helper also returned the first wide candidate and could return unclamped boundary anchors.
+- Product image position used React state for drag tracking and the thumb intercepted pointer events, so fast drags near edges/corners could lose updates. Reset could race a pending frame.
+- Most `ColorEditor` swatches still lacked the preview channel, so fast native color dragging committed every tick and spammed storage/undo.
+
+Fix:
+- `fitCellWithoutOverlap` now clamps candidate cells to grid bounds, tests all smaller spans at the same anchor, and returns the largest collision-free rectangle by area without mutating any other card. The old `reflowSlotsWithPinned` export is removed.
+- `ProductGridZone` now uses the same fitted layout for live `onResize` preview and final `onResizeStop`, anchored to the selected card's original cell. Resize handles stop at the largest valid size; neighbours keep their exact rects; no reflow, overlap, extra rows, or footer overflow.
+- `ProductPositionControl` now uses pad-level pointerdown/move/up with pointer capture, a drag ref, click-through thumb (`pointer-events: none`), keyboard arrow nudges, and a reset path that cancels pending drag state and immediately commits `{ x: 0, y: 0 }`.
+- `ColorField` smooth mode now keeps local draft color, rAF-coalesces preview, commits once on release/blur, and uses a short debounce fallback for native color pickers. `ColorEditor` wires `onPreview`/`updateZonesPreview` for pricing, card, grid, footer, hero/date, and text color swatches.
+
+Tests added/updated:
+- `lib/grid-layout.test.ts`: dense 5x3 clamp, boundary clamp, largest-safe-area selection, unrelated rect immutability, Banner Breaker stability/no overlap.
+- `components/editor/controls/ProductPositionControl.test.tsx`: pad click/drag, corner/back movement, thumb click-through, reset to `{ x: 0, y: 0 }`.
+- `components/editor/panels/ColorEditor.test.tsx`: fast swatch preview path avoids localStorage commits until release.
+- `lib/product-image-position.test.ts`: missing config safe default and clamp/combine behavior.
+
+Verified:
+- `npm ls next eslint-config-next`: Next 14.2.35 / eslint-config-next 14.2.35.
+- `npx tsc --noEmit --pretty false`: passed.
+- `npm run build`: passed (existing Tailwind `duration-[10s]` ambiguity warning and edge-runtime static-generation warning only).
+- Targeted Vitest command: 8 files / 85 tests passed.
+- Full `npm run test -- --pool=forks --maxWorkers=1`: 114 files / 747 tests passed.
+- Browser smoke: dev-preview editor route renders studio shell, product grid, Products panel, Product image position pad, and price blocks at `http://localhost:3000/studio/weekend-big-deals`. The in-app browser sandbox could not synthesize pointer events, so interaction coverage is from Vitest.
+
+## Fix: stable Grid Edit resize (no more neighbour cropping / broken rows) - 2026-06-24
+
+Branch: `safe/product-position-controls`. UI only — no DB/auth/billing/cache/migrations/package changes. Not production-ready (needs manual studio QA).
+
+Root cause: a previous pass made grid-edit resize call `reflowResize` → `reflowSlotsWithPinned`, which repacked EVERY slot around the resized card and grew extra rows. So resizing one card pushed others into broken/extra rows, cropped them, and destabilised the 5×3 layout (see QA screenshots).
+
+Fix: resize now changes ONLY the selected card's cell.
+- New exported pure helper `fitCellWithoutOverlap(layouts, productId, requestedCell, metrics)` in `lib/grid-layout.ts`: shrinks the requested span (width first, then height) until it fits the grid without colliding with any other card; the card's own cell is always free so a 1×1 at its anchor is the guaranteed stable fallback. Never mutates other cards.
+- `ProductGridZone.handleResizeStop` now calls `fitCellWithoutOverlap` then `saveLayout(productId, …)` (single-card cell update). Removed the `reflowResize` repack path and the `reflowSlotsWithPinned` import from the component. So: grow into free space when available, otherwise clamp the selected card — neighbours keep their own cells, no broken/blank rows, no cropping, footer untouched, 5×3 preserved. (`reflowSlotsWithPinned` stays in lib, unused, still tested.)
+- Move/drag (`handleDragStop`) keeps its existing swap/empty-slot behaviour; only resize changed. Handles/outlines/hint remain editor-only (`selection-chrome`/`product-rnd-handle`/`editor-chrome`), hidden in preview/export.
+- Update: the old `reflowSlotsWithPinned` helper was removed in the QA-fix pass above.
+
+Preserved from prior passes (re-verified): Product Position still lives in the Products panel (not Grid); it moves the image inside cards via `object-position`; `#C61515` is still a fallback-only price badge colour; Colours panel overrides still apply.
+
+Files changed: `lib/grid-layout.ts` (+ `grid-layout.test.ts` fit tests), `components/editor/canvas/ProductGridZone.tsx`.
+
+Verified: next/eslint-config-next pinned 14.2.35; `tsc --noEmit` clean; `npm run build` passed (35/35 pages); full `vitest run` 112 files / 738 tests passed.
+
+## Product Position relocation + image-move/cropping fix + control smoothness - 2026-06-24
+
+Branch: `safe/product-position-controls`. UI only — no DB/auth/billing/cache/migrations/package changes. Not production-ready (needs a manual studio visual pass).
+
+- Part 1 (relocate): moved the global Product image position control out of the Grid panel into the Products panel, next to "Image Scale (All Products)". `GridEditor` now shows only Price Position (pricing control); `ProductsEditor` renders `ProductPositionControl` (label "Product image position", helper "Moves product images inside cards. Price and badges stay fixed.", "Reset product position"). Grid panel keeps layout/edit/spacing/card movement only.
+- Part 2 (movement/cropping): `ProductCard` now pans the product image with `object-position` (`50% + offset%`) instead of `transform: translate`, so moving it down slides it within the card and is never clipped to nothing by the `overflow-hidden` box (zoom still uses `transform: scale`). Offsets clamp to ±50 → object-position 0–100%. Card, price, MRP, offer badge and name are unaffected; editor preview and export share `ProductCard` so they match.
+- Parts 3+4 (smoothness): `ColorField` gained an optional `onPreview` channel — when provided it streams rAF-coalesced previews via `updateZonesPreview` (no undo-history spam) and commits once via `onChange` on release; without it the field keeps its simple synchronous behaviour. `LabeledSlider` gained the same `onPreview` path (rAF preview during drag, commit on Base UI `onValueCommitted`/keyboard). Wired `onPreview` for GridEditor sale/MRP/offer colours + price/MRP/offer badge-size sliders and the ProductsEditor global image-scale slider. Position pads (`ProductPositionControl`/`PricePositionControl`) already used rAF + local draft.
+- Part 5 (#C61515): verified `lib/price-badge.ts` `DEFAULT_PRICE_BADGE_COLOR = "#C61515"` is only a `?? fallback` for the price badge (via `normalizePricingSettings`/wrapper/template defaults); explicit template/flyer colours win, and grid/footer/hero do not inherit it. No change needed.
+
+Files changed: `components/editor/panels/GridEditor.tsx`, `components/editor/panels/ProductsEditor.tsx`, `components/editor/canvas/ProductCard.tsx`, `components/editor/controls/ColorField.tsx`, `components/editor/controls/LabeledSlider.tsx`. Tests updated/added: `GridEditor.test.tsx`, `ProductsEditor.test.tsx`, `ProductGridZone.test.tsx`, `ProductCard.test.tsx`, new `lib/price-badge.test.ts`.
+
+Verified: next/eslint-config-next pinned 14.2.35; `tsc --noEmit` clean; `npm run build` passed (35/35 pages); full `vitest run` 112 files / 734 tests passed.
+
 ## Fix: product card resize snapping back (reflow neighbours) - 2026-06-24
 
 Branch: `safe/templates-editor-dark-ui-cleanup`. UI only — no DB/security/auth/billing/migrations/package changes. Not production-ready.

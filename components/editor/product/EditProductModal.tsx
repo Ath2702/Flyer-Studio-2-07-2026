@@ -288,6 +288,8 @@ export function EditProductModal({
                     discountBadgeBg={previewPricing.offer_badge_color}
                     borderColor={productGrid.gridBorderColor}
                     cardBackground={resolvedCardBackground}
+                    productNameBackground={productGrid.productNameBackground}
+                    productNameTextColor={productGrid.productNameTextColor ?? "#111827"}
                     cardTransparent={activeDraft.card_transparent}
                     cardRadius={productGrid.cardRadius}
                     imageScale={previewImageScale || 1}

@@ -1,0 +1,1 @@
+export const DEFAULT_PRICE_BADGE_COLOR = "#C61515"

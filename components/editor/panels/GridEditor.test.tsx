@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { GridEditor } from "@/components/editor/panels/GridEditor"
@@ -138,55 +138,34 @@ describe("GridEditor quick layouts", () => {
     }
   })
 
-  it("previews card background drag color without saving every movement", () => {
-    vi.useFakeTimers()
-    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
-      window.setTimeout(() => callback(performance.now()), 16)
-    )
-    vi.stubGlobal("cancelAnimationFrame", (handle: number) => window.clearTimeout(handle))
-    const setItemSpy = vi.spyOn(Storage.prototype, "setItem")
+  it("is layout-only: keeps card spacing/radius/size + image scale but renders no color controls", () => {
     render(<GridEditor />)
 
-    const swatch = screen.getByLabelText("Card background color swatch")
-    fireEvent.pointerDown(swatch)
-    fireEvent.change(swatch, { target: { value: "#123456" } })
-    fireEvent.change(swatch, { target: { value: "#234567" } })
-    fireEvent.change(swatch, { target: { value: "#345678" } })
+    // Layout controls stay in the Grid panel.
+    expect(screen.getByTestId("slider-card-spacing")).toBeInTheDocument()
+    expect(screen.getByTestId("slider-card-radius")).toBeInTheDocument()
+    expect(screen.getByTestId("slider-card-height-scale")).toBeInTheDocument()
+    expect(screen.getByTestId("slider-product-image-scale")).toBeInTheDocument()
 
-    expect(setItemSpy).not.toHaveBeenCalled()
-
-    act(() => {
-      vi.advanceTimersByTime(16)
-    })
-
-    expect(useEditorStore.getState().zones?.productGrid.globalCardBackground).toBe("#345678")
-    expect(setItemSpy).not.toHaveBeenCalled()
+    // Color editing has moved to the Colors module — none of it lives here anymore.
+    expect(screen.queryByLabelText("Card background color swatch")).toBeNull()
+    expect(screen.queryByText("Card Background (All)")).toBeNull()
+    expect(screen.queryByText("Sale price color")).toBeNull()
+    expect(screen.queryByText("MRP color")).toBeNull()
+    expect(screen.queryByText("Offer badge color")).toBeNull()
+    // No generic color swatches at all in the grid panel.
+    expect(screen.queryAllByLabelText(/color swatch$/i)).toHaveLength(0)
   })
 
-  it("commits the final card background once when the drag ends", () => {
-    vi.useFakeTimers()
-    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
-      window.setTimeout(() => callback(performance.now()), 16)
-    )
-    vi.stubGlobal("cancelAnimationFrame", (handle: number) => window.clearTimeout(handle))
-    const setItemSpy = vi.spyOn(Storage.prototype, "setItem")
+  it("keeps Price Position in the grid panel and no longer shows Product Position there", () => {
     render(<GridEditor />)
 
-    const swatch = screen.getByLabelText("Card background color swatch")
-    fireEvent.pointerDown(swatch)
-    fireEvent.change(swatch, { target: { value: "#123456" } })
-    fireEvent.change(swatch, { target: { value: "#234567" } })
-    fireEvent.change(swatch, { target: { value: "#345678" } })
-
-    act(() => {
-      vi.advanceTimersByTime(16)
-    })
-    fireEvent.pointerUp(swatch)
-
-    const zoneWrites = setItemSpy.mock.calls.filter(([key]) =>
-      String(key).startsWith("shelfsnap_flyer_zones_v1:")
-    )
-    expect(zoneWrites).toHaveLength(1)
-    expect(JSON.parse(localStorage.getItem("shelfsnap_flyer_zones_v1:grid-editor-quick-layout-test") ?? "{}").productGrid.globalCardBackground).toBe("#345678")
+    // Price Position stays with the pricing/grid controls...
+    expect(screen.getByTestId("price-position-pad")).toBeInTheDocument()
+    expect(screen.getByTestId("reset-grid-button")).toHaveTextContent("Reset grid")
+    // ...but Product Position has moved to the Products/Image section.
+    expect(screen.queryByText("Product image position")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Reset product position" })).toBeNull()
+    expect(screen.queryByTestId("product-position-pad")).toBeNull()
   })
 })

@@ -388,6 +388,7 @@ export function assembleAIFlyer(
       cardSpacing: 4,
       cardRadius: 8,
       imageScale: 1,
+      product_image_position: { x: 0, y: 0 },
       showProductName: true,
       showMRP: true,
       showDiscount: true,

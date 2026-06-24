@@ -36,7 +36,15 @@ function recordBrokenTemplateImage(slug: string, url: string | undefined, reason
   }
 }
 
-export function TemplateCard({ template, priority = false }: { template: TemplateDefinition; priority?: boolean }) {
+export function TemplateCard({
+  template,
+  priority = false,
+  onBeforeNavigate,
+}: {
+  template: TemplateDefinition
+  priority?: boolean
+  onBeforeNavigate?: () => void
+}) {
   const router = useRouter()
   const cardRef = useRef<HTMLAnchorElement>(null)
   const [pending, setPending] = useState(false)
@@ -123,6 +131,9 @@ export function TemplateCard({ template, priority = false }: { template: Templat
       toast.error(entitlements.export_limit_message || "You have reached the limit of 5 customized templates on the Free plan. Please upgrade to customize more.")
       return
     }
+
+    // Snapshot the templates browse view (scroll + filters) so returning restores it.
+    onBeforeNavigate?.()
 
     setPending(true)
     const controller = new AbortController()

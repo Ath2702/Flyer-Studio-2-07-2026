@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { contrastRatio, hexToRgb, hueOf, relativeLuminance, saturationOf } from "@/lib/palette/contrast"
-import { mapSwatchesToPalette } from "@/lib/palette/roles"
+import { mapSwatchesToPalette, selectPaletteRoles } from "@/lib/palette/roles"
 import type { Swatch } from "@/lib/palette/extract"
 
 function swatch(hex: string, population: number): Swatch {
@@ -14,6 +14,20 @@ function swatch(hex: string, population: number): Swatch {
     luminance: relativeLuminance(rgb),
     hue: hueOf(rgb),
   }
+}
+
+function hueOfHex(hex: string): number {
+  return hueOf(hexToRgb(hex))
+}
+
+function isReddish(hex: string): boolean {
+  const hue = hueOfHex(hex)
+  return hue <= 22 || hue >= 335
+}
+
+function isCoolBlueTeal(hex: string): boolean {
+  const hue = hueOfHex(hex)
+  return hue >= 160 && hue <= 260
 }
 
 describe("mapSwatchesToPalette", () => {
@@ -54,5 +68,80 @@ describe("mapSwatchesToPalette", () => {
     expect(result.confidence_score).toBe(0)
     expect(result.warnings).toContain("no-pixels-extracted")
     expect(result.palette.card_bg).toBe("#FFFFFF")
+  })
+})
+
+describe("Hero Palette Engine v2 role selection", () => {
+  it("purple/yellow/red flash-sale hero -> purple/violet footer, NOT red", () => {
+    const { palette } = selectPaletteRoles([
+      swatch("#6D28D9", 0.55), // dominant violet background
+      swatch("#FACC15", 0.25), // gold title
+      swatch("#DC2626", 0.2), //  red basket accent
+    ])
+    const footerHue = hueOfHex(palette.footer_bg)
+    expect(footerHue).toBeGreaterThanOrEqual(250)
+    expect(footerHue).toBeLessThanOrEqual(295)
+    expect(isReddish(palette.footer_bg)).toBe(false)
+    // The grid border follows the dominant violet too, not the red.
+    expect(isReddish(palette.grid_border_color)).toBe(false)
+    // The red basket colour is still available as the price badge.
+    expect(isReddish(palette.price_badge_color)).toBe(true)
+  })
+
+  it("pink/rose/gold beauty hero -> dark rose/magenta footer, never blue/teal", () => {
+    const { palette } = selectPaletteRoles([
+      swatch("#DB2777", 0.55), // dominant rose/magenta
+      swatch("#F59E0B", 0.25), // gold
+      swatch("#7F1D1D", 0.2), //  dark maroon
+    ])
+    expect(isCoolBlueTeal(palette.footer_bg)).toBe(false)
+    const footerHue = hueOfHex(palette.footer_bg)
+    expect(footerHue).toBeGreaterThanOrEqual(300)
+    expect(footerHue).toBeLessThanOrEqual(350)
+    expect(isCoolBlueTeal(palette.grid_border_color)).toBe(false)
+  })
+
+  it("red/gold grocery hero -> coherent warm footer/border/grid", () => {
+    const { palette } = selectPaletteRoles([swatch("#C8102E", 0.6), swatch("#FFB81C", 0.4)])
+    expect(isReddish(palette.footer_bg)).toBe(true)
+    expect(isReddish(palette.grid_border_color)).toBe(true)
+    expect(isCoolBlueTeal(palette.footer_bg)).toBe(false)
+    // Accent stays the warm gold highlight.
+    const accentHue = hueOfHex(palette.accent_color)
+    expect(accentHue).toBeGreaterThanOrEqual(35)
+    expect(accentHue).toBeLessThanOrEqual(60)
+  })
+
+  it("keeps card background white and uses #C61515 ONLY when no hero red exists", () => {
+    const { palette } = selectPaletteRoles([swatch("#2563EB", 0.6), swatch("#22D3EE", 0.4)])
+    expect(palette.card_bg).toBe("#FFFFFF")
+    expect(palette.price_badge_color).toBe("#C61515")
+  })
+
+  it("generates a grid background that is a light, readable tint", () => {
+    for (const hero of ["#6D28D9", "#DB2777", "#C8102E", "#166534", "#1D4ED8"]) {
+      const { palette } = selectPaletteRoles([swatch(hero, 0.7), swatch("#FACC15", 0.3)])
+      const gridLum = relativeLuminance(hexToRgb(palette.grid_bg))
+      expect(gridLum).toBeGreaterThanOrEqual(0.6) // genuinely light
+      // Dark product text / borders read clearly on the grid surface.
+      expect(contrastRatio("#111827", palette.grid_bg)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it("keeps footer text WCAG-safe on every generated footer", () => {
+    for (const hero of ["#6D28D9", "#DB2777", "#C8102E", "#166534", "#1D4ED8"]) {
+      const { palette } = selectPaletteRoles([swatch(hero, 0.7), swatch("#FACC15", 0.3)])
+      expect(contrastRatio(palette.footer_text_color, palette.footer_bg)).toBeGreaterThanOrEqual(4.5)
+      expect(contrastRatio(palette.footer_accent_color, palette.footer_bg)).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it("returns a debug report explaining why footer_bg and grid_border were chosen", () => {
+    const { report, palette } = selectPaletteRoles([swatch("#6D28D9", 0.55), swatch("#FACC15", 0.3), swatch("#DC2626", 0.15)])
+    expect(report.roles.footer_bg.hex).toBe(palette.footer_bg)
+    expect(report.roles.grid_border.hex).toBe(palette.grid_border_color)
+    expect(report.roles.footer_bg.reason).toMatch(/dominant|hero/i)
+    expect(report.roles.price_badge.reason).toMatch(/red|fallback/i)
+    expect(report.vivid).toContain("#6D28D9")
   })
 })

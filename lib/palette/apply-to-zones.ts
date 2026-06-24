@@ -39,8 +39,13 @@ export function applyPaletteToZones(zones: FlyerZones, palette: TemplateStyle): 
       ...zones.productGrid,
       gridBorderColor: palette.grid_border_color,
       productAreaBackground: palette.grid_bg,
-      cardBackground: palette.card_bg,
-      globalCardBackground: palette.card_bg,
+      // Deliberately NOT writing card background here. An auto palette controls
+      // grid / footer / badge / date surfaces only — product cards stay on their
+      // current (white/off-white default) background unless the user explicitly
+      // edits the card colour in the Colors module. This prevents an auto palette
+      // from silently tinting every card pista/green.
+      productNameBackground: palette.product_name_background_color ?? zones.productGrid.productNameBackground,
+      productNameTextColor: palette.product_name_text_color ?? zones.productGrid.productNameTextColor ?? "#111827",
       priceBadgeColor: pricing.price_badge_color,
       discountBadgeBg: pricing.offer_badge_color,
     },

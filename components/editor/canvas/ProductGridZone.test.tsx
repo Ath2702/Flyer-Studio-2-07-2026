@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ProductGridZone } from "@/components/editor/canvas/ProductGridZone"
 import { useEditorStore } from "@/lib/editor-store"
+import { makeDefaultProductState } from "@/lib/flyer"
+import { resolveFlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
+import { resolveGridGutter } from "@/lib/flyer/grid-spacing"
 import { getQuickGridLayout } from "@/lib/grid-layouts"
 import { applyProductImageOverride } from "@/lib/normalize-product-state"
 import { sampleProducts } from "@/lib/sample-data"
@@ -140,6 +143,20 @@ describe("ProductGridZone", () => {
     expect(screen.getByTestId("zone-grid")).toHaveClass("p-3")
   })
 
+  it("uses tighter default gutters for dense retail grids", () => {
+    const zones = demoZonesWithFifteenProducts()
+    useEditorStore.getState().init("dense-default-gutter-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    expect(resolveGridGutter("A4", zones.productGrid.cardSpacing)).toBeLessThan(6)
+    expect(screen.getByTestId("quick-layout-slot-0").firstElementChild).toHaveStyle({
+      paddingLeft: "2px",
+      paddingRight: "2px",
+    })
+  })
+
   it("uses the template primary color for default product-grid gutters", () => {
     render(<ProductGridZone />)
 
@@ -150,7 +167,7 @@ describe("ProductGridZone", () => {
       "--flyer-grid-gutter": "#821414",
       "--flyer-grid-border": "#FFB300",
       "--flyer-accent": "#FFB300",
-      "--flyer-price-badge-bg": "#B91C1C",
+      "--flyer-price-badge-bg": "#ED1648",
     })
   })
 
@@ -232,16 +249,17 @@ describe("ProductGridZone", () => {
     expect(queryByText("Save")).toBeNull()
   })
 
-  it("renders product area, grid border, and badge colors from flyer zones", () => {
+  it("uses product area background as the gutter and ignores manual divider overrides", () => {
     const zones = demoZonesWithFifteenProducts()
     zones.productGrid.productAreaBackground = "#ECFDF5"
-    zones.productGrid.gridBorderColor = "#84CC16"
+    zones.productGrid.gridBorderColor = "#000000"
     zones.pricing_settings = {
       ...zones.pricing_settings!,
       show_price: true,
       show_mrp: true,
       show_offer_badge: true,
       price_badge_color: "#EA580C",
+      price_text_color: "#111827",
       mrp_badge_color: "#F59E0B",
       offer_badge_color: "#166534",
       price_tag_style: "mrp_sale_save",
@@ -251,13 +269,34 @@ describe("ProductGridZone", () => {
 
     render(<ProductGridZone />)
 
+    const resolved = resolveFlyerSurfacePalette(zones)
     expect(screen.getByTestId("zone-grid")).toHaveStyle({
       background: "#ECFDF5",
-      borderColor: "#84CC16",
+      borderColor: resolved.gridBorder,
+      "--flyer-grid-gutter": "#ECFDF5",
     })
-    expect(screen.getAllByTestId("price")[0].parentElement).toHaveStyle({ background: "#EA580C" })
+    expect(resolved.gridBorder).not.toBe("#000000")
+    expect(screen.getAllByTestId("price")[0].parentElement).toHaveStyle({ background: "#EA580C", color: "#111827" })
     expect(screen.getAllByText("MRP")[0].parentElement).toHaveStyle({ background: "#F59E0B" })
     expect(screen.getAllByTestId("offer-badge")[0]).toHaveStyle({ background: "#166534" })
+  })
+
+  it("lets an explicit per-product price badge color win over the resolved fallback", () => {
+    const zones = demoZonesWithFifteenProducts()
+    useEditorStore.getState().init("product-price-color-override-test", zones, [
+      {
+        ...makeDefaultProductState(sampleProducts[0].id, 0),
+        use_global_pricing: false,
+        per_product_colors: {
+          price_bg: "#7C3AED",
+        },
+      },
+    ])
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    expect(screen.getAllByTestId("price")[0].parentElement).toHaveStyle({ background: "#7C3AED" })
   })
 
   it("applies global badge type changes to all basket-loaded product cards", () => {
@@ -365,6 +404,51 @@ describe("ProductGridZone", () => {
     })
     expect(screen.getByTestId("product-card-0")).toHaveStyle({ background: "#60A5FA" })
     expect(screen.getByTestId("product-card-14")).toHaveStyle({ background: "#60A5FA" })
+  })
+
+  it("applies product name background only to the name strip", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.globalCardBackground = "#F8FAFC"
+    zones.productGrid.productNameBackground = "#FEF3C7"
+    useEditorStore.getState().init("product-name-background-render-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    const card = screen.getByTestId("product-card-0")
+    expect(card).toHaveStyle({ background: "#F8FAFC" })
+    expect(within(card).getByTestId("product-name").parentElement).toHaveStyle({ background: "#FEF3C7" })
+    expect(within(card).getByTestId("price").parentElement).not.toHaveStyle({ background: "#FEF3C7" })
+  })
+
+  it("changing product name background does not change the card surface", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.globalCardBackground = "#FFFFFF"
+    zones.productGrid.productNameBackground = "#DBEAFE"
+    useEditorStore.getState().init("product-name-background-isolated-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    expect(screen.getByTestId("product-card-0")).toHaveStyle({ background: "#FFFFFF" })
+    expect(within(screen.getByTestId("product-card-0")).getByTestId("product-name").parentElement).toHaveStyle({
+      background: "#DBEAFE",
+    })
+  })
+
+  it("does not show product-name background blocks in empty slots", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.productCount = 2
+    zones.productGrid.productIds = ["", ""]
+    zones.productGrid.productNameBackground = "#FEF3C7"
+    useEditorStore.getState().init("empty-product-name-background-test", zones)
+    useEditorStore.getState().setProducts([])
+
+    render(<ProductGridZone />)
+
+    expect(screen.queryByTestId("product-name")).not.toBeInTheDocument()
+    expect(screen.getByTestId("add-product-slot-0")).toHaveClass("bg-white/88")
+    expect(screen.getByTestId("add-product-slot-1")).toHaveClass("bg-white/88")
   })
 
   it("lets an explicit product card background override beat Card Background (All)", () => {
@@ -496,6 +580,58 @@ describe("ProductGridZone", () => {
       top: "0%",
     })
     expect(screen.getByTestId("product-card-0")).toHaveAttribute("data-product-id", sampleProducts[0].id)
+  })
+
+  it("applies product image position inside cards without moving cards, price, MRP, or offer badges", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.product_image_position = { x: 12, y: -8 }
+    useEditorStore.getState().init("product-image-position-render-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    expect(screen.getByTestId("quick-layout-slot-0")).toHaveStyle({
+      left: "0%",
+      top: "0%",
+    })
+
+    const card = screen.getByTestId("product-card-0")
+    const image = card.querySelector("img")
+    // Image is panned via object-position (50% + offset), not a clipping translate.
+    expect(image?.style.objectPosition).toBe("62% 42%")
+    expect(image?.style.transform ?? "").not.toContain("translate")
+
+    expect(within(card).getByTestId("price-block")).toHaveStyle({ left: "8px" })
+    expect(within(card).getByText("MRP").parentElement).toHaveStyle({ background: "#F97316" })
+    expect(within(card).getByTestId("offer-badge")).toHaveStyle({ right: "8px", top: "8px" })
+  })
+
+  it("uses the safe default product image position for old flyers without the config", () => {
+    const zones = demoZonesWithFifteenProducts()
+    delete zones.productGrid.product_image_position
+    useEditorStore.getState().init("old-flyer-product-image-position-render-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    const image = screen.getByTestId("product-card-0").querySelector("img")
+    expect(image?.style.objectPosition).toBe("50% 50%")
+  })
+
+  it("does not render product position editor controls during export rendering", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.product_image_position = { x: -10, y: 10 }
+    useEditorStore.getState().init("export-product-image-position-render-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+    document.body.classList.add("export-rendering")
+
+    render(<ProductGridZone />)
+
+    expect(screen.queryByRole("button", { name: "Product Position" })).toBeNull()
+    expect(screen.queryByTestId("product-position-pad")).toBeNull()
+    expect(screen.getByTestId("product-card-0").querySelector("img")?.style.objectPosition).toBe("40% 60%")
+
+    document.body.classList.remove("export-rendering")
   })
 
   it("the remove toolbar action only removes the current flyer slot", async () => {

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { Loader2, Search, Sparkles, Store } from "lucide-react"
 import { toast } from "sonner"
@@ -17,6 +17,7 @@ import { useLocalEntitlements } from "@/lib/billing/entitlements"
 import { sampleFlyers } from "@/lib/sample-data"
 import { AI_TEMPLATES_KEY, getTemplates, getTemplateVisibilityDiagnostics, type TemplateLanguageFilter } from "@/lib/sample-templates"
 import { fetchSupabaseTemplates } from "@/lib/supabase-templates"
+import { loadTemplatesViewState, saveTemplatesViewState } from "@/lib/templates-scroll"
 import { useStoreProfile } from "@/lib/store-profile"
 import { PRODUCT_CATEGORIES, QUICK_TEMPLATE_FILTERS } from "@/lib/template-taxonomy"
 
@@ -160,11 +161,16 @@ export function TemplatesBrowser() {
   const { state: entitlementState } = useLocalEntitlements()
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const [query, setQuery] = useState("")
-  const [campaignType, setCampaignType] = useState<string | null>(null)
-  const [productCategory, setProductCategory] = useState<string | null>(null)
-  const [quickFilter, setQuickFilter] = useState<string | null>(null)
-  const [languageFilter, setLanguageFilter] = useState<TemplateLanguageFilter>("en")
+  // Saved browse view (scroll + filters) from the last time the user opened a
+  // template. Read once on mount so a return visit restores the previous state;
+  // a direct, fresh visit has no saved state and starts at the top with defaults.
+  const savedViewRef = useRef(typeof window === "undefined" ? null : loadTemplatesViewState())
+  const saved = savedViewRef.current
+  const [query, setQuery] = useState(saved?.query ?? "")
+  const [campaignType, setCampaignType] = useState<string | null>(saved?.campaignType ?? null)
+  const [productCategory, setProductCategory] = useState<string | null>(saved?.productCategory ?? null)
+  const [quickFilter, setQuickFilter] = useState<string | null>(saved?.quickFilter ?? null)
+  const [languageFilter, setLanguageFilter] = useState<TemplateLanguageFilter>((saved?.languageFilter as TemplateLanguageFilter) ?? "en")
   // Bumped on AI-template / storage events so the memoized list re-reads localStorage.
   const [refreshKey, setRefreshKey] = useState(0)
   // `hydrated` stays false through the server render AND the first client render, so both
@@ -201,6 +207,37 @@ export function TemplatesBrowser() {
     // refreshKey intentionally re-runs the read when AI/Supabase templates change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignType, productCategory, quickFilter, languageFilter, query, refreshKey, hydrated])
+
+  // Snapshot scroll + filters before opening a template, so returning restores them.
+  const persistView = useCallback(() => {
+    saveTemplatesViewState({
+      scrollY: typeof window === "undefined" ? 0 : window.scrollY,
+      query,
+      campaignType,
+      productCategory,
+      quickFilter,
+      languageFilter,
+      tab: activeTab,
+    })
+  }, [query, campaignType, productCategory, quickFilter, languageFilter, activeTab])
+
+  // Restore the saved scroll position once the (possibly dynamic) template grid has
+  // painted. Direct visits with no saved state are untouched and start at the top.
+  const didRestoreScroll = useRef(false)
+  useEffect(() => {
+    if (didRestoreScroll.current || !saved || (saved.scrollY ?? 0) <= 0 || !hydrated) return
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        window.scrollTo(0, saved.scrollY)
+        didRestoreScroll.current = true
+      })
+    })
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+    }
+  }, [saved, hydrated, filtered.length])
 
   const diagnostics = useMemo(() => {
     return getTemplateVisibilityDiagnostics({
@@ -267,7 +304,7 @@ export function TemplatesBrowser() {
           />
           <div className="stagger-reveal mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {filtered.map((template, index) => (
-              <TemplateCard key={template.slug} template={template} priority={index < 4} />
+              <TemplateCard key={template.slug} template={template} priority={index < 4} onBeforeNavigate={persistView} />
             ))}
             {filtered.length ? (
               <div className="col-span-full mt-10 flex flex-col items-center justify-center pb-20 pt-6 text-center animate-rise-in">

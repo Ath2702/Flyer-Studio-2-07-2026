@@ -132,6 +132,42 @@ body.export-rendering .empty-logo-placeholder {
   display: none !important;
 }
 
+/* Grid-edit resize handles: react-rnd renders invisible handle divs at the card
+   edges/corners. Paint a small visible marker so users can see where to drag.
+   These are .selection-chrome / .product-rnd-handle and are already hidden in
+   export + preview, so they never appear in the exported PNG/PDF. */
+.product-rnd-handle {
+  z-index: 80 !important;
+  touch-action: none;
+}
+.product-rnd-handle-corner {
+  width: 24px !important;
+  height: 24px !important;
+}
+.product-rnd-handle-top,
+.product-rnd-handle-bottom {
+  height: 24px !important;
+}
+.product-rnd-handle-left,
+.product-rnd-handle-right {
+  width: 24px !important;
+}
+.product-rnd-handle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* Sized so the marker stays clearly visible even at ~67% canvas zoom. */
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+  border-radius: 3px;
+  background: #00aeef;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
 body.flyer-previewing .selection-chrome,
 body.flyer-previewing .product-rnd-handle,
 body.flyer-previewing .product-card-toolbar,
@@ -383,5 +419,195 @@ body.flyer-previewing [data-testid="canvas-scroll-container"] {
   .animate-loading-fill,
   .stagger-reveal > * {
     animation: none;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Landing hero: animated "flyer assembling into place" visual (CSS-only).    */
+/* Pure transform/opacity keyframes (GPU-friendly), no JS, no dependencies.   */
+/* All motion is disabled under prefers-reduced-motion at the bottom.         */
+/* -------------------------------------------------------------------------- */
+
+.hero-flyer-glow {
+  background: radial-gradient(
+    58% 55% at 68% 42%,
+    rgba(237, 22, 72, 0.3),
+    rgba(237, 22, 72, 0.07) 45%,
+    transparent 72%
+  );
+  animation: hero-glow-breathe 8s ease-in-out infinite;
+}
+
+.hero-flyer-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1.6px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(70% 68% at 68% 44%, #000, transparent 76%);
+  mask-image: radial-gradient(70% 68% at 68% 44%, #000, transparent 76%);
+}
+
+.hero-flyer-lines {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.05) 0,
+    rgba(255, 255, 255, 0.05) 1px,
+    transparent 1px,
+    transparent 27px
+  );
+  -webkit-mask-image: linear-gradient(135deg, #000, transparent 82%);
+  mask-image: linear-gradient(135deg, #000, transparent 82%);
+}
+
+.hero-flyer-wrap {
+  animation: hero-float 9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.hero-flyer-sheet {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.035);
+  backdrop-filter: blur(2px);
+}
+
+.hero-flyer-sheet--back {
+  transform: translate(34px, 30px) rotate(6deg) scale(0.965);
+  opacity: 0.32;
+}
+
+.hero-flyer-sheet--mid {
+  transform: translate(18px, 15px) rotate(3deg) scale(0.985);
+  opacity: 0.55;
+}
+
+.hero-flyer-card {
+  position: relative;
+  border: 1.5px solid rgba(237, 22, 72, 0.55);
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(22, 22, 24, 0.96), rgba(9, 9, 10, 0.97));
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  animation: hero-assemble 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+/* Glowing red edge line around the main flyer. */
+.hero-flyer-card::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow:
+    0 0 24px rgba(237, 22, 72, 0.35),
+    inset 0 0 18px rgba(237, 22, 72, 0.14);
+  animation: hero-edge-glow 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Mini product-grid cells pop in (after the card) to hint AI auto-assembly. */
+.hero-flyer-cell {
+  opacity: 1;
+  animation: hero-cell-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.hero-flyer-cell:nth-child(1) { animation-delay: 760ms; }
+.hero-flyer-cell:nth-child(2) { animation-delay: 840ms; }
+.hero-flyer-cell:nth-child(3) { animation-delay: 920ms; }
+.hero-flyer-cell:nth-child(4) { animation-delay: 1000ms; }
+.hero-flyer-cell:nth-child(5) { animation-delay: 1080ms; }
+.hero-flyer-cell:nth-child(6) { animation-delay: 1160ms; }
+
+.hero-flyer-particle {
+  opacity: 0;
+  animation: hero-particle-rise 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.hero-flyer-particle:nth-child(1) { animation-duration: 8.5s; animation-delay: -1s; }
+.hero-flyer-particle:nth-child(2) { animation-duration: 11s; animation-delay: -4s; }
+.hero-flyer-particle:nth-child(3) { animation-duration: 9.5s; animation-delay: -6.5s; }
+.hero-flyer-particle:nth-child(4) { animation-duration: 12s; animation-delay: -2.5s; }
+
+@keyframes hero-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -12px, 0);
+  }
+}
+
+@keyframes hero-assemble {
+  0% {
+    opacity: 0;
+    transform: translate3d(46px, 30px, 0) rotate(6deg) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0) scale(1);
+  }
+}
+
+@keyframes hero-edge-glow {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes hero-glow-breathe {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes hero-cell-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes hero-particle-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) rotate(-8deg) scale(0.9);
+  }
+  18% {
+    opacity: 0.85;
+  }
+  82% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-12px, -52px, 0) rotate(10deg) scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-flyer-glow,
+  .hero-flyer-wrap,
+  .hero-flyer-card,
+  .hero-flyer-card::after,
+  .hero-flyer-cell {
+    animation: none !important;
+  }
+  /* Keep the static particles hidden when motion is reduced. */
+  .hero-flyer-particle {
+    animation: none !important;
+    opacity: 0 !important;
   }
 }

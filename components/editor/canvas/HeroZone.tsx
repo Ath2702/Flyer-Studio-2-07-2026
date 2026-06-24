@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type CSSProperties } from "react"
+import { useEffect, useMemo, useState, type CSSProperties } from "react"
 
 import { LogoBadge, resolveLogoUrl } from "@/components/editor/canvas/LogoBadge"
 import { SelectionOutline } from "@/components/editor/canvas/SelectionOutline"
@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input"
 import { useStoreProfile } from "@/lib/store-profile"
 import { useEditorStore } from "@/lib/editor-store"
+import { resolveFlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
 import { normalizeDateContainerSettings } from "@/lib/hero-date"
 import { resolveCopy, useLang } from "@/lib/i18n"
 import { BROKEN_TEMPLATE_IMAGE_URLS_KEY, getTemplateBySlug, readCachedSupabaseTemplateHeroUrl } from "@/lib/sample-templates"
@@ -78,6 +79,7 @@ export function HeroZone() {
   const [dateModalOpen, setDateModalOpen] = useState(false)
   const [dateDraft, setDateDraft] = useState("")
   const profile = useStoreProfile()
+  const zones = useEditorStore((state) => state.zones)
   const hero = useEditorStore((state) => state.zones?.hero)
   const copyOverrides = useEditorStore((state) => state.zones?.copyOverrides)
   const templateSlug = useEditorStore((state) => state.zones?.templateSlug)
@@ -87,6 +89,7 @@ export function HeroZone() {
   const updateZones = useEditorStore((state) => state.updateZones)
   const lang = useLang()
   const template = templateSlug ? getTemplateBySlug(templateSlug) : null
+  const surfacePalette = useMemo(() => (zones ? resolveFlyerSurfacePalette(zones, template) : null), [zones, template])
   const heroBackgroundImage = hero?.backgroundImage ?? null
   const cachedSupabaseHeroUrl =
     templateSlug && isTemplateManagedHeroSrc(heroBackgroundImage)
@@ -181,6 +184,9 @@ export function HeroZone() {
       const nextDate = {
         ...normalizeDateContainerSettings(oldZones.hero.date_container, oldZones.hero),
         enabled: Boolean(dateDraft.trim()),
+        // Inline canvas edits act as a manual custom label override.
+        mode: "custom" as const,
+        text_override: dateDraft,
         text: dateDraft,
       }
       return {
@@ -315,8 +321,13 @@ export function HeroZone() {
           data-testid="hero-offer-date"
           className={cn("absolute z-20 w-fit px-4 py-2 font-black shadow-sm", datePositionClass)}
           style={{
-            background: dateContainer.background_color,
-            color: dateContainer.text_color,
+            // Default to the resolved flyer palette; user-picked colors win once set.
+            background: dateContainer.background_color_override
+              ? dateContainer.background_color
+              : surfacePalette?.dateBadgeBackground ?? dateContainer.background_color,
+            color: dateContainer.text_color_override
+              ? dateContainer.text_color
+              : surfacePalette?.dateBadgeText ?? dateContainer.text_color,
             borderRadius: dateContainer.radius,
             opacity: dateContainer.opacity,
             fontSize: dateContainer.font_size,

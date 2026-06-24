@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Flame, Sparkles, TrendingUp } from "lucide-react"
+import { Flame, Sparkles, Store, TrendingUp } from "lucide-react"
 import { StudioLoadingVisual } from "@/components/editor/StudioLoadingVisual"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
@@ -42,9 +42,10 @@ export function TemplateCard({ template, priority = false }: { template: Templat
   const [pending, setPending] = useState(false)
   const [shouldLoadImage, setShouldLoadImage] = useState(priority)
   const { entitlements } = useLocalEntitlements()
-  // Index into the ordered image-candidate chain; `hidden` once every source fails.
+  // Index into the ordered image-candidate chain; `failed` once every source fails.
   const [srcIndex, setSrcIndex] = useState(0)
-  const [hidden, setHidden] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [loaded, setLoaded] = useState(false)
   const languageLabel = template.language_label ?? (template.language === "mr" ? "Marathi" : "English")
 
   const heroFallbackUrl = resolveHeroFallbackUrl(template.hero_source)
@@ -70,7 +71,8 @@ export function TemplateCard({ template, priority = false }: { template: Templat
 
   useEffect(() => {
     setSrcIndex(0)
-    setHidden(false)
+    setFailed(false)
+    setLoaded(false)
     setShouldLoadImage(priority)
   }, [priority, template.slug])
 
@@ -100,9 +102,9 @@ export function TemplateCard({ template, priority = false }: { template: Templat
     const next = srcIndex + 1
     if (next >= candidates.length) {
       if (process.env.NODE_ENV !== "production") {
-        console.warn(`No working hero image for ${template.slug} (tried DB url + header-images/${template.slug}.png); hiding card.`)
+        console.warn(`No working hero image for ${template.slug} (tried DB url + header-images/${template.slug}.png); showing branded fallback.`)
       }
-      setHidden(true)
+      setFailed(true)
       return
     }
     if (candidates[next] === heroFallbackUrl) {
@@ -112,8 +114,6 @@ export function TemplateCard({ template, priority = false }: { template: Templat
     }
     setSrcIndex(next)
   }
-
-  if (hidden) return null
 
   async function handleOpen(event: MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
@@ -153,20 +153,42 @@ export function TemplateCard({ template, priority = false }: { template: Templat
     <Link ref={cardRef} href={`/studio/${template.slug}`} data-testid="template-card" data-template-slug={template.slug} onClick={handleOpen} aria-busy={pending}>
       <Card className="relative group overflow-hidden border-border bg-card transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10">
         <div className="relative aspect-[16/10] overflow-hidden bg-muted">
-          {shouldLoadImage && thumbnailSrc ? (
-            <Image
-              src={thumbnailSrc}
-              alt={template.name}
-              fill
-              sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 100vw"
-              priority={priority}
-              loading={priority ? "eager" : "lazy"}
-              decoding="async"
-              unoptimized
-              className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-              onError={handleHeroError}
-            />
-          ) : null}
+          {failed || candidates.length === 0 ? (
+            // Branded fallback keeps the card visible + selectable when every image
+            // source fails, instead of a blank grey box or a removed card.
+            <div
+              data-testid="template-image-fallback"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-primary/15 via-muted to-muted"
+            >
+              <Store className="size-8 text-muted-foreground/70" aria-hidden />
+              <span className="line-clamp-2 px-4 text-center text-xs font-semibold text-foreground/70">{template.name}</span>
+            </div>
+          ) : (
+            <>
+              {/* Shimmer skeleton until the optimized thumbnail decodes. */}
+              {!loaded ? (
+                <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-muted to-muted-foreground/10" aria-hidden />
+              ) : null}
+              {shouldLoadImage && thumbnailSrc ? (
+                <Image
+                  src={thumbnailSrc}
+                  alt={template.name}
+                  fill
+                  sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 100vw"
+                  priority={priority}
+                  loading={priority ? "eager" : "lazy"}
+                  decoding="async"
+                  unoptimized
+                  className={cn(
+                    "object-cover transition-all duration-500 group-hover:scale-[1.03]",
+                    loaded ? "opacity-100" : "opacity-0"
+                  )}
+                  onLoad={() => setLoaded(true)}
+                  onError={handleHeroError}
+                />
+              ) : null}
+            </>
+          )}
           <div className="absolute left-3 top-3 flex gap-2">
             {template.badges.includes("trending") ? (
               <Badge className="border-0 bg-purple-600 text-white">

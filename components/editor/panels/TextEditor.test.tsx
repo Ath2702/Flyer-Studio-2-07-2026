@@ -94,7 +94,9 @@ describe("TextEditor", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Date badge" }))
 
     expect(screen.getByRole("switch", { name: "Date badge" })).toHaveTextContent("ON")
-    expect(screen.getByLabelText("Date text")).toBeInTheDocument()
+    expect(screen.getByText("Date range")).toBeInTheDocument()
+    expect(screen.getByTestId("date-type-week")).toBeInTheDocument()
+    expect(screen.getByTestId("date-badge-preview")).toBeInTheDocument()
     expect(screen.getByText("Date position")).toBeInTheDocument()
     expect(screen.getByText("Background color")).toBeInTheDocument()
     expect(screen.getAllByText("Text color").length).toBeGreaterThan(0)

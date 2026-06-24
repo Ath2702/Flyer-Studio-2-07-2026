@@ -142,7 +142,7 @@ function ResultsGrid({ results, loading, emptyText, compact = false, cardStateFo
             disabled={excluded}
             className={cn(
               "group relative rounded-[8px] border p-2 text-left transition",
-              selected ? "border-[#ED1648] bg-red-50 ring-1 ring-[#ED1648]" : "border-slate-200 bg-white",
+              selected ? "border-[#ED1648] bg-[#ED1648]/10 ring-1 ring-[#ED1648]" : "border-border bg-card",
               !excluded && !disabled && !selected && "hover:border-primary hover:bg-primary/5",
               excluded && "cursor-not-allowed opacity-60",
               disabled && !selected && "opacity-50"
@@ -167,10 +167,10 @@ function ResultsGrid({ results, loading, emptyText, compact = false, cardStateFo
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-1">
               {row.brand ? (
-                <span className="line-clamp-1 text-[10px] font-medium text-[#2D3340]">{row.brand}</span>
+                <span className="line-clamp-1 text-[10px] font-medium text-muted-foreground">{row.brand}</span>
               ) : null}
               {row.pack_size ? (
-                <span className="rounded-full bg-[#FFD700]/25 px-1.5 py-px text-[9px] font-semibold text-[#2D3340]">{row.pack_size}</span>
+                <span className="rounded-full bg-amber-400/20 px-1.5 py-px text-[9px] font-semibold text-foreground">{row.pack_size}</span>
               ) : null}
             </div>
             {!compact && row.category ? (
@@ -191,7 +191,7 @@ interface TabProps {
 }
 
 const FILTER_SELECT_CLASS =
-  "h-9 rounded-[8px] border border-slate-200 bg-background px-2 text-xs font-semibold text-[#2D3340] focus:border-[#00AEEF] focus:outline-none focus:ring-1 focus:ring-[#00AEEF]"
+  "h-9 rounded-[8px] border border-input bg-background px-2 text-xs font-semibold text-foreground focus:border-[#00AEEF] focus:outline-none focus:ring-1 focus:ring-[#00AEEF]"
 
 function SearchTab({ cardStateFor, onCardClick }: TabProps) {
   const [query, setQuery] = useState("")
@@ -351,7 +351,7 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
             onClick={() => setCompact(false)}
             aria-label="Comfortable grid"
             aria-pressed={!compact}
-            className={cn("grid size-8 place-items-center rounded-[8px] border", !compact ? "border-[#00AEEF] text-[#00AEEF]" : "border-slate-200 text-muted-foreground")}
+            className={cn("grid size-8 place-items-center rounded-[8px] border", !compact ? "border-[#00AEEF] text-[#00AEEF]" : "border-border text-muted-foreground")}
           >
             <LayoutGrid className="size-4" aria-hidden />
           </button>
@@ -360,7 +360,7 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
             onClick={() => setCompact(true)}
             aria-label="Compact grid"
             aria-pressed={compact}
-            className={cn("grid size-8 place-items-center rounded-[8px] border", compact ? "border-[#00AEEF] text-[#00AEEF]" : "border-slate-200 text-muted-foreground")}
+            className={cn("grid size-8 place-items-center rounded-[8px] border", compact ? "border-[#00AEEF] text-[#00AEEF]" : "border-border text-muted-foreground")}
           >
             <Rows3 className="size-4" aria-hidden />
           </button>

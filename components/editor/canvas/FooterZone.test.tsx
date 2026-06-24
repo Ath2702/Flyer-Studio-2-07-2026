@@ -57,6 +57,20 @@ describe("FooterZone", () => {
     expect(screen.queryByText(/Flyer Studio/i)).toBeNull()
   })
 
+  it("uses the template accent as the default footer surface with readable text", () => {
+    render(createElement(FooterZone))
+
+    expect(screen.getByTestId("zone-footer")).toHaveStyle({
+      background: "#7A120F",
+      color: "#FFFFFF",
+      "--flyer-footer-bg": "#7A120F",
+      "--flyer-footer-text": "#FFFFFF",
+      "--flyer-footer-accent": "#FFB300",
+      "--flyer-accent": "#FFB300",
+    })
+    expect(screen.getByText("Wide Logo Mart")).toHaveStyle({ color: "#FFB300" })
+  })
+
   it("renders footer background, text, and accent colors from flyer zones", () => {
     const zones = localWeekendZones()
     zones.footer.backgroundColor = "#134E4A"

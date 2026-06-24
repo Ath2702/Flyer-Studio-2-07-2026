@@ -107,6 +107,89 @@ export function normalizeLayout(
   })
 }
 
+export interface ReflowSpan {
+  slot_index: number
+  col_span: number
+  row_span: number
+}
+
+export interface ReflowCell {
+  slot_index: number
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/**
+ * Repack every slot into a fixed-column grid while keeping one "pinned" slot at
+ * its requested cell + size. Other slots flow in order into the first free
+ * space, and the grid grows extra rows when needed so a resize never has to be
+ * rejected for lack of room. Returns normalized [0,1] cells (no overlap), so a
+ * card can be enlarged in a packed grid and its neighbours simply move aside /
+ * reflow down instead of snapping back.
+ */
+export function reflowSlotsWithPinned(
+  slots: ReflowSpan[],
+  pinned: { slot_index: number; col: number; row: number; col_span: number; row_span: number },
+  columns: number,
+  baseRows: number
+): ReflowCell[] {
+  const cols = Math.max(1, Math.floor(columns))
+  const occ: boolean[][] = []
+  const ensureRow = (r: number) => {
+    while (occ.length <= r) occ.push(new Array(cols).fill(false))
+  }
+  const isFree = (c: number, r: number, cs: number, rs: number) => {
+    if (c < 0 || c + cs > cols) return false
+    for (let i = 0; i < rs; i += 1) {
+      ensureRow(r + i)
+      for (let j = 0; j < cs; j += 1) if (occ[r + i][c + j]) return false
+    }
+    return true
+  }
+  const mark = (c: number, r: number, cs: number, rs: number) => {
+    for (let i = 0; i < rs; i += 1) {
+      ensureRow(r + i)
+      for (let j = 0; j < cs; j += 1) occ[r + i][c + j] = true
+    }
+  }
+  const findSpot = (cs: number, rs: number) => {
+    for (let r = 0; r < 5000; r += 1) {
+      for (let c = 0; c + cs <= cols; c += 1) if (isFree(c, r, cs, rs)) return { c, r }
+    }
+    return { c: 0, r: occ.length }
+  }
+
+  const placed: Record<number, { col: number; row: number; col_span: number; row_span: number }> = {}
+  const pcs = clamp(pinned.col_span, 1, cols)
+  const prs = Math.max(1, Math.floor(pinned.row_span))
+  const pc = clamp(pinned.col, 0, cols - pcs)
+  const pr = Math.max(0, Math.floor(pinned.row))
+  mark(pc, pr, pcs, prs)
+  placed[pinned.slot_index] = { col: pc, row: pr, col_span: pcs, row_span: prs }
+
+  for (const slot of slots) {
+    if (slot.slot_index === pinned.slot_index) continue
+    const cs = clamp(slot.col_span, 1, cols)
+    const rs = Math.max(1, Math.floor(slot.row_span))
+    const spot = findSpot(cs, rs)
+    mark(spot.c, spot.r, cs, rs)
+    placed[slot.slot_index] = { col: spot.c, row: spot.r, col_span: cs, row_span: rs }
+  }
+
+  const rows = Math.max(1, baseRows, occ.length)
+  return Object.entries(placed)
+    .map(([slotIndex, cell]) => ({
+      slot_index: Number(slotIndex),
+      x: cell.col / cols,
+      y: cell.row / rows,
+      w: cell.col_span / cols,
+      h: cell.row_span / rows,
+    }))
+    .sort((a, b) => a.slot_index - b.slot_index)
+}
+
 export function createUniformLayouts(productIds: string[], metrics: GridMetrics): ProductGridLayoutMap {
   return Object.fromEntries(
     productIds.map((productId, index) => [

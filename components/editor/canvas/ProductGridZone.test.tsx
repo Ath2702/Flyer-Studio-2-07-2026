@@ -16,6 +16,17 @@ function demoZonesWithFifteenProducts() {
   return zones
 }
 
+const productGridResizeHandleClasses = [
+  "product-rnd-handle-top-left",
+  "product-rnd-handle-top",
+  "product-rnd-handle-top-right",
+  "product-rnd-handle-right",
+  "product-rnd-handle-bottom-right",
+  "product-rnd-handle-bottom",
+  "product-rnd-handle-bottom-left",
+  "product-rnd-handle-left",
+]
+
 describe("ProductGridZone", () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -31,7 +42,75 @@ describe("ProductGridZone", () => {
   })
 
   afterEach(() => {
+    document.body.classList.remove("flyer-previewing", "export-rendering")
     vi.unstubAllGlobals()
+  })
+
+  it("shows the grid-edit hint only while grid edit mode is enabled", () => {
+    const { rerender } = render(<ProductGridZone />)
+    expect(screen.queryByTestId("grid-edit-hint")).toBeNull()
+
+    act(() => {
+      useEditorStore.getState().setGridEditing(true)
+    })
+    rerender(<ProductGridZone />)
+    expect(screen.getByTestId("grid-edit-hint")).toBeInTheDocument()
+    expect(screen.getByTestId("grid-edit-hint")).toHaveTextContent(/drag to move/i)
+
+    act(() => {
+      useEditorStore.getState().setGridEditing(false)
+    })
+    rerender(<ProductGridZone />)
+    expect(screen.queryByTestId("grid-edit-hint")).toBeNull()
+  })
+
+  it("renders selected product selection chrome above product content in grid edit mode", async () => {
+    act(() => {
+      useEditorStore.getState().setGridEditing(true)
+      useEditorStore.getState().selectElement({ type: "product", productId: sampleProducts[0].id })
+    })
+
+    render(<ProductGridZone />)
+
+    const chrome = await screen.findByTestId("product-selection-chrome-0")
+    expect(chrome).toHaveClass("selection-chrome", "pointer-events-none", "z-[70]", "border-[#00AEEF]")
+    expect(chrome).not.toHaveClass("bg-[#2D3340]/45")
+    expect(screen.getByTestId("product-card-0")).not.toHaveClass("ring-[#ED1648]")
+  })
+
+  it("renders all eight selected product resize handles in grid edit mode", async () => {
+    act(() => {
+      useEditorStore.getState().setGridEditing(true)
+      useEditorStore.getState().selectElement({ type: "product", productId: sampleProducts[0].id })
+    })
+
+    render(<ProductGridZone />)
+
+    const selectedSlot = await screen.findByTestId("quick-layout-slot-0")
+    for (const handleClass of productGridResizeHandleClasses) {
+      const handle = selectedSlot.querySelector(`.${handleClass}`)
+      expect(handle).not.toBeNull()
+      expect(handle).toHaveClass("selection-chrome", "product-rnd-handle")
+    }
+  })
+
+  it.each(["flyer-previewing", "export-rendering"])("hides selected product selection chrome in %s mode", (bodyClass) => {
+    document.body.classList.add(bodyClass)
+    act(() => {
+      useEditorStore.getState().setGridEditing(true)
+      useEditorStore.getState().selectElement({ type: "product", productId: sampleProducts[0].id })
+    })
+
+    render(<ProductGridZone />)
+
+    expect(screen.queryByTestId("grid-edit-hint")).toBeNull()
+    expect(screen.queryByTestId("product-selection-chrome-0")).toBeNull()
+    expect(screen.queryByTestId("product-card-toolbar")).toBeNull()
+
+    const selectedSlot = screen.getByTestId("quick-layout-slot-0")
+    for (const handleClass of productGridResizeHandleClasses) {
+      expect(selectedSlot.querySelector(`.${handleClass}`)).toBeNull()
+    }
   })
 
   it("renders a 15-product normal flyer with the default Uniform Grid quick layout", () => {
@@ -59,6 +138,20 @@ describe("ProductGridZone", () => {
     render(<ProductGridZone />)
 
     expect(screen.getByTestId("zone-grid")).toHaveClass("p-3")
+  })
+
+  it("uses the template primary color for default product-grid gutters", () => {
+    render(<ProductGridZone />)
+
+    expect(screen.getByTestId("zone-grid")).toHaveStyle({
+      background: "#821414",
+      borderColor: "#FFB300",
+      "--flyer-grid-bg": "#821414",
+      "--flyer-grid-gutter": "#821414",
+      "--flyer-grid-border": "#FFB300",
+      "--flyer-accent": "#FFB300",
+      "--flyer-price-badge-bg": "#B91C1C",
+    })
   })
 
   it("renders the Starter watermark inside the product grid only when requested", () => {

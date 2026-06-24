@@ -10,6 +10,7 @@ export interface Swatch {
   hex: string
   rgb: Rgb
   population: number // share of sampled pixels (0..1)
+  backgroundPopulation?: number // share of sampled edge/background-zone pixels (0..1)
   saturation: number // 0..1
   luminance: number // 0..1
   hue: number // 0..360
@@ -22,6 +23,10 @@ export interface ExtractOptions {
   maxSwatches?: number
   // Ignore fully/near transparent pixels.
   alphaThreshold?: number
+  // Optional downsampled image dimensions. When present, edge/background zones
+  // are tracked so hero backgrounds can outrank small centered product labels.
+  width?: number
+  height?: number
 }
 
 const DEFAULT_BITS = 4
@@ -30,9 +35,34 @@ const DEFAULT_ALPHA = 16
 
 interface Bucket {
   count: number
+  backgroundCount: number
   rSum: number
   gSum: number
   bSum: number
+}
+
+function inferDimensions(pixelCount: number, options: ExtractOptions) {
+  const width = Number.isInteger(options.width) && Number(options.width) > 0 ? Number(options.width) : undefined
+  const height = Number.isInteger(options.height) && Number(options.height) > 0 ? Number(options.height) : undefined
+  if (width && height && width * height <= pixelCount) return { width, height }
+
+  const square = Math.sqrt(pixelCount)
+  if (Number.isInteger(square)) return { width: square, height: square }
+
+  return null
+}
+
+function isBackgroundZone(index: number, dimensions: { width: number; height: number } | null): boolean {
+  if (!dimensions) return false
+  const { width, height } = dimensions
+  const x = index % width
+  const y = Math.floor(index / width)
+  return (
+    y <= Math.floor(height * 0.14) ||
+    x <= Math.floor(width * 0.1) ||
+    x >= Math.ceil(width * 0.9) ||
+    y >= Math.floor(height * 0.72)
+  )
 }
 
 // Quantise pixels into colour buckets and return representative swatches ranked
@@ -43,9 +73,12 @@ export function extractSwatches(pixels: ArrayLike<number>, options: ExtractOptio
   const maxSwatches = Math.max(options.maxSwatches ?? DEFAULT_MAX, 1)
   const alphaThreshold = options.alphaThreshold ?? DEFAULT_ALPHA
   const shift = 8 - bits
+  const pixelCount = Math.floor(pixels.length / 4)
+  const dimensions = inferDimensions(pixelCount, options)
 
   const buckets = new Map<number, Bucket>()
   let sampled = 0
+  let backgroundSampled = 0
 
   for (let i = 0; i + 3 < pixels.length; i += 4) {
     const a = pixels[i + 3]
@@ -53,17 +86,21 @@ export function extractSwatches(pixels: ArrayLike<number>, options: ExtractOptio
     const r = pixels[i]
     const g = pixels[i + 1]
     const b = pixels[i + 2]
+    const pixelIndex = i / 4
+    const backgroundPixel = isBackgroundZone(pixelIndex, dimensions)
     const key = ((r >> shift) << (bits * 2)) | ((g >> shift) << bits) | (b >> shift)
     const bucket = buckets.get(key)
     if (bucket) {
       bucket.count += 1
+      if (backgroundPixel) bucket.backgroundCount += 1
       bucket.rSum += r
       bucket.gSum += g
       bucket.bSum += b
     } else {
-      buckets.set(key, { count: 1, rSum: r, gSum: g, bSum: b })
+      buckets.set(key, { count: 1, backgroundCount: backgroundPixel ? 1 : 0, rSum: r, gSum: g, bSum: b })
     }
     sampled += 1
+    if (backgroundPixel) backgroundSampled += 1
   }
 
   if (sampled === 0) return []
@@ -79,6 +116,7 @@ export function extractSwatches(pixels: ArrayLike<number>, options: ExtractOptio
       hex: rgbToHex(rgb),
       rgb,
       population: bucket.count / sampled,
+      backgroundPopulation: backgroundSampled > 0 ? bucket.backgroundCount / backgroundSampled : bucket.count / sampled,
       saturation: saturationOf(rgb),
       luminance: relativeLuminance(rgb),
       hue: hueOf(rgb),
@@ -86,10 +124,12 @@ export function extractSwatches(pixels: ArrayLike<number>, options: ExtractOptio
   }
 
   // Deterministic ranking: population weighted up by saturation so vivid brand
-  // colours outrank large flat near-grey areas, with hex as a stable tiebreak.
+  // colours outrank large flat near-grey areas. When geometry is available,
+  // edge/background-zone coverage gets extra weight so centered labels do not
+  // become the flyer surface colour by accident.
   swatches.sort((a, b) => {
-    const scoreA = a.population * (0.35 + 0.65 * a.saturation)
-    const scoreB = b.population * (0.35 + 0.65 * b.saturation)
+    const scoreA = (a.population * 0.45 + (a.backgroundPopulation ?? a.population) * 0.55) * (0.35 + 0.65 * a.saturation)
+    const scoreB = (b.population * 0.45 + (b.backgroundPopulation ?? b.population) * 0.55) * (0.35 + 0.65 * b.saturation)
     if (scoreB !== scoreA) return scoreB - scoreA
     return a.hex < b.hex ? -1 : a.hex > b.hex ? 1 : 0
   })

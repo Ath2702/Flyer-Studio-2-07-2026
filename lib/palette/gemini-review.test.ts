@@ -52,6 +52,7 @@ describe("reviewPaletteWithGemini", () => {
     const result = await reviewPaletteWithGemini(wrapper, { apiKey: "" })
     expect(result.changed).toBe(false)
     expect(result.warnings).toContain("gemini-skipped-no-key")
-    expect(result.palette).toEqual(PALETTE)
+    expect(result.palette).toEqual(wrapper.palette)
+    expect(result.palette).toMatchObject(PALETTE)
   })
 })

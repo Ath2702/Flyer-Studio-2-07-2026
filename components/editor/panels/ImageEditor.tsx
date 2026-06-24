@@ -15,6 +15,9 @@ import { readHeroFileDimensions } from "@/lib/hero-image/read-hero-file-dimensio
 import { validateHeroAsset, type HeroAssetValidationResult } from "@/lib/hero-image/validate-hero-asset"
 import { saveLocalImage, useLocalImages } from "@/lib/image-storage"
 import { applyProductImageOverride } from "@/lib/normalize-product-state"
+import { applyPaletteToZones } from "@/lib/palette/apply-to-zones"
+import { readHeroPixels } from "@/lib/palette/hero-pixels"
+import type { PaletteWrapper } from "@/lib/palette/wrapper"
 import { saveStoreProfile, useStoreProfile } from "@/lib/store-profile"
 import { useEditorStore } from "@/lib/editor-store"
 
@@ -38,6 +41,30 @@ export function ImageEditor() {
   const heroMode = zones?.hero.hero_mode
   const heroFit = safeHeroFit(heroMode, zones?.hero.hero_image_fit as HeroFitMode | undefined)
   const isFitMode = heroFit === "fit" && heroMode !== "designed_image"
+
+  async function generatePaletteForHero(imageUrl: string) {
+    try {
+      const pixels = await readHeroPixels(imageUrl)
+      if (!pixels) return
+
+      const response = await fetch("/api/templates/palette-from-hero", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pixels }),
+      })
+      if (!response.ok) return
+
+      const { wrapper } = (await response.json()) as { wrapper: PaletteWrapper }
+      updateZones((oldZones) => ({
+        ...applyPaletteToZones(oldZones, wrapper.palette),
+        style_json: wrapper,
+      }))
+      toast.success("Palette generated from hero")
+    } catch {
+      // Best-effort enhancement only. The user can still click Generate palette
+      // from hero after choosing a CORS-readable image.
+    }
+  }
 
   async function uploadHero(file?: File) {
     if (!file) return
@@ -73,6 +100,7 @@ export function ImageEditor() {
         },
       }))
       toast.success("Hero image updated")
+      void generatePaletteForHero(imageUrl)
     } catch {
       const validation = validateHeroAsset({ width: 0, height: 0, fileSizeBytes: file.size, mode: heroMode })
       setHeroAssetValidation(validation)
@@ -121,6 +149,7 @@ export function ImageEditor() {
     }
 
     updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, backgroundImage: imageUrl } }))
+    void generatePaletteForHero(imageUrl)
     toast.success("Asset applied to hero")
   }
 

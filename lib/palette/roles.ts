@@ -6,7 +6,7 @@
 import { DEFAULT_RETAIL_PALETTE } from "@/lib/template-palette"
 import type { TemplateStyle } from "@/lib/types"
 import type { Swatch } from "./extract"
-import { darken, ensureContrast, lighten, type Rgb } from "./contrast"
+import { contrastRatio, darken, ensureContrast, lighten, type Rgb } from "./contrast"
 
 export interface RoleResult {
   palette: TemplateStyle
@@ -33,6 +33,14 @@ function isVivid(s: Swatch): boolean {
   )
 }
 
+function backgroundScore(s: Swatch): number {
+  return (s.population * 0.35 + (s.backgroundPopulation ?? s.population) * 0.65) * (0.45 + 0.55 * s.saturation)
+}
+
+function accentScore(s: Swatch): number {
+  return s.population * (0.25 + 0.75 * s.saturation)
+}
+
 function hueDelta(a: number, b: number): number {
   const d = Math.abs(a - b) % 360
   return d > 180 ? 360 - d : d
@@ -55,6 +63,10 @@ function ensureDarkEnough(hex: string): string {
   return out
 }
 
+function readableText(background: string): string {
+  return contrastRatio("#111827", background) >= contrastRatio("#FFFFFF", background) ? "#111827" : "#FFFFFF"
+}
+
 function relativeLuminanceHex(hex: string): number {
   const rgb: Rgb = {
     r: parseInt(hex.slice(1, 3), 16),
@@ -66,6 +78,48 @@ function relativeLuminanceHex(hex: string): number {
     return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
   }
   return 0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b)
+}
+
+function richSurface(hex: string): string {
+  const rgb: Rgb = {
+    r: parseInt(hex.slice(1, 3), 16),
+    g: parseInt(hex.slice(3, 5), 16),
+    b: parseInt(hex.slice(5, 7), 16),
+  }
+  const r = rgb.r / 255
+  const g = rgb.g / 255
+  const b = rgb.b / 255
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  let h = 0
+  let s = 0
+  const l = (max + min) / 2
+
+  if (max !== min) {
+    const d = max - min
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6
+    else if (max === g) h = ((b - r) / d + 2) / 6
+    else h = ((r - g) / d + 4) / 6
+  }
+
+  if (s < 0.08) return darken(hex, 0.35)
+
+  const nextS = Math.max(s, 0.5)
+  const nextL = Math.min(l > 0.68 ? 0.34 : l, 0.38)
+  const hueToRgb = (p: number, q: number, tInput: number) => {
+    let t = tInput
+    if (t < 0) t += 1
+    if (t > 1) t -= 1
+    if (t < 1 / 6) return p + (q - p) * 6 * t
+    if (t < 1 / 2) return q
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6
+    return p
+  }
+  const q = nextL < 0.5 ? nextL * (1 + nextS) : nextL + nextS - nextL * nextS
+  const p = 2 * nextL - q
+  const toHex = (value: number) => Math.round(value * 255).toString(16).padStart(2, "0")
+  return `#${toHex(hueToRgb(p, q, h + 1 / 3))}${toHex(hueToRgb(p, q, h))}${toHex(hueToRgb(p, q, h - 1 / 3))}`.toUpperCase()
 }
 
 export function mapSwatchesToPalette(swatches: Swatch[], options: RoleOptions = {}): RoleResult {
@@ -81,8 +135,10 @@ export function mapSwatchesToPalette(swatches: Swatch[], options: RoleOptions = 
     }
   }
 
-  // primary: the most prominent vivid colour, else the most prominent colour.
-  let primary: Swatch | undefined = vivid[0]
+  // primary: the strongest large-area/edge vivid colour, else the most
+  // prominent colour. This intentionally favours hero background zones over
+  // tiny centered product-label colors.
+  let primary: Swatch | undefined = [...vivid].sort((a, b) => backgroundScore(b) - backgroundScore(a))[0]
   if (!primary) {
     primary = swatches[0]
     warnings.push("low-saturation-hero")
@@ -90,26 +146,30 @@ export function mapSwatchesToPalette(swatches: Swatch[], options: RoleOptions = 
   const primaryHex = primary.hex
 
   // accent: next vivid colour whose hue is clearly different from primary.
-  const accentCandidates = vivid.filter((s) => s.hex !== primaryHex && hueDelta(s.hue, primary!.hue) >= MIN_ACCENT_HUE_DELTA)
+  const accentCandidates = vivid
+    .filter((s) => s.hex !== primaryHex && hueDelta(s.hue, primary!.hue) >= MIN_ACCENT_HUE_DELTA)
+    .sort((a, b) => accentScore(b) - accentScore(a))
   let accentHex: string
   if (accentCandidates.length > 0) {
     accentHex = accentCandidates[variant % accentCandidates.length].hex
   } else {
-    // Derive a complementary-ish accent from primary so the palette still varies.
-    accentHex = DEFAULT_RETAIL_PALETTE.accent_color
+    // Derive a lightened accent from primary so the palette still belongs to
+    // the hero instead of falling back to app-wide red/yellow.
+    accentHex = lighten(primaryHex, 0.55)
     warnings.push("accent-derived")
   }
 
-  // Retail-convention badges, biased toward extracted colours when a matching
-  // hue family is present in the hero.
+  // Badge colours come from the hero where possible. Red is allowed when the
+  // hero actually contains a red sale family, but is no longer universal.
   const redFamily = vivid.find((s) => inHueRange(s, 340, 18) && s.saturation >= 0.4)
   const greenFamily = vivid.find((s) => inHueRange(s, 95, 160) && s.saturation >= 0.3)
-  const price_badge_color = redFamily?.hex ?? DEFAULT_RETAIL_PALETTE.price_badge_color
-  const discount_badge_bg = greenFamily?.hex ?? DEFAULT_RETAIL_PALETTE.discount_badge_bg
+  const price_badge_color = redFamily?.hex ?? (contrastRatio(readableText(accentHex), accentHex) >= 4.5 ? accentHex : primaryHex)
+  const discount_badge_bg = greenFamily?.hex ?? primaryHex
 
-  const footer_bg = ensureDarkEnough(primaryHex)
+  const surfaceHex = richSurface(primaryHex)
+  const footer_bg = ensureDarkEnough(surfaceHex)
   const footer_text_color = ensureContrast("#FFFFFF", footer_bg, 4.5)
-  const grid_bg = lighten(primaryHex, 0.9)
+  const grid_bg = surfaceHex
   const card_bg = "#FFFFFF"
 
   const palette: TemplateStyle = {
@@ -117,8 +177,10 @@ export function mapSwatchesToPalette(swatches: Swatch[], options: RoleOptions = 
     accent_color: accentHex,
     price_badge_color,
     discount_badge_bg,
+    date_badge_color: accentHex,
     grid_border_color: accentHex,
     grid_bg,
+    product_area_background_color: grid_bg,
     card_bg,
     footer_bg,
     footer_text_color,

@@ -78,6 +78,41 @@ describe("quick grid layout generation", () => {
     }
   })
 
+  it("keeps the requested quick layouts in-bounds and non-overlapping at 15 products", () => {
+    const requested: QuickGridLayoutId[] = [
+      "uniform-grid",
+      "railroad",
+      "hero-top-left",
+      "twin-peaks",
+      "banner-breaker",
+      "mosaic",
+      "center-stage",
+    ]
+    const EPS = 0.005
+    for (const id of requested) {
+      const cells = getQuickGridLayout(id, 15).cells
+      // No negative positions and nothing overflowing the [0,1] grid bounds.
+      for (const cell of cells) {
+        expect(cell.x, `${id} x>=0`).toBeGreaterThanOrEqual(-EPS)
+        expect(cell.y, `${id} y>=0`).toBeGreaterThanOrEqual(-EPS)
+        expect(cell.x + cell.w, `${id} x+w<=1`).toBeLessThanOrEqual(1 + EPS)
+        expect(cell.y + cell.h, `${id} y+h<=1`).toBeLessThanOrEqual(1 + EPS)
+        expect(cell.w, `${id} w>0`).toBeGreaterThan(0)
+        expect(cell.h, `${id} h>0`).toBeGreaterThan(0)
+      }
+      // No two product cards overlap (shared edges within EPS are fine).
+      for (let i = 0; i < cells.length; i += 1) {
+        for (let j = i + 1; j < cells.length; j += 1) {
+          const a = cells[i]
+          const b = cells[j]
+          const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)
+          const overlapY = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)
+          expect(overlapX > EPS && overlapY > EPS, `${id} slots ${a.slot_index} & ${b.slot_index} overlap`).toBe(false)
+        }
+      }
+    }
+  })
+
   it("can normalize older saved quick layouts that only occupy the upper rows", () => {
     const staleLayout = {
       mode: "quick_layout" as const,

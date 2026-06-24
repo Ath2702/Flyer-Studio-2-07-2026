@@ -137,7 +137,9 @@ export function StoreEditor() {
       <Card className="gap-3 rounded-lg p-4">
         <Toggle label="Footer visible" checked={true} onChange={() => undefined} />
         <Toggle label="Social icons visible" checked={Boolean(zones?.footer.socialIconsVisible)} onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, socialIconsVisible: checked } }))} />
-        <Toggle label="QR / Google Maps placeholder visible" checked={Boolean(zones?.footer.qrVisible)} onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, qrVisible: checked } }))} />
+        {/* The "QR / Google Maps placeholder visible" toggle was removed from the editor.
+            The footer.qrVisible field is kept (defaults false; old flyers don't crash) and
+            FooterZone still respects it, but it is no longer surfaced as a control. */}
         <Button type="button" onClick={() => saveStoreProfile(draft)}>
           Save store settings
         </Button>

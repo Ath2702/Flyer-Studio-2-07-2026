@@ -15,6 +15,8 @@ export * from "./wrapper"
 
 export interface BuildPaletteOptions extends ExtractOptions, RoleOptions {
   source?: PaletteWrapper["palette_source"]
+  imageHash?: string
+  generatedAt?: string
 }
 
 export function buildPaletteFromPixels(pixels: ArrayLike<number>, options: BuildPaletteOptions = {}): PaletteWrapper {
@@ -25,7 +27,9 @@ export function buildPaletteFromPixels(pixels: ArrayLike<number>, options: Build
     extracted_colors: swatches.map((s) => s.hex),
     confidence_score,
     warnings,
-    source: options.source ?? "auto_v1",
+    source: options.source ?? "hero-auto",
+    generatedAt: options.generatedAt,
+    imageHash: options.imageHash,
   })
 }
 

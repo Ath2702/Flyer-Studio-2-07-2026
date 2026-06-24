@@ -1,5 +1,7 @@
 "use client"
 
+import { useState } from "react"
+
 import { ColorField } from "@/components/editor/controls/ColorField"
 import { LanguageSwitcher } from "@/components/editor/LanguageSwitcher"
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
@@ -9,10 +11,19 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { useEditorStore } from "@/lib/editor-store"
-import { DEFAULT_DATE_CONTAINER_SETTINGS, normalizeDateContainerSettings } from "@/lib/hero-date"
+import {
+  DEFAULT_DATE_CONTAINER_SETTINGS,
+  normalizeDateContainerSettings,
+  resolveDateBadgeText,
+  resolvePresetRange,
+  toISODate,
+} from "@/lib/hero-date"
 import { resolveCopy, useLang } from "@/lib/i18n"
 import { getTemplateBySlug, sampleTemplates } from "@/lib/sample-templates"
-import type { FlyerZones } from "@/lib/types"
+import type { DateContainerSettings, FlyerZones } from "@/lib/types"
+
+// Quick selector value that flattens preset + range into one control.
+type DateTypeOption = "today" | "weekend" | "week" | "range"
 
 type HeroTextStylePatch = Pick<FlyerZones["hero"], "textFontFamily" | "textFontWeight" | "textLetterSpacing" | "textShadow">
 
@@ -39,6 +50,7 @@ export function TextEditor() {
   const fontWeight = zones?.hero.textFontWeight ?? "900"
   const letterSpacing = zones?.hero.textLetterSpacing ?? 0
   const shadow = zones?.hero.textShadow ?? true
+  const [advancedDateOpen, setAdvancedDateOpen] = useState(false)
 
   function copyValue(key: "hero.headline" | "hero.subheadline" | "hero.offerDate", fallback: string) {
     const overrideKey = `${lang}:${key}`
@@ -107,6 +119,30 @@ export function TextEditor() {
     })
   }
 
+  // Commit structured date controls, keeping the rendered `text` in sync so old
+  // flyers and export (which read `text`) stay correct.
+  function commitDate(patch: Partial<DateContainerSettings>) {
+    const next = { ...dateContainer, ...patch }
+    updateDateContainer({ ...patch, text: resolveDateBadgeText(next) })
+  }
+
+  function selectDateType(type: DateTypeOption) {
+    if (type === "range") {
+      const today = new Date()
+      const weekLater = new Date()
+      weekLater.setDate(today.getDate() + 6)
+      commitDate({
+        mode: "range",
+        start_date: dateContainer.start_date ?? toISODate(today),
+        end_date: dateContainer.end_date ?? toISODate(weekLater),
+        text_override: "",
+      })
+      return
+    }
+    const range = resolvePresetRange(type)
+    commitDate({ mode: "preset", preset: type, start_date: range.start, end_date: range.end, text_override: "" })
+  }
+
   function resetTemplateCopy() {
     updateZones((oldZones) => {
       const nextOverrides = { ...oldZones.copyOverrides }
@@ -149,15 +185,79 @@ export function TextEditor() {
         <Toggle label="Date badge" checked={dateContainer.enabled} onChange={(enabled) => updateDateContainer({ enabled })} />
         {dateContainer.enabled ? (
           <>
-            <label className="grid gap-2 text-sm font-medium">
-              Date text
-              <Input
-                aria-label="Date text"
-                placeholder="e.g. Valid till Sunday"
-                value={dateContainer.text}
-                onChange={(event) => updateDateContainer({ text: event.target.value })}
+            <div className="grid gap-2">
+              <SegmentedToggle<DateTypeOption>
+                label="Date range"
+                value={
+                  (dateContainer.mode === "range"
+                    ? "range"
+                    : dateContainer.mode === "preset"
+                      ? dateContainer.preset ?? "week"
+                      : "custom") as DateTypeOption
+                }
+                options={[
+                  { label: "Today", value: "today" },
+                  { label: "Weekend", value: "weekend" },
+                  { label: "This week", value: "week" },
+                  { label: "Custom", value: "range" },
+                ]}
+                testIdPrefix="date-type"
+                onChange={selectDateType}
               />
-            </label>
+              {dateContainer.mode === "range" ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="grid gap-1 text-xs font-semibold">
+                    Start date
+                    <Input
+                      type="date"
+                      aria-label="Start date"
+                      value={dateContainer.start_date ?? ""}
+                      onChange={(event) => commitDate({ mode: "range", start_date: event.target.value, text_override: "" })}
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-semibold">
+                    End date
+                    <Input
+                      type="date"
+                      aria-label="End date"
+                      value={dateContainer.end_date ?? ""}
+                      onChange={(event) => commitDate({ mode: "range", end_date: event.target.value, text_override: "" })}
+                    />
+                  </label>
+                </div>
+              ) : null}
+              <div
+                data-testid="date-badge-preview"
+                className="rounded-lg border bg-muted/30 px-3 py-2 text-xs font-semibold text-muted-foreground"
+              >
+                Shows: <span className="text-foreground">{resolveDateBadgeText(dateContainer) || "—"}</span>
+              </div>
+            </div>
+
+            <div className="grid gap-2 rounded-lg border border-dashed p-3">
+              <button
+                type="button"
+                className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-muted-foreground"
+                aria-expanded={advancedDateOpen}
+                onClick={() => setAdvancedDateOpen((open) => !open)}
+              >
+                Advanced custom label
+                <span>{advancedDateOpen ? "Hide" : "Edit"}</span>
+              </button>
+              {advancedDateOpen ? (
+                <label className="grid gap-1 text-sm font-medium">
+                  <Input
+                    aria-label="Custom date label"
+                    placeholder="e.g. Valid till Sunday"
+                    value={dateContainer.text_override ?? (dateContainer.mode ? "" : dateContainer.text)}
+                    onChange={(event) => commitDate({ mode: "custom", text_override: event.target.value })}
+                  />
+                  <span className="text-[11px] font-normal text-muted-foreground">
+                    Overrides the generated date. Leave empty to use the range above.
+                  </span>
+                </label>
+              ) : null}
+            </div>
             <div className="grid gap-4 rounded-lg border p-3">
               <SegmentedToggle
                 label="Date position"
@@ -171,8 +271,23 @@ export function TextEditor() {
                 testIdPrefix="date-position"
                 onChange={(position) => updateDateContainer({ position })}
               />
-              <ColorField label="Background color" value={dateContainer.background_color} onChange={(background_color) => updateDateContainer({ background_color })} />
-              <ColorField label="Text color" value={dateContainer.text_color} onChange={(text_color) => updateDateContainer({ text_color })} />
+              <div className="grid gap-2">
+                <ColorField label="Background color" value={dateContainer.background_color} onChange={(background_color) => updateDateContainer({ background_color, background_color_override: true })} />
+                <ColorField label="Text color" value={dateContainer.text_color} onChange={(text_color) => updateDateContainer({ text_color, text_color_override: true })} />
+                {dateContainer.background_color_override || dateContainer.text_color_override ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 justify-self-start px-2 text-[11px]"
+                    onClick={() => updateDateContainer({ background_color_override: false, text_color_override: false })}
+                  >
+                    Use template colors
+                  </Button>
+                ) : (
+                  <span className="text-[11px] font-normal text-muted-foreground">Colors follow the flyer palette until you change them.</span>
+                )}
+              </div>
               <LabeledSlider
                 label="Radius"
                 min={0}

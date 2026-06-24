@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { consumeCredit } from "@/lib/credits"
 import { MARATHI_CTA } from "@/lib/marathi-copy-bank"
+import { buildPaletteWrapper } from "@/lib/palette/wrapper"
 import { fetchWithTimeout } from "@/lib/server/fetch-timeout"
 import { getServerSupabase } from "@/lib/supabase/server"
+import { normalizeTemplatePalette } from "@/lib/template-palette"
 import type { Lang, TemplateCopyBlock } from "@/lib/types"
 
 export const runtime = "edge"
@@ -326,6 +328,19 @@ The colors should match the theme's vibe. The hero_image_prompt should be vivid,
   }
 
   const defaultCopy = buildDefaultCopy(blueprint, includeMarathi)
+  const fallbackStyle = normalizeTemplatePalette({
+    primary_color: blueprint.primary_color,
+    accent_color: blueprint.accent_color,
+    price_badge_color: blueprint.primary_color,
+    discount_badge_bg: blueprint.primary_color,
+    grid_border_color: blueprint.accent_color,
+    grid_bg: blueprint.primary_color,
+    product_area_background_color: blueprint.primary_color,
+    card_bg: "#FFFFFF",
+    footer_bg: blueprint.primary_color,
+    footer_text_color: "#FFFFFF",
+    footer_accent_color: blueprint.accent_color,
+  })
 
   return NextResponse.json({
     ...blueprint,
@@ -337,5 +352,11 @@ The colors should match the theme's vibe. The hero_image_prompt should be vivid,
       primary: blueprint.primary_color,
       accent: blueprint.accent_color,
     },
+    style_json: buildPaletteWrapper({
+      palette: fallbackStyle,
+      source: "fallback",
+      confidence_score: 0.35,
+      warnings: ["hero-image-analysis-pending"],
+    }),
   })
 }

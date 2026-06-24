@@ -19,6 +19,7 @@ interface ProductCardProps {
   language: Lang
   badgeStyle: "standard_retail" | "classic_price_badge" | "red-left" | "red-floating" | "boxed" | "pill"
   badgeColor: string
+  priceBadgeText?: string
   mrpBadgeColor?: string
   discountBadgeBg?: string
   borderColor?: string
@@ -87,6 +88,7 @@ function ProductCardComponent({
   unit,
   language,
   badgeColor,
+  priceBadgeText = "#FFFFFF",
   mrpBadgeColor = MRP_BADGE_BG,
   discountBadgeBg = "#15803D",
   borderColor = "rgba(4, 120, 87, 0.2)",
@@ -211,8 +213,8 @@ function ProductCardComponent({
 
     const priceContent = hasSalePrice ? (
       <div
-        className="inline-flex flex-col items-start text-white"
-        style={{ background: priceBg, borderRadius: priceRadius, padding: "2px 5px", minWidth: 44, boxShadow: "0 2px 6px rgba(0,0,0,0.13)" }}
+        className="inline-flex flex-col items-start"
+        style={{ background: priceBg, color: priceBadgeText, borderRadius: priceRadius, padding: "2px 5px", minWidth: 44, boxShadow: "0 2px 6px rgba(0,0,0,0.13)" }}
       >
         <span data-testid="price" className="whitespace-nowrap font-black leading-none" style={{ fontSize: priceFontSize }}>
           {formatInr(sale_price)}
@@ -227,8 +229,8 @@ function ProductCardComponent({
       // Editor-only placeholder price block. Exports hide [data-editor-only].
       <div
         data-editor-only="true"
-        className="inline-flex items-start font-black leading-none text-white"
-        style={{ background: priceBg, borderRadius: priceRadius, padding: "2px 5px", minWidth: 44, boxShadow: "0 2px 6px rgba(0,0,0,0.13)", fontSize: priceFontSize }}
+        className="inline-flex items-start font-black leading-none"
+        style={{ background: priceBg, color: priceBadgeText, borderRadius: priceRadius, padding: "2px 5px", minWidth: 44, boxShadow: "0 2px 6px rgba(0,0,0,0.13)", fontSize: priceFontSize }}
       >
         ₹—
       </div>
@@ -346,6 +348,7 @@ function areProductCardPropsEqual(prev: ProductCardProps, next: ProductCardProps
     prev.language === next.language &&
     prev.badgeStyle === next.badgeStyle &&
     prev.badgeColor === next.badgeColor &&
+    prev.priceBadgeText === next.priceBadgeText &&
     prev.mrpBadgeColor === next.mrpBadgeColor &&
     prev.discountBadgeBg === next.discountBadgeBg &&
     prev.borderColor === next.borderColor &&

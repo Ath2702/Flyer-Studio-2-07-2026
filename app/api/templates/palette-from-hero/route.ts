@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { buildPaletteFromPixels } from "@/lib/palette"
 import { buildPaletteWrapper, isPaletteWrapper, type PaletteWrapper } from "@/lib/palette/wrapper"
+import { normalizeTemplatePalette } from "@/lib/template-palette"
 import { isTemplateAdmin } from "@/lib/server/admin"
 import { getClientIp, rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
@@ -19,6 +20,9 @@ type ExtractBody = {
   pixels?: unknown
   bits?: unknown
   variant?: unknown
+  width?: unknown
+  height?: unknown
+  imageHash?: unknown
   geminiReview?: unknown
 }
 
@@ -32,6 +36,31 @@ function isNumberArray(value: unknown): value is number[] {
   return Array.isArray(value) && value.length > 0 && value.length % 4 === 0
 }
 
+function numberOption(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined
+}
+
+function stringOption(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined
+}
+
+function normalizeIncomingWrapper(value: unknown): PaletteWrapper | null {
+  if (!isPaletteWrapper(value)) return null
+  const record = value as Partial<PaletteWrapper> & Record<string, unknown>
+  return buildPaletteWrapper({
+    palette: normalizeTemplatePalette(record),
+    palette_custom: record.palette_custom,
+    extracted_colors: Array.isArray(record.extracted_colors) ? record.extracted_colors.map(String) : [],
+    confidence_score: typeof record.confidence_score === "number" ? record.confidence_score : 0,
+    warnings: Array.isArray(record.warnings) ? record.warnings.map(String) : [],
+    source: record.palette_source === "hero-auto" || record.palette_source === "fallback" || record.palette_source === "manual"
+      ? record.palette_source
+      : "manual",
+    generatedAt: stringOption(record.palette_last_generated),
+    imageHash: stringOption(record.palette_image_hash),
+  })
+}
+
 async function handleExtract(body: ExtractBody) {
   if (!isNumberArray(body.pixels)) {
     return NextResponse.json({ error: "pixels must be a non-empty RGBA array (length divisible by 4)" }, { status: 400 })
@@ -40,10 +69,13 @@ async function handleExtract(body: ExtractBody) {
     return NextResponse.json({ error: "pixels payload too large; downsample the hero first" }, { status: 413 })
   }
 
-  const bits = typeof body.bits === "number" ? body.bits : undefined
-  const variant = typeof body.variant === "number" ? body.variant : 0
+  const bits = numberOption(body.bits)
+  const variant = numberOption(body.variant) ?? 0
+  const width = numberOption(body.width)
+  const height = numberOption(body.height)
+  const imageHash = stringOption(body.imageHash)
 
-  let wrapper: PaletteWrapper = buildPaletteFromPixels(body.pixels, { bits, variant })
+  let wrapper: PaletteWrapper = buildPaletteFromPixels(body.pixels, { bits, variant, width, height, imageHash })
 
   if (body.geminiReview === true) {
     // Lazy import so the deterministic path (and the build) never depends on it.
@@ -51,10 +83,12 @@ async function handleExtract(body: ExtractBody) {
     const reviewed = await reviewPaletteWithGemini(wrapper)
     wrapper = buildPaletteWrapper({
       palette: reviewed.palette,
+      palette_custom: wrapper.palette_custom,
       extracted_colors: wrapper.extracted_colors,
       confidence_score: wrapper.confidence_score,
-      warnings: [...wrapper.warnings, ...reviewed.warnings],
-      source: reviewed.changed ? "auto_v1_gemini" : "auto_v1",
+      warnings: [...wrapper.warnings, ...reviewed.warnings, ...(reviewed.changed ? ["gemini-reviewed"] : [])],
+      source: "hero-auto",
+      imageHash: wrapper.palette_image_hash,
     })
   }
 
@@ -64,7 +98,8 @@ async function handleExtract(body: ExtractBody) {
 async function handleSaveDefault(body: SaveBody) {
   const slug = typeof body.templateSlug === "string" ? body.templateSlug.trim() : ""
   if (!slug) return NextResponse.json({ error: "templateSlug is required" }, { status: 400 })
-  if (!isPaletteWrapper(body.wrapper)) {
+  const normalizedWrapper = normalizeIncomingWrapper(body.wrapper)
+  if (!normalizedWrapper) {
     return NextResponse.json({ error: "wrapper (with a palette) is required" }, { status: 400 })
   }
 
@@ -79,10 +114,7 @@ async function handleSaveDefault(body: SaveBody) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 })
   }
 
-  const wrapper: PaletteWrapper = {
-    ...body.wrapper,
-    palette_source: body.wrapper.palette_source ?? "template_default",
-  }
+  const wrapper: PaletteWrapper = normalizedWrapper
 
   const { error } = await supabase
     .from("templates")

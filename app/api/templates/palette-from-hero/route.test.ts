@@ -46,11 +46,14 @@ describe("POST /api/templates/palette-from-hero", () => {
     const res = await post(body)
     expect(res.status).toBe(200)
     const { wrapper } = (await res.json()) as { wrapper: Record<string, unknown> }
-    expect(wrapper.palette_source).toBe("auto_v1")
+    expect(wrapper.palette_source).toBe("hero-auto")
+    expect(wrapper.palette_last_generated).toEqual(expect.any(String))
     expect(wrapper).toHaveProperty("extracted_colors")
     expect(wrapper).toHaveProperty("confidence_score")
     expect(wrapper).toHaveProperty("warnings")
+    expect(wrapper).toHaveProperty("palette_custom")
     expect((wrapper.palette as { primary_color: string }).primary_color).toBe("#166534")
+    expect((wrapper.palette_custom as { gridBackground: string }).gridBackground).toMatch(/^#[0-9A-F]{6}$/)
   })
 
   it("rejects a non-RGBA pixels array", async () => {
@@ -90,9 +93,43 @@ describe("POST /api/templates/palette-from-hero", () => {
     const prev = process.env.TEMPLATE_ADMIN_USER_IDS
     process.env.TEMPLATE_ADMIN_USER_IDS = "u1"
     try {
-      const res = await post({ mode: "save_default", templateSlug: "weekend-big-deals", wrapper: { palette: { primary_color: "#166534" } } })
+      const res = await post({
+        mode: "save_default",
+        templateSlug: "weekend-big-deals",
+        wrapper: {
+          palette_source: "hero-auto",
+          palette_last_generated: "2026-06-23T00:00:00.000Z",
+          palette_custom: {
+            heroDominant: "#166534",
+            heroBackground: "#DCFCE7",
+            heroSecondary: "#14532D",
+            accent: "#FACC15",
+            gridBackground: "#0F4825",
+            gridGutter: "#0B3B1E",
+            gridBorder: "#84CC16",
+            footerBackground: "#14532D",
+            footerText: "#FFFFFF",
+            footerAccent: "#BEF264",
+            priceBadgeBackground: "#166534",
+            priceBadgeText: "#FFFFFF",
+            dateBadgeBackground: "#FACC15",
+            dateBadgeText: "#422006",
+            cardBackground: "#FFFFFF",
+            cardBorder: "#BBF7D0",
+          },
+          palette: { primary_color: "#166534" },
+        },
+      })
       expect(res.status).toBe(200)
       expect(supabaseMocks.update).toHaveBeenCalledTimes(1)
+      expect(supabaseMocks.update).toHaveBeenCalledWith({
+        style_json: expect.objectContaining({
+          palette_source: "hero-auto",
+          palette_custom: expect.objectContaining({
+            gridBackground: "#0F4825",
+          }),
+        }),
+      })
       expect(supabaseMocks.eq).toHaveBeenCalledWith("slug", "weekend-big-deals")
     } finally {
       process.env.TEMPLATE_ADMIN_USER_IDS = prev

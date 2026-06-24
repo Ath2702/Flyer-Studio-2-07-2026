@@ -7,7 +7,7 @@ import { assembleAIFlyer } from "@/lib/ai-lab/assemble-flyer"
 import type { AILabGenerationResult, AILabInputs } from "@/lib/ai-lab/types"
 import type { BasketWithItems } from "@/lib/baskets"
 import { useEditorStore } from "@/lib/editor-store"
-import { BROKEN_TEMPLATE_IMAGE_URLS_KEY, sampleTemplates, SUPABASE_TEMPLATES_CACHE_KEY } from "@/lib/sample-templates"
+import { AI_TEMPLATES_KEY, BROKEN_TEMPLATE_IMAGE_URLS_KEY, sampleTemplates, SUPABASE_TEMPLATES_CACHE_KEY } from "@/lib/sample-templates"
 import { saveStoreProfile, STORE_PROFILE_KEY, type StoreProfile } from "@/lib/store-profile"
 import { resolveHeroFallbackUrl } from "@/lib/template-assets"
 
@@ -210,6 +210,128 @@ describe("HeroZone", () => {
     expect(queryByTestId("hero-headline")).toBeNull()
     expect(queryByTestId("hero-subheadline")).toBeNull()
     expect(queryByTestId("hero-offer-date")).toBeNull()
+  })
+
+  it("renders the date badge from the resolved saved flyer palette", () => {
+    localStorage.setItem(
+      AI_TEMPLATES_KEY,
+      JSON.stringify([
+        {
+          slug: "auto-date-palette",
+          name: "Auto Date Palette",
+          description: "Saved palette test template.",
+          hero_image_url: "/templates/hero/weekend-big-deals.png",
+          style_json: {
+            palette_source: "hero-auto",
+            palette_last_generated: "2026-06-23T00:00:00.000Z",
+            palette_custom: {
+              heroDominant: "#0F766E",
+              heroBackground: "#CCFBF1",
+              heroSecondary: "#0E7490",
+              accent: "#22C55E",
+              gridBackground: "#0B534D",
+              gridGutter: "#083F3A",
+              gridBorder: "#22C55E",
+              footerBackground: "#0E7490",
+              footerText: "#FFFFFF",
+              footerAccent: "#6FD996",
+              priceBadgeBackground: "#0F766E",
+              priceBadgeText: "#FFFFFF",
+              dateBadgeBackground: "#22C55E",
+              dateBadgeText: "#052E16",
+              cardBackground: "#F0FDFA",
+              cardBorder: "#99F6E4",
+            },
+          },
+        },
+      ])
+    )
+    const zones = localWeekendZones()
+    zones.templateSlug = "auto-date-palette"
+    zones.hero.hero_mode = "editable_overlay"
+    zones.hero.show_date_badge = true
+    zones.hero.dateBadgeVisible = true
+    zones.hero.offerDate = "Valid today"
+    zones.hero.date_container = {
+      enabled: true,
+      text: "Valid today",
+      position: "bottom-center",
+      background_color: "#ED1648",
+      text_color: "#FFFFFF",
+      radius: 999,
+      opacity: 1,
+      font_size: 16,
+    }
+    useEditorStore.getState().init("saved-palette-date-badge-test", zones)
+
+    render(createElement(HeroZone))
+
+    expect(screen.getByTestId("hero-offer-date")).toHaveStyle({
+      background: "#22C55E",
+      color: "#052E16",
+    })
+  })
+
+  it("lets an explicit date badge color override beat the resolved palette", () => {
+    localStorage.setItem(
+      AI_TEMPLATES_KEY,
+      JSON.stringify([
+        {
+          slug: "auto-date-palette-override",
+          name: "Auto Date Palette Override",
+          description: "Saved palette override test template.",
+          hero_image_url: "/templates/hero/weekend-big-deals.png",
+          style_json: {
+            palette_source: "hero-auto",
+            palette_last_generated: "2026-06-23T00:00:00.000Z",
+            palette_custom: {
+              heroDominant: "#0F766E",
+              heroBackground: "#CCFBF1",
+              heroSecondary: "#0E7490",
+              accent: "#22C55E",
+              gridBackground: "#0B534D",
+              gridGutter: "#083F3A",
+              gridBorder: "#22C55E",
+              footerBackground: "#0E7490",
+              footerText: "#FFFFFF",
+              footerAccent: "#6FD996",
+              priceBadgeBackground: "#0F766E",
+              priceBadgeText: "#FFFFFF",
+              dateBadgeBackground: "#22C55E",
+              dateBadgeText: "#052E16",
+              cardBackground: "#F0FDFA",
+              cardBorder: "#99F6E4",
+            },
+          },
+        },
+      ])
+    )
+    const zones = localWeekendZones()
+    zones.templateSlug = "auto-date-palette-override"
+    zones.hero.hero_mode = "editable_overlay"
+    zones.hero.show_date_badge = true
+    zones.hero.dateBadgeVisible = true
+    zones.hero.offerDate = "Valid today"
+    zones.hero.date_container = {
+      enabled: true,
+      text: "Valid today",
+      position: "bottom-center",
+      background_color: "#ED1648",
+      text_color: "#FFFFFF",
+      radius: 999,
+      opacity: 1,
+      font_size: 16,
+      background_color_override: true,
+      text_color_override: true,
+    }
+    useEditorStore.getState().init("saved-palette-date-badge-override-test", zones)
+
+    render(createElement(HeroZone))
+
+    expect(screen.getByTestId("hero-offer-date")).toHaveStyle({
+      background: "#ED1648",
+      color: "#FFFFFF",
+    })
   })
 
   it("does not render duplicate app text over an assembled AI designed hero", () => {

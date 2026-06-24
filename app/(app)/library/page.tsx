@@ -170,9 +170,11 @@ export default function LibraryPage() {
   const inputRef = useRef<HTMLInputElement>(null)
   const dragDepth = useRef(0)
   const bankRequestSeq = useRef(0)
-  const [tab, setTab] = useState<LibraryTab>("popular")
+  const [tab, setTab] = useState<LibraryTab>("all")
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all")
   const [displayMode, setDisplayMode] = useState<DisplayMode>("compact")
+  // Keep the quick-category row to a few important chips; the rest collapse behind "More".
+  const [showAllCategories, setShowAllCategories] = useState(false)
   const [brandPriority, setBrandPriority] = useState<BrandPriorityFilter>("branded-first")
   const [search, setSearch] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
@@ -380,11 +382,18 @@ export default function LibraryPage() {
     })
   }, [bankItems, uploadItems, effectiveSource, tab, debouncedSearch, isSearchMode, categoryFilter, brandFilter, brandPriority])
 
+  const popularSourceItems = useMemo(
+    () => (effectiveSource === "system" ? bankItems : effectiveSource === "upload" ? uploadItems : [...uploadItems, ...bankItems]),
+    [bankItems, effectiveSource, uploadItems]
+  )
+  const popularCount = useMemo(
+    () => buildPopularImageBank([...uploadItems, ...bankItems]).reduce((count, group) => count + group.items.length, 0),
+    [bankItems, uploadItems]
+  )
   const popularGroups = useMemo(() => {
     if (tab !== "popular" || isSearchMode || categoryFilter !== ALL || brandFilter !== ALL) return []
-    const items: LibraryItem[] = effectiveSource === "system" ? bankItems : effectiveSource === "upload" ? uploadItems : [...uploadItems, ...bankItems]
-    return buildPopularImageBank(items)
-  }, [tab, isSearchMode, categoryFilter, brandFilter, effectiveSource, bankItems, uploadItems])
+    return buildPopularImageBank(popularSourceItems)
+  }, [tab, isSearchMode, categoryFilter, brandFilter, popularSourceItems])
 
   const needsDetailsItems = useMemo(
     () => sortImageBankResults(uploadItems.filter((item) => item.local && needsDetails(item.local)), debouncedSearch, { brandPriority }),
@@ -399,14 +408,23 @@ export default function LibraryPage() {
 
   function clearFilters() {
     setSearch("")
+    setTab("all")
     setCategoryFilter(ALL)
     setBrandFilter(ALL)
     setSourceFilter("all")
     setBrandPriority("branded-first")
   }
 
+  function handleSearchChange(value: string) {
+    setSearch(value)
+    if (!value.trim() && search.trim() && tab === "popular") {
+      setTab("all")
+      setSourceFilter("all")
+    }
+  }
+
   function tabCount(id: LibraryTab) {
-    if (id === "popular") return visibleItems.length
+    if (id === "popular") return popularCount
     if (id === "all") return uploads.length + (bankFiltered ? bankCount : bankTotal || bankCount)
     if (id === "system") return bankFiltered ? bankCount : bankTotal || bankCount
     if (id === "uploads") return uploads.length
@@ -465,8 +483,8 @@ export default function LibraryPage() {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black tracking-normal text-foreground">Image Library</h1>
-          <p className="text-sm text-muted-foreground">Search ready-to-use FMCG product images for flyers.</p>
+          <h1 className="text-xl font-black tracking-tight text-foreground">Image Library</h1>
+          <p className="text-xs text-muted-foreground">Search ready-to-use FMCG product images for flyers.</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button
@@ -501,7 +519,7 @@ export default function LibraryPage() {
             <Input
               placeholder="Search biscuits, Tata Tea, surf, atta 5kg..."
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => handleSearchChange(event.target.value)}
               className="h-10 border-0 px-0 shadow-none focus-visible:ring-0"
             />
           </div>
@@ -580,6 +598,7 @@ export default function LibraryPage() {
             onClick={() => {
               setTab("popular")
               setCategoryFilter(ALL)
+              setSourceFilter("all")
             }}
             className={cn(
               "shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition",
@@ -590,7 +609,7 @@ export default function LibraryPage() {
           >
             Popular
           </button>
-          {PRIMARY_CATEGORIES.map((group) => {
+          {(showAllCategories ? PRIMARY_CATEGORIES : PRIMARY_CATEGORIES.slice(0, 5)).map((group) => {
             const active = categoryFilter !== ALL && matchesCategoryOption(categoryFilter, group.terms)
             return (
               <button
@@ -606,6 +625,16 @@ export default function LibraryPage() {
               </button>
             )
           })}
+          {PRIMARY_CATEGORIES.length > 5 ? (
+            <button
+              type="button"
+              onClick={() => setShowAllCategories((value) => !value)}
+              className="shrink-0 rounded-full border bg-card px-3 py-1 text-xs font-bold text-foreground transition hover:border-[#ED1648]"
+              aria-expanded={showAllCategories}
+            >
+              {showAllCategories ? "Less" : "More"}
+            </button>
+          ) : null}
           {moreCategoryOptions.length ? (
             <label className="relative shrink-0">
               <span className="sr-only">More Categories</span>
@@ -638,7 +667,7 @@ export default function LibraryPage() {
 
       <div className="flex flex-wrap items-center gap-1 border-b">
         {TABS.map((item) => {
-          const label = item.id === "popular" && isSearchMode && tab === "popular" ? "Search Results" : item.label
+          const label = item.id === tab && (item.id === "popular" || item.id === "all") && isSearchMode ? "Search Results" : item.label
           return (
             <button
               key={item.id}
@@ -673,7 +702,7 @@ export default function LibraryPage() {
             variant="outline"
             size="sm"
             onClick={() => setBankRetryKey((value) => value + 1)}
-            className="h-8 border-amber-300 bg-white text-amber-950 hover:bg-amber-100"
+            className="h-8 border-amber-300 bg-amber-100 text-amber-950 hover:bg-amber-200"
           >
             <RefreshCw className="size-3.5" aria-hidden /> Retry
           </Button>
@@ -812,7 +841,7 @@ const LibraryImageCard = memo(function LibraryImageCard({
     >
       <div
         className={cn(
-          "relative overflow-hidden rounded-t-[8px] bg-[repeating-conic-gradient(#f4f4f5_0%_25%,#ffffff_0%_50%)] bg-[length:14px_14px]",
+          "relative overflow-hidden rounded-t-[8px] bg-[repeating-conic-gradient(#f4f4f5_0%_25%,#ffffff_0%_50%)] bg-[length:14px_14px] dark:bg-[repeating-conic-gradient(#27272a_0%_25%,#18181b_0%_50%)]",
           displayMode === "compact" ? "h-[128px]" : "h-[176px]"
         )}
       >
@@ -823,8 +852,8 @@ const LibraryImageCard = memo(function LibraryImageCard({
             onToggleSelect(item)
           }}
           className={cn(
-            "absolute left-2 top-2 z-10 grid size-7 place-items-center rounded-[6px] border bg-white/95 shadow-sm transition",
-            selected ? "border-[#ED1648] bg-[#ED1648] text-white" : "border-slate-200 text-muted-foreground hover:border-[#ED1648]"
+            "absolute left-2 top-2 z-10 grid size-7 place-items-center rounded-[6px] border bg-background/90 shadow-sm transition",
+            selected ? "border-[#ED1648] bg-[#ED1648] text-white" : "border-border text-muted-foreground hover:border-[#ED1648]"
           )}
           aria-label={selected ? `Deselect ${item.display_name}` : `Select ${item.display_name}`}
           aria-pressed={selected}
@@ -914,8 +943,8 @@ function SelectedBasketBar({
   onClear: () => void
 }) {
   return (
-    <div className="fixed bottom-4 left-1/2 z-40 flex w-[min(620px,calc(100vw-24px))] -translate-x-1/2 items-center justify-between gap-3 rounded-[8px] border bg-white px-4 py-3 shadow-xl">
-      <div className="min-w-0 text-sm font-bold text-[#2D3340]">
+    <div className="fixed bottom-4 left-1/2 z-40 flex w-[min(620px,calc(100vw-24px))] -translate-x-1/2 items-center justify-between gap-3 rounded-[8px] border border-border bg-card px-4 py-3 shadow-xl">
+      <div className="min-w-0 text-sm font-bold text-foreground">
         {count} product{count === 1 ? "" : "s"} selected
       </div>
       <div className="flex shrink-0 items-center gap-2">
@@ -1025,10 +1054,10 @@ function LibraryAddToBasketDialog({
           <DialogTitle>Add products to basket</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3">
-          <label className="grid gap-1 text-sm font-semibold text-[#2D3340]">
+          <label className="grid gap-1 text-sm font-semibold text-foreground">
             Choose basket
             <select
-              className="h-10 rounded-[8px] border bg-white px-3 text-sm font-medium"
+              className="h-10 rounded-[8px] border border-input bg-background px-3 text-sm font-medium text-foreground"
               value={selectedBasketId}
               onChange={(event) => setSelectedBasketId(event.target.value)}
               disabled={loading}

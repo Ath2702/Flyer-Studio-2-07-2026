@@ -105,7 +105,7 @@ const MANUAL_PALETTES: Record<string, TemplateStyle> = {
 // ({ palette_source, extracted_colors, palette, confidence_score, warnings })
 // and always returns a complete flat palette with sane retail defaults.
 export function normalizeTemplatePalette(
-  value: PaletteWrapper | Partial<TemplateStyle> | null | undefined
+  value: PaletteWrapper | Partial<TemplateStyle> | Record<string, unknown> | null | undefined
 ): TemplateStyle {
   return {
     ...DEFAULT_RETAIL_PALETTE,

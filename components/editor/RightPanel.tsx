@@ -3,6 +3,7 @@
 import { useEffect } from "react"
 import dynamic from "next/dynamic"
 
+import { UniversalCanvasControls } from "@/components/editor/panels/UniversalCanvasControls"
 import { useEditorStore } from "@/lib/editor-store"
 import { cn } from "@/lib/utils"
 
@@ -21,6 +22,7 @@ const ExportPanel = dynamic(() => import("@/components/editor/panels/ExportPanel
 
 export function RightPanel({ className }: { className?: string }) {
   const activeTool = useEditorStore((state) => state.activeTool)
+  const showUniversalControls = activeTool !== "export"
 
   useEffect(() => {
     const warmPanels = () => {
@@ -65,6 +67,11 @@ export function RightPanel({ className }: { className?: string }) {
 
   return (
     <aside data-testid="right-panel" className={cn("h-full w-full overflow-x-hidden overflow-y-auto border-l bg-background lg:w-[clamp(340px,24vw,400px)]", className)}>
+      {showUniversalControls ? (
+        <div className="grid gap-4 p-4 pb-0">
+          <UniversalCanvasControls />
+        </div>
+      ) : null}
       {panel()}
     </aside>
   )

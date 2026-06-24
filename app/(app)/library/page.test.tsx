@@ -81,6 +81,15 @@ function searchUrls(fetchMock: ReturnType<typeof vi.fn>) {
     .map((url) => new URL(url, "https://example.test"))
 }
 
+function getLibraryTab(label: string) {
+  const tab = screen.getAllByRole("button").find((button) => {
+    const text = button.textContent?.replace(/\s+/g, " ").trim()
+    return text?.startsWith(label) && button.querySelector("span")
+  })
+  if (!tab) throw new Error(`Could not find Library tab: ${label}`)
+  return tab
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (reason?: unknown) => void
@@ -104,6 +113,39 @@ describe("Library page image-bank search", () => {
     vi.unstubAllGlobals()
     localStorage.clear()
     clearProductLibrarySearchCache()
+  })
+
+  it("opens on All Images with branded-first full-bank results", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "https://example.test")
+      if (url.pathname === "/api/image-bank/facets") {
+        return okJson({ categories: ["tea-coffee"], brands: ["Tata"], total: 5315 })
+      }
+      return okJson({
+        items: [
+          row({ id: "tata-tea", display_name: "Tata Tea Premium", brand: "Tata", category: "tea-coffee" }),
+          row({ id: "loose-tea", display_name: "Loose Tea", brand: null, category: "tea-coffee" }),
+        ],
+        count: 5315,
+      })
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    render(<LibraryPage />)
+
+    await waitFor(() => {
+      const latest = searchUrls(fetchMock).at(-1)
+      expect(latest?.searchParams.get("q")).toBeNull()
+      expect(latest?.searchParams.get("source")).toBe("system")
+      expect(latest?.searchParams.get("sort")).toBe("branded_first")
+      expect(latest?.searchParams.get("category")).toBeNull()
+      expect(latest?.searchParams.get("brand")).toBeNull()
+    })
+
+    expect(await screen.findByText("Tata Tea Premium")).toBeInTheDocument()
+    expect(screen.getByText("Loose Tea")).toBeInTheDocument()
+    expect(getLibraryTab("All Images").className).toContain("border-[#ED1648]")
+    expect(getLibraryTab("Popular").className).not.toContain("border-[#ED1648]")
   })
 
   it("runs typed searches against the system bank without keeping the Popular sort", async () => {
@@ -134,7 +176,7 @@ describe("Library page image-bank search", () => {
     })
   })
 
-  it("restores the Popular default request when the search query is cleared", async () => {
+  it("returns to All Images with branded-first results when the search query is cleared", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), "https://example.test")
       if (url.pathname === "/api/image-bank/facets") {
@@ -156,6 +198,9 @@ describe("Library page image-bank search", () => {
     render(<LibraryPage />)
     const searchInput = screen.getByPlaceholderText(/Search biscuits/i)
 
+    fireEvent.click(getLibraryTab("Popular"))
+    await waitFor(() => expect(searchUrls(fetchMock).at(-1)?.searchParams.get("sort")).toBe("popular"))
+
     fireEvent.change(searchInput, { target: { value: "DAHI" } })
     await flushDebounce()
     await waitFor(() => expect(searchUrls(fetchMock).at(-1)?.searchParams.get("q")).toBe("DAHI"))
@@ -167,7 +212,9 @@ describe("Library page image-bank search", () => {
       expect(screen.getByText("Tata Tea Premium")).toBeInTheDocument()
       expect(screen.queryByText("Amul Dahi Curd")).toBeNull()
       expect(screen.queryByRole("button", { name: /Search Results/i })).toBeNull()
+      expect(getLibraryTab("All Images").className).toContain("border-[#ED1648]")
     })
+    expect(getLibraryTab("Popular").className).not.toContain("border-[#ED1648]")
   })
 
   it("ignores stale search responses that resolve after a newer query", async () => {

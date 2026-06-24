@@ -195,7 +195,6 @@ export function GridEditor() {
   const [canUndoQuickLayout, setCanUndoQuickLayout] = useState(false)
   const zones = useEditorStore((state) => state.zones)
   const paperSize = useEditorStore((state) => state.paperSize)
-  const isGridEditing = useEditorStore((state) => state.isGridEditing)
   const productStates = useEditorStore((state) => state.productStates)
   const selectedElement = useEditorStore((state) => state.selectedElement)
   const setPaperSize = useEditorStore((state) => state.setPaperSize)
@@ -411,7 +410,6 @@ export function GridEditor() {
       <LoadBasketControl />
       <Card className="gap-4 rounded-lg p-4">
         <SegmentedToggle<PaperSize> label="Paper size" value={paperSize} options={[{ label: "A5", value: "A5" }, { label: "A4", value: "A4" }, { label: "A3", value: "A3" }, { label: "Social", value: "Social" }]} testIdPrefix="paper" onChange={setPaperSize} />
-        <Toggle label="Enable Grid Edit Mode" checked={isGridEditing} onChange={setGridEditing} />
         <div className="grid gap-1.5">
           <SegmentedToggle<ProductGridLayoutType>
             label="Grid Style"
@@ -551,9 +549,6 @@ export function GridEditor() {
       <Card className="gap-3 rounded-lg p-4">
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Quick controls</div>
         <div className="grid grid-cols-2 items-stretch gap-2">
-          <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs leading-tight" onClick={() => setGridEditing(!isGridEditing)}>
-            {isGridEditing ? "Finish Grid Edit Mode" : "Enable Grid Edit Mode"}
-          </Button>
           <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs leading-tight" onClick={resetUniformGrid}>Reset to Uniform 5x3 Grid</Button>
           <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs leading-tight" onClick={compactGrid}>Compact Grid</Button>
           <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs leading-tight" onClick={makeSelectedLarger} disabled={selectedElement.type !== "product"}>Make Selected Larger</Button>

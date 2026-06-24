@@ -3,9 +3,17 @@
 // mapping is unit-testable without the editor store.
 
 import { normalizePricingSettings } from "@/lib/discount"
+import { normalizeDateContainerSettings } from "@/lib/hero-date"
+import { contrastRatio } from "@/lib/palette/contrast"
 import type { FlyerZones, TemplateStyle } from "@/lib/types"
 
+function readableText(background: string): string {
+  return contrastRatio("#111827", background) >= contrastRatio("#FFFFFF", background) ? "#111827" : "#FFFFFF"
+}
+
 export function applyPaletteToZones(zones: FlyerZones, palette: TemplateStyle): FlyerZones {
+  const dateBadgeBackground = palette.date_badge_color ?? palette.accent_color
+  const dateContainer = normalizeDateContainerSettings(zones.hero.date_container, zones.hero)
   const pricing = normalizePricingSettings(
     {
       ...zones.pricing_settings,
@@ -20,7 +28,12 @@ export function applyPaletteToZones(zones: FlyerZones, palette: TemplateStyle): 
     pricing_settings: pricing,
     hero: {
       ...zones.hero,
-      dateBadgeColor: palette.accent_color,
+      dateBadgeColor: dateBadgeBackground,
+      date_container: {
+        ...dateContainer,
+        background_color: dateBadgeBackground,
+        text_color: readableText(dateBadgeBackground),
+      },
     },
     productGrid: {
       ...zones.productGrid,

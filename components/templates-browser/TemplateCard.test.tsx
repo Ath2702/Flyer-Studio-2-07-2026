@@ -59,7 +59,7 @@ describe("TemplateCard", () => {
     expect(fallbackSrc).toContain("seed=12345")
   })
 
-  it("hides the card when the Supabase image and slug fallback both fail to load", () => {
+  it("shows a branded fallback (card stays selectable) when the Supabase image and slug fallback both fail", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://proj.supabase.co")
     vi.spyOn(console, "error").mockImplementation(() => {})
     vi.spyOn(console, "warn").mockImplementation(() => {})
@@ -80,9 +80,11 @@ describe("TemplateCard", () => {
 
     const image = screen.getByRole("img", { name: "Supabase Only Deal" })
     fireEvent.error(image) // db url -> slug url (header-images/supabase-only-deal.png)
-    fireEvent.error(screen.getByRole("img", { name: "Supabase Only Deal" })) // slug url fails -> hide
+    fireEvent.error(screen.getByRole("img", { name: "Supabase Only Deal" })) // slug url fails -> branded fallback
 
-    expect(screen.queryByTestId("template-card")).not.toBeInTheDocument()
+    // Card stays mounted + selectable, image is replaced by the branded fallback.
+    expect(screen.getByTestId("template-card")).toBeInTheDocument()
+    expect(screen.getByTestId("template-image-fallback")).toBeInTheDocument()
     expect(screen.queryByRole("img", { name: "Supabase Only Deal" })).not.toBeInTheDocument()
     vi.unstubAllEnvs()
   })

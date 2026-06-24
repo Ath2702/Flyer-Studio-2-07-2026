@@ -12,9 +12,10 @@ import { getTemplateBySlug, sampleTemplates } from "@/lib/sample-templates"
 import { useEditorStore } from "@/lib/editor-store"
 import { applyPaletteToZones } from "@/lib/palette/apply-to-zones"
 import { applySafeContrast } from "@/lib/palette"
-import type { PaletteWrapper } from "@/lib/palette/wrapper"
+import { buildPaletteWrapper, paletteCustomFromTemplateStyle, type PaletteWrapper } from "@/lib/palette/wrapper"
 import { readHeroPixels } from "@/lib/palette/hero-pixels"
 import { normalizeTemplatePalette } from "@/lib/template-palette"
+import { resolveFlyerSurfacePalette, type FlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
 import type { FlyerZones, PricingSettings, TemplateStyle } from "@/lib/types"
 
 function paletteFromZones(zones: FlyerZones | null): TemplateStyle {
@@ -35,11 +36,29 @@ function normalizeColorValue(value: string) {
   return value.trim().toUpperCase()
 }
 
+function PaletteChip({
+  label,
+  color,
+  testId,
+}: {
+  label: string
+  color: string
+  testId: string
+}) {
+  return (
+    <div data-testid={testId} className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background px-2 py-1 text-[11px] font-semibold">
+      <span className="size-3 rounded-sm border border-black/10" style={{ background: color }} />
+      {label}
+    </div>
+  )
+}
+
 export function ColorEditor() {
   const zones = useEditorStore((state) => state.zones)
   const selectedElement = useEditorStore((state) => state.selectedElement)
   const updateZones = useEditorStore((state) => state.updateZones)
   const templateZones = zones?.templateSlug ? getTemplateBySlug(zones.templateSlug)?.defaultZones ?? sampleTemplates[0].defaultZones : sampleTemplates[0].defaultZones
+  const surfacePalette: FlyerSurfacePalette | null = zones ? resolveFlyerSurfacePalette(zones) : null
   const updatePricingColors = (patch: Partial<Pick<PricingSettings, "price_badge_color" | "offer_badge_color" | "mrp_badge_color">>) => {
     updateZones((oldZones) => {
       const pricing = normalizePricingSettings({
@@ -73,8 +92,11 @@ export function ColorEditor() {
   const [paletteWrapper, setPaletteWrapper] = useState<PaletteWrapper | null>(null)
   const [paletteVariant, setPaletteVariant] = useState(0)
 
-  const applyPalette = (palette: TemplateStyle) => {
-    updateZones((oldZones) => applyPaletteToZones(oldZones, palette))
+  const applyPalette = (palette: TemplateStyle, styleJson?: PaletteWrapper) => {
+    updateZones((oldZones) => ({
+      ...applyPaletteToZones(oldZones, palette),
+      ...(styleJson ? { style_json: styleJson } : {}),
+    }))
   }
 
   const generateFromHero = async (variant: number) => {
@@ -103,7 +125,7 @@ export function ColorEditor() {
       const { wrapper } = (await response.json()) as { wrapper: PaletteWrapper }
       setPaletteWrapper(wrapper)
       setPaletteVariant(variant)
-      applyPalette(wrapper.palette)
+      applyPalette(wrapper.palette, wrapper)
       const confidence = Math.round((wrapper.confidence_score ?? 0) * 100)
       toast.success(`Palette generated (${confidence}% confidence)`)
     } catch {
@@ -116,8 +138,11 @@ export function ColorEditor() {
   const useSafeContrast = () => {
     const base = paletteWrapper?.palette ?? paletteFromZones(zones)
     const { palette, adjusted } = applySafeContrast(base)
-    applyPalette(palette)
-    if (paletteWrapper) setPaletteWrapper({ ...paletteWrapper, palette })
+    const nextWrapper = paletteWrapper
+      ? { ...paletteWrapper, palette, palette_custom: paletteCustomFromTemplateStyle(palette) }
+      : undefined
+    applyPalette(palette, nextWrapper)
+    if (nextWrapper) setPaletteWrapper(nextWrapper)
     toast.success(adjusted.length ? `Fixed contrast on ${adjusted.length} color(s)` : "Colors already pass contrast")
   }
 
@@ -127,13 +152,12 @@ export function ColorEditor() {
       toast.error("This flyer has no template to save a default for.")
       return
     }
-    const wrapper: PaletteWrapper = paletteWrapper ?? {
-      palette_source: "manual",
-      extracted_colors: [],
+    const wrapper: PaletteWrapper = paletteWrapper ?? buildPaletteWrapper({
       palette: paletteFromZones(zones),
+      source: "manual",
       confidence_score: 0,
       warnings: [],
-    }
+    })
     setPaletteBusy(true)
     try {
       const response = await fetch("/api/templates/palette-from-hero", {
@@ -194,7 +218,7 @@ export function ColorEditor() {
             disabled={paletteBusy}
             onClick={() => void generateFromHero(0)}
           >
-            Generate from hero
+            Generate palette from hero
           </Button>
           <Button
             type="button"
@@ -224,6 +248,14 @@ export function ColorEditor() {
             Save as template default
           </Button>
         </div>
+        {surfacePalette ? (
+          <div className="flex flex-wrap gap-2">
+            <PaletteChip testId="palette-chip-grid" label="Grid" color={surfacePalette.gridBackground} />
+            <PaletteChip testId="palette-chip-footer" label="Footer" color={surfacePalette.footerBackground} />
+            <PaletteChip testId="palette-chip-price-badge" label="Price badge" color={surfacePalette.priceBadgeBackground} />
+            <PaletteChip testId="palette-chip-date-badge" label="Date badge" color={surfacePalette.dateBadgeBackground} />
+          </div>
+        ) : null}
         {paletteWrapper ? (
           <div data-testid="palette-meta" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span>Source: {paletteWrapper.palette_source}</span>

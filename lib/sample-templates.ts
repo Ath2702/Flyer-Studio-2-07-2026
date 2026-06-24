@@ -172,11 +172,19 @@ export function createDefaultZones(input: {
       gridBorderColor: style.grid_border_color,
       priceBadgeSize: 0,
       productAreaBackground: style.grid_bg,
+      // Card background is explicitly seeded from the template's card_bg (white /
+      // off-white for every bundled template) on BOTH the legacy and the
+      // "applies to all" field. Seeding globalCardBackground here makes a freshly
+      // selected template deterministic — it never inherits a previous flyer's
+      // card colour and never falls through to a resolver-derived tint.
       cardBackground: style.card_bg,
-      cardSpacing: 6,
+      globalCardBackground: style.card_bg,
+      productNameTextColor: style.product_name_text_color ?? "#111827",
+      cardSpacing: 4,
       cardRadius: 4,
       cardHeightScale: 1,
       imageScale: 1.15,
+      product_image_position: { x: 0, y: 0 },
       showProductName: true,
       showMRP: true,
       showDiscount: true,

@@ -16,15 +16,16 @@ import { makeDefaultProductState } from "@/lib/flyer"
 import { resolveFlyerSurfacePalette, type FlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
 import { resolveGridGutter, resolveGridOuterPadding } from "@/lib/flyer/grid-spacing"
 import { resolveProductCardBackground } from "@/lib/product-card-background"
+import { combineProductImagePosition } from "@/lib/product-image-position"
 import {
   canPlaceLayout,
+  fitCellWithoutOverlap,
   cellToLayout,
   createGridMetrics,
   findLayoutAtPoint,
   findOverlappingLayout,
   layoutToCell,
   normalizeLayout,
-  reflowSlotsWithPinned,
   type ProductGridLayout,
   type ProductGridLayoutMap,
 } from "@/lib/grid-layout"
@@ -326,9 +327,10 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
   if (!grid) return null
 
   const productGrid = grid
+  const productImagePosition = productGrid.product_image_position
   const gridBackground = resolvedSurfacePalette?.gridBackground ?? productGrid.productAreaBackground
   const gridGutter = resolvedSurfacePalette?.gridGutter ?? gridBackground
-  const gridBorder = resolvedSurfacePalette?.gridBorder ?? productGrid.gridBorderColor
+  const gridBorder = resolvedSurfacePalette?.gridBorder ?? gridGutter
   const cardBorder = resolvedSurfacePalette?.cardBorder ?? gridBorder
   const gridAccent = gridBorder
   // Outer padding scales with paper size; inner half-gutter insets quick-layout
@@ -624,61 +626,20 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
     dragStartRef.current = null
   }
 
-  function handleResizeStop(productId: string, width: number, height: number, x: number, y: number) {
-    const currentLayout = layoutMap[productId]
-    const candidate = cellToLayout(metrics, layoutToCell({ x, y, w: width, h: height }, metrics))
-    // Fits without touching a neighbour → keep the simple single-card save.
-    if (canPlaceLayout(layoutMap, productId, candidate)) {
-      saveLayout(productId, candidate)
-      return
-    }
-    // Otherwise reflow the whole quick layout so neighbours move aside / down
-    // instead of the resize snapping back to its old size.
-    if (reflowResize(productId, candidate)) return
-    saveLayout(productId, currentLayout)
+  function getFittedResizeLayout(productId: string, width: number, height: number) {
+    // Resize ONLY the selected card's cell. Shrink the requested span until it
+    // fits the grid without overlapping any other card, so neighbours are never
+    // moved, cropped, or repacked into broken rows. The card's own cell is always
+    // free, so 1x1 at its anchor is the guaranteed fallback (no snap-to-default
+    // jump, no layout breakage).
+    const sourceLayout = layoutMap[productId]
+    const requested = layoutToCell({ x: sourceLayout.x, y: sourceLayout.y, w: width, h: height }, metrics)
+    const fitted = fitCellWithoutOverlap(layoutMap, productId, requested, metrics)
+    return cellToLayout(metrics, fitted)
   }
 
-  function reflowResize(productId: string, candidate: ProductGridLayout): boolean {
-    const layout = activeGridLayout
-    const selfEntry = slotEntries.find((entry) => entry.productId === productId)
-    if (!layout || !selfEntry) return false
-
-    const pinnedCell = layoutToCell(candidate, metrics)
-    const rowUnit = Math.min(1, ...slotEntries.map((entry) => entry.cell?.h ?? 1)) || 1
-    const baseRows = Math.max(metrics.rows, Math.round(1 / rowUnit))
-    const slots = slotEntries.map((entry) => ({
-      slot_index: entry.slotIndex,
-      col_span: entry.cell ? Math.max(1, Math.round(entry.cell.w * columns)) : 1,
-      row_span: entry.cell ? Math.max(1, Math.round(entry.cell.h / rowUnit)) : 1,
-    }))
-    const cells = reflowSlotsWithPinned(
-      slots,
-      {
-        slot_index: selfEntry.slotIndex,
-        col: pinnedCell.col,
-        row: pinnedCell.row,
-        col_span: pinnedCell.col_span,
-        row_span: pinnedCell.row_span,
-      },
-      columns,
-      baseRows
-    )
-    if (cells.length !== slotEntries.length) return false
-
-    updateZones((oldZones) => ({
-      ...oldZones,
-      productGrid: {
-        ...oldZones.productGrid,
-        grid_layout: {
-          ...layout,
-          mode: "freeform",
-          base_layout_id: layout.layout_id,
-          cells,
-          updated_at: new Date().toISOString(),
-        },
-      },
-    }))
-    return true
+  function handleResizeStop(productId: string, width: number, height: number) {
+    saveLayout(productId, getFittedResizeLayout(productId, width, height))
   }
 
   function renderProductCard(entry: Extract<ProductSlotEntry, { kind: "product" }>, sizeVariant: ProductCardSize = "medium") {
@@ -700,8 +661,12 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
       fallback: DEFAULT_PRODUCT_CARD_BACKGROUND,
     })
     const pricing = resolveProductPricingSettings(pricingSettings, state)
-    const priceBadgeBackground = resolvedSurfacePalette?.priceBadgeBackground ?? pricing.price_badge_color
-    const priceBadgeText = resolvedSurfacePalette?.priceBadgeText ?? "#FFFFFF"
+    const hasProductPriceBackground = state.use_global_pricing === false && Boolean(state.per_product_colors?.price_bg)
+    const priceBadgeBackground = hasProductPriceBackground ? pricing.price_badge_color : resolvedSurfacePalette?.priceBadgeBackground ?? pricing.price_badge_color
+    const priceBadgeText = pricing.price_text_color ?? resolvedSurfacePalette?.priceBadgeText ?? "#FFFFFF"
+    const imagePosition = combineProductImagePosition(productImagePosition, state.image_offset_x, state.image_offset_y)
+    const productNameBackground = productGrid.productNameBackground ?? resolvedSurfacePalette?.productNameBackground
+    const productNameTextColor = productGrid.productNameTextColor ?? resolvedSurfacePalette?.productNameTextColor ?? "#111827"
 
     return (
       <>
@@ -720,11 +685,13 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
           discountBadgeBg={pricing.offer_badge_color}
           borderColor={cardBorder}
           cardBackground={cardBackground}
+          productNameBackground={productNameBackground}
+          productNameTextColor={productNameTextColor}
           cardTransparent={state.card_transparent}
           cardRadius={productGrid.cardRadius}
           imageScale={(productGrid.imageScale ?? 1.15) * ((state.image_scale ?? 100) / 100) || 1.15}
-          imageOffsetX={state.image_offset_x}
-          imageOffsetY={state.image_offset_y}
+          imageOffsetX={imagePosition.x}
+          imageOffsetY={imagePosition.y}
           showPrice={Boolean(pricing.show_price)}
           showMRP={Boolean(pricing.show_mrp)}
           showDiscount={Boolean(pricing.show_offer_badge)}
@@ -950,10 +917,10 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
           handleDragStop(entry.productId, data.x, data.y, point)
         }}
         onResizeStart={() => selectElement({ type: "product", productId: entry.productId })}
-        onResize={(_, __, ref, ___, position) => setLiveLayout(entry.productId, { ...entry.layout, x: position.x, y: position.y, w: ref.offsetWidth, h: ref.offsetHeight })}
-        onResizeStop={(_, __, ref, ___, position) => {
+        onResize={(_, __, ref) => setLiveLayout(entry.productId, getFittedResizeLayout(entry.productId, ref.offsetWidth, ref.offsetHeight))}
+        onResizeStop={(_, __, ref) => {
           clearLiveLayout(entry.productId)
-          handleResizeStop(entry.productId, ref.offsetWidth, ref.offsetHeight, position.x, position.y)
+          handleResizeStop(entry.productId, ref.offsetWidth, ref.offsetHeight)
         }}
       >
         {content}

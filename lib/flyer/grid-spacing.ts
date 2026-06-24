@@ -19,7 +19,7 @@ const OUTER_PADDING: Record<PaperSize, number> = {
   Social: 12,
 }
 
-const MIN_GUTTER = 3
+const MIN_GUTTER = 2
 const MAX_GUTTER = 40
 
 /**
@@ -27,7 +27,7 @@ const MAX_GUTTER = 40
  * Combines the template/user `cardSpacing` with a paper-size factor.
  */
 export function resolveGridGutter(paperSize: PaperSize | undefined, cardSpacing: number | undefined): number {
-  const base = typeof cardSpacing === "number" && Number.isFinite(cardSpacing) && cardSpacing > 0 ? cardSpacing : 6
+  const base = typeof cardSpacing === "number" && Number.isFinite(cardSpacing) && cardSpacing > 0 ? cardSpacing : 4
   const factor = GAP_FACTOR[paperSize ?? "A4"] ?? 1
   return Math.round(Math.min(MAX_GUTTER, Math.max(MIN_GUTTER, base * factor)))
 }

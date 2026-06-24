@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 
 import { QuickGridLayouts } from "@/components/editor/grid/QuickGridLayouts"
 import { LoadBasketControl } from "@/components/editor/panels/LoadBasketControl"
@@ -8,16 +8,14 @@ import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
 import { PricePositionControl } from "@/components/editor/controls/PricePositionControl"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
-import { ColorField } from "@/components/editor/controls/ColorField"
 import { EditorControlSection, EditorSegmentedControl, EditorSliderControl, EditorToggleControl } from "@/components/editor/controls/EditorControls"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { DEFAULT_PRICING_SETTINGS, legacyPriceBadgeStyle, normalizePricingSettings } from "@/lib/discount"
 import { useEditorStore } from "@/lib/editor-store"
 import { makeDefaultProductState } from "@/lib/flyer"
 import { canPlaceLayout, cellToLayout, createGridMetrics, createUniformLayouts, normalizeLayout, type ProductGridLayoutMap } from "@/lib/grid-layout"
-import { DEFAULT_QUICK_GRID_LAYOUT_ID, QUICK_GRID_LAYOUTS, getQuickGridLayout, type FlyerGridLayout, type QuickGridLayoutId } from "@/lib/grid-layouts"
+import { DEFAULT_QUICK_GRID_LAYOUT_ID, QUICK_GRID_LAYOUTS, getQuickGridLayout, isQuickGridLayoutId, type FlyerGridLayout, type QuickGridLayoutId } from "@/lib/grid-layouts"
 import { layoutSlotCount, uniformColumns } from "@/lib/grid-presets"
 import type { FlyerZones, OfferBadgeType, PaperSize, PriceTagStyle, PricingSettings, ProductGridLayoutType } from "@/lib/types"
 
@@ -29,170 +27,11 @@ const GRID_WIDTH = 746
 const GRID_HEIGHT = 520
 const GRID_COLUMNS = 5
 const GRID_ROWS = 3
-const CARD_BACKGROUND_COMMIT_DEBOUNCE_MS = 100
-
-function normalizeHexColor(value: string) {
-  const trimmed = value.trim()
-  const match = trimmed.match(/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/)
-  if (!match) return null
-
-  const hex = match[1]
-  const expanded = hex.length === 3
-    ? hex.split("").map((char) => `${char}${char}`).join("")
-    : hex
-  return `#${expanded.toLowerCase()}`
-}
-
-function isPartialHexColor(value: string) {
-  return /^#?[0-9a-fA-F]{0,6}$/.test(value.trim())
-}
-
-type SmoothCardBackgroundFieldProps = {
-  value: string
-  baselineZones: FlyerZones | null
-  onPreview: (value: string) => void
-  onCommit: (value: string, undoFrom?: FlyerZones | null) => void
-}
-
-function SmoothCardBackgroundField({ value, baselineZones, onPreview, onCommit }: SmoothCardBackgroundFieldProps) {
-  const normalizedValue = normalizeHexColor(value) ?? "#ffffff"
-  const [draftColor, setDraftColor] = useState(normalizedValue)
-  const baselineRef = useRef<FlyerZones | null>(null)
-  const lastCommittedRef = useRef(normalizedValue)
-  const latestPreviewRef = useRef(normalizedValue)
-  const frameRef = useRef<number | null>(null)
-  const debounceRef = useRef<number | null>(null)
-  const interactingRef = useRef(false)
-
-  useEffect(() => {
-    if (interactingRef.current) return
-    const nextValue = normalizeHexColor(value) ?? "#ffffff"
-    lastCommittedRef.current = nextValue
-    latestPreviewRef.current = nextValue
-    setDraftColor(nextValue)
-  }, [value])
-
-  useEffect(() => {
-    return () => {
-      if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current)
-      if (debounceRef.current !== null) window.clearTimeout(debounceRef.current)
-    }
-  }, [])
-
-  function ensureBaseline() {
-    if (!baselineRef.current) baselineRef.current = baselineZones
-  }
-
-  function clearDebouncedCommit() {
-    if (debounceRef.current !== null) {
-      window.clearTimeout(debounceRef.current)
-      debounceRef.current = null
-    }
-  }
-
-  function schedulePreview(color: string) {
-    latestPreviewRef.current = color
-    if (frameRef.current !== null) return
-
-    frameRef.current = window.requestAnimationFrame(() => {
-      frameRef.current = null
-      onPreview(latestPreviewRef.current)
-    })
-  }
-
-  function commitColor(color: string) {
-    const normalized = normalizeHexColor(color)
-    if (!normalized) {
-      setDraftColor(lastCommittedRef.current)
-      return
-    }
-
-    clearDebouncedCommit()
-    if (frameRef.current !== null) {
-      window.cancelAnimationFrame(frameRef.current)
-      frameRef.current = null
-    }
-    onPreview(normalized)
-    if (lastCommittedRef.current !== normalized) {
-      onCommit(normalized, baselineRef.current)
-      lastCommittedRef.current = normalized
-    }
-    latestPreviewRef.current = normalized
-    baselineRef.current = null
-    interactingRef.current = false
-    setDraftColor(normalized)
-  }
-
-  function scheduleDebouncedCommit(color: string) {
-    clearDebouncedCommit()
-    debounceRef.current = window.setTimeout(() => commitColor(color), CARD_BACKGROUND_COMMIT_DEBOUNCE_MS)
-  }
-
-  function updateDraftColor(color: string) {
-    const normalized = normalizeHexColor(color)
-    if (!normalized) return
-
-    ensureBaseline()
-    setDraftColor(normalized)
-    schedulePreview(normalized)
-    scheduleDebouncedCommit(normalized)
-  }
-
-  function handleTextChange(value: string) {
-    const normalized = normalizeHexColor(value)
-    if (normalized) {
-      updateDraftColor(normalized)
-      return
-    }
-
-    if (isPartialHexColor(value)) {
-      const trimmed = value.trim()
-      setDraftColor(trimmed.startsWith("#") ? trimmed : `#${trimmed}`)
-    }
-  }
-
-  const pickerValue = normalizeHexColor(draftColor) ?? lastCommittedRef.current
-
-  return (
-    <label className="grid gap-2 text-sm font-medium">
-      <span>Card background color</span>
-      <span className="grid grid-cols-[36px_minmax(0,1fr)] gap-2">
-        <input
-          aria-label="Card background color swatch"
-          className="h-8 w-9 cursor-pointer rounded-lg border bg-transparent p-1"
-          type="color"
-          value={pickerValue}
-          onPointerDown={() => {
-            interactingRef.current = true
-            ensureBaseline()
-          }}
-          onPointerUp={() => commitColor(latestPreviewRef.current)}
-          onPointerCancel={() => commitColor(latestPreviewRef.current)}
-          onChange={(event) => updateDraftColor(event.target.value)}
-          onBlur={() => commitColor(latestPreviewRef.current)}
-        />
-        <Input
-          aria-label="Card background color hex"
-          value={draftColor}
-          maxLength={7}
-          className="font-mono text-xs uppercase"
-          onChange={(event) => handleTextChange(event.target.value)}
-          onBlur={() => commitColor(draftColor)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.currentTarget.blur()
-              commitColor(draftColor)
-            }
-          }}
-        />
-      </span>
-    </label>
-  )
-}
 
 export function GridEditor() {
   const [lastGridLayout, setLastGridLayout] = useState<FlyerGridLayout | null | undefined>(undefined)
   const [canUndoQuickLayout, setCanUndoQuickLayout] = useState(false)
+  const [resetGridConfirmOpen, setResetGridConfirmOpen] = useState(false)
   const zones = useEditorStore((state) => state.zones)
   const paperSize = useEditorStore((state) => state.paperSize)
   const productStates = useEditorStore((state) => state.productStates)
@@ -227,23 +66,30 @@ export function GridEditor() {
     }))
   }
 
+  function applyPricingPatch(oldZones: FlyerZones, patch: Partial<PricingSettings>): FlyerZones {
+    const nextPricing = normalizePricingSettings({ ...(oldZones.pricing_settings ?? DEFAULT_PRICING_SETTINGS), ...patch }, oldZones.productGrid)
+    return {
+      ...oldZones,
+      pricing_settings: nextPricing,
+      productGrid: {
+        ...oldZones.productGrid,
+        showMRP: nextPricing.show_mrp,
+        showDiscount: nextPricing.show_offer_badge,
+        priceBadgeStyle: legacyPriceBadgeStyle(nextPricing.price_tag_style),
+        priceBadgeColor: nextPricing.price_badge_color,
+        discountBadgeBg: nextPricing.offer_badge_color,
+        priceBadgeSize: nextPricing.price_badge_size,
+      },
+    }
+  }
+
   function updatePricingSettings(patch: Partial<PricingSettings>) {
-    updateZones((oldZones) => {
-      const nextPricing = normalizePricingSettings({ ...(oldZones.pricing_settings ?? DEFAULT_PRICING_SETTINGS), ...patch }, oldZones.productGrid)
-      return {
-        ...oldZones,
-        pricing_settings: nextPricing,
-        productGrid: {
-          ...oldZones.productGrid,
-          showMRP: nextPricing.show_mrp,
-          showDiscount: nextPricing.show_offer_badge,
-          priceBadgeStyle: legacyPriceBadgeStyle(nextPricing.price_tag_style),
-          priceBadgeColor: nextPricing.price_badge_color,
-          discountBadgeBg: nextPricing.offer_badge_color,
-          priceBadgeSize: nextPricing.price_badge_size,
-        },
-      }
-    })
+    updateZones((oldZones) => applyPricingPatch(oldZones, patch))
+  }
+
+  // Live preview (no undo history) for smooth colour-swatch dragging.
+  function previewPricingSettings(patch: Partial<PricingSettings>) {
+    updateZonesPreview((oldZones) => applyPricingPatch(oldZones, patch))
   }
 
   function applyQuickLayout(layoutId: QuickGridLayoutId) {
@@ -273,6 +119,31 @@ export function GridEditor() {
     }))
     setLastGridLayout(undefined)
     setCanUndoQuickLayout(false)
+  }
+
+  function currentResetLayoutId(): QuickGridLayoutId {
+    const layout = zones?.productGrid.grid_layout
+    if (isQuickGridLayoutId(layout?.base_layout_id)) return layout.base_layout_id
+    if (isQuickGridLayoutId(layout?.layout_id)) return layout.layout_id
+    return DEFAULT_QUICK_GRID_LAYOUT_ID
+  }
+
+  function resetGridOverrides() {
+    const productIds = zones?.productGrid.productIds ?? []
+    const layoutId = currentResetLayoutId()
+    const slotCount = productIds.length || zones?.productGrid.productCount || 0
+
+    setProductStates(productStates.map((state) =>
+      productIds.includes(state.productId) ? { ...state, layout: null } : state
+    ))
+    updateZones((oldZones) => ({
+      ...oldZones,
+      productGrid: {
+        ...oldZones.productGrid,
+        grid_layout: getQuickGridLayout(layoutId, oldZones.productGrid.productIds.length || oldZones.productGrid.productCount || slotCount),
+      },
+    }))
+    setResetGridConfirmOpen(false)
   }
 
   function getGridContext() {
@@ -455,11 +326,16 @@ export function GridEditor() {
       <QuickGridLayouts activeLayoutId={activeQuickLayout} productCount={productSlotCount || 15} onApply={applyQuickLayout} />
       <div className="flex items-center justify-between gap-2 rounded-lg border border-[#00AEEF]/25 bg-[#00AEEF]/10 px-3 py-2 text-xs font-semibold text-[#2D3340]">
         <span data-testid="applied-quick-layout-label">Applied: {activeQuickLayoutLabel}</span>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button type="button" variant="outline" size="sm" data-testid="reset-grid-button" className="h-7 px-2 text-xs" onClick={() => setResetGridConfirmOpen(true)}>
+            Reset grid
+          </Button>
           {canUndoQuickLayout ? (
             <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={undoLastQuickLayout}>
               Undo last layout
             </Button>
           ) : null}
+        </div>
       </div>
       <EditorControlSection title="PRICE TAG SETTINGS" description="Apply to all products. Individual products can still be customized later.">
         <div className="grid gap-2 rounded-lg border p-3">
@@ -507,39 +383,23 @@ export function GridEditor() {
           testIdPrefix="price-tag-style"
           onChange={(price_tag_style) => updatePricingSettings({ price_tag_style })}
         />
-        <PricePositionControl
-          value={pricingSettings.price_block_position}
-          onChange={(price_block_position) => updatePricingSettings({ price_block_position })}
-        />
-        <div className="grid gap-3">
-          <ColorField label="Sale price color" value={pricingSettings.price_badge_color} onChange={(price_badge_color) => updatePricingSettings({ price_badge_color })} />
-          <ColorField label="MRP color" value={pricingSettings.mrp_badge_color} onChange={(mrp_badge_color) => updatePricingSettings({ mrp_badge_color })} />
-          <ColorField label="Offer badge color" value={pricingSettings.offer_badge_color} onChange={(offer_badge_color) => updatePricingSettings({ offer_badge_color })} />
+        <div className="grid gap-2 rounded-lg border p-3">
+          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Price position</div>
+          <PricePositionControl
+            value={pricingSettings.price_block_position}
+            onChange={(price_block_position) => updatePricingSettings({ price_block_position })}
+          />
         </div>
-        <EditorSliderControl label="Price badge size" min={-20} max={40} value={pricingSettings.price_badge_size} suffix="%" testId="slider-price-badge-size" onChange={(price_badge_size) => updatePricingSettings({ price_badge_size })} />
-        <EditorSliderControl label="MRP badge size" min={-20} max={40} value={pricingSettings.mrp_badge_size} suffix="%" testId="slider-mrp-badge-size" onChange={(mrp_badge_size) => updatePricingSettings({ mrp_badge_size })} />
-        <EditorSliderControl label="Offer badge size" min={-20} max={40} value={pricingSettings.offer_badge_size} suffix="%" testId="slider-offer-badge-size" onChange={(offer_badge_size) => updatePricingSettings({ offer_badge_size })} />
+        <p className="rounded-md border border-dashed border-border/70 bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
+          Price, MRP and offer badge <span className="font-semibold">colors</span> now live in the Colors tab.
+        </p>
+        <EditorSliderControl label="Price badge size" min={-20} max={40} value={pricingSettings.price_badge_size} suffix="%" testId="slider-price-badge-size" onPreview={(price_badge_size) => previewPricingSettings({ price_badge_size })} onChange={(price_badge_size) => updatePricingSettings({ price_badge_size })} />
+        <EditorSliderControl label="MRP badge size" min={-20} max={40} value={pricingSettings.mrp_badge_size} suffix="%" testId="slider-mrp-badge-size" onPreview={(mrp_badge_size) => previewPricingSettings({ mrp_badge_size })} onChange={(mrp_badge_size) => updatePricingSettings({ mrp_badge_size })} />
+        <EditorSliderControl label="Offer badge size" min={-20} max={40} value={pricingSettings.offer_badge_size} suffix="%" testId="slider-offer-badge-size" onPreview={(offer_badge_size) => previewPricingSettings({ offer_badge_size })} onChange={(offer_badge_size) => updatePricingSettings({ offer_badge_size })} />
       </EditorControlSection>
       <Card className="gap-4 rounded-lg p-4">
-        <div className="grid gap-2 rounded-[8px] border p-3">
-          <div className="text-sm font-bold">Card Background (All)</div>
-          <p className="text-xs text-muted-foreground">Changes background color of every product card</p>
-          <SmoothCardBackgroundField
-            value={zones?.productGrid.globalCardBackground ?? "#FFFFFF"}
-            baselineZones={zones}
-            onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, globalCardBackground: value } }))}
-            onCommit={(value, undoFrom) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, globalCardBackground: value } }), { undoFrom })}
-          />
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, globalCardBackground: "#FFFFFF" } }))}
-          >
-            Reset to white
-          </Button>
-        </div>
-        <LabeledSlider label="Card spacing" min={4} max={32} value={zones?.productGrid.cardSpacing ?? 14} suffix="px" testId="slider-card-spacing" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardSpacing: value } }))} />
+        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Card layout</div>
+        <LabeledSlider label="Card spacing" min={4} max={32} value={zones?.productGrid.cardSpacing ?? 4} suffix="px" testId="slider-card-spacing" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardSpacing: value } }))} />
         <LabeledSlider label="Card radius" min={0} max={16} value={zones?.productGrid.cardRadius ?? 8} suffix="px" testId="slider-card-radius" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardRadius: value } }))} />
         <LabeledSlider label="Product card size" min={0.85} max={1.15} step={0.05} value={zones?.productGrid.cardHeightScale ?? 1} suffix="x" testId="slider-card-height-scale" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardHeightScale: value } }))} />
         <LabeledSlider label="Product image scale" min={0.75} max={1.45} step={0.05} value={zones?.productGrid.imageScale ?? 1} testId="slider-product-image-scale" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, imageScale: value } }))} />
@@ -555,6 +415,34 @@ export function GridEditor() {
           <Button type="button" variant="outline" className="col-span-2 h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs leading-tight" onClick={makeSelectedNormal} disabled={selectedElement.type !== "product"}>Make Selected Normal</Button>
         </div>
       </Card>
+      {resetGridConfirmOpen ? (
+        <div className="fixed inset-0 z-[220] grid place-items-center bg-black/70 p-4" role="presentation">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="reset-grid-title"
+            aria-describedby="reset-grid-description"
+            className="w-full max-w-[420px] rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl"
+          >
+            <div className="grid gap-3 p-5">
+              <h3 id="reset-grid-title" className="text-lg font-bold">
+                Reset product grid?
+              </h3>
+              <p id="reset-grid-description" className="text-sm leading-6 text-muted-foreground">
+                This will reset product card positions and sizes for the current grid layout. Products, colors, prices, and image settings will stay the same.
+              </p>
+            </div>
+            <div className="flex flex-col-reverse gap-2 border-t bg-muted/35 p-4 sm:flex-row sm:justify-end">
+              <Button type="button" variant="outline" className="h-9" onClick={() => setResetGridConfirmOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="button" variant="default" className="h-9" onClick={resetGridOverrides}>
+                Reset grid
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

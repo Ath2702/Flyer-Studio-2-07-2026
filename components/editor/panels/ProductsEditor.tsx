@@ -6,6 +6,7 @@ import { AlertTriangle, ChevronDown, ChevronRight, Plus } from "lucide-react"
 import { SafeProductImage } from "@/components/common/SafeProductImage"
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
 import { PricePositionControl } from "@/components/editor/controls/PricePositionControl"
+import { ProductPositionControl } from "@/components/editor/controls/ProductPositionControl"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
 import { ProductLibraryModal } from "@/components/editor/modals/ProductLibraryModal"
@@ -16,6 +17,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { formatInr, getProductPriceValues, isInvalidDiscountPricing, normalizePricingSettings, resolveProductPricingSettings } from "@/lib/discount"
 import { useEditorStore } from "@/lib/editor-store"
+import { clampProductImagePosition } from "@/lib/product-image-position"
 import { hasExplicitProductCardBackgroundOverride } from "@/lib/product-card-background"
 import { resolveProductImage } from "@/lib/resolve-product-image"
 import { sampleProducts } from "@/lib/sample-data"
@@ -72,6 +74,7 @@ export function ProductsEditor() {
   const productStates = useEditorStore((state) => state.productStates)
   const updateProduct = useEditorStore((state) => state.updateProduct)
   const updateProductState = useEditorStore((state) => state.updateProductState)
+  const updateZonesPreview = useEditorStore((state) => state.updateZonesPreview)
 
   const globalPricing = useMemo(
     () => normalizePricingSettings(zones?.pricing_settings, zones?.productGrid),
@@ -191,8 +194,10 @@ export function ProductsEditor() {
           step={5}
           suffix="%"
           testId="slider-global-image-scale"
-          deferMs={100}
           value={Math.round((productGrid?.imageScale ?? 1) * 100)}
+          onPreview={(value) =>
+            updateZonesPreview((z) => ({ ...z, productGrid: { ...z.productGrid, imageScale: value / 100 } }))
+          }
           onChange={(value) =>
             updateZones((z) => ({ ...z, productGrid: { ...z.productGrid, imageScale: value / 100 } }))
           }
@@ -200,6 +205,15 @@ export function ProductsEditor() {
         <p className="text-xs text-muted-foreground -mt-1">
           Resizes every product image at once. Each product&apos;s own Image Scale (in Edit Product) multiplies on top of this.
         </p>
+        <ProductPositionControl
+          value={productGrid?.product_image_position}
+          onChange={(product_image_position) =>
+            updateZones((z) => ({
+              ...z,
+              productGrid: { ...z.productGrid, product_image_position: clampProductImagePosition(product_image_position) },
+            }))
+          }
+        />
       </section>
 
       <section className="grid gap-3 rounded-xl border bg-card p-4">

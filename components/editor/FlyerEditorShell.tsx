@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { CanvasPreview } from "@/components/editor/CanvasPreview"
+import { HeroPaletteAutoSync } from "@/components/editor/HeroPaletteAutoSync"
 import { LeftSidebar } from "@/components/editor/LeftSidebar"
 import { RightPanel } from "@/components/editor/RightPanel"
 import { StudioLoadingVisual } from "@/components/editor/StudioLoadingVisual"
@@ -403,6 +404,7 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
 
   return (
     <div data-testid="studio-shell" className="flex h-[calc(100dvh-64px)] min-h-0 flex-col bg-muted/40 md:h-dvh">
+      <HeroPaletteAutoSync flyerId={flyerId} />
       <TopEditorBar title={title} onTitleChange={setTitle} />
       {externalUpdateAvailable ? (
         <div className="editor-chrome flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950">

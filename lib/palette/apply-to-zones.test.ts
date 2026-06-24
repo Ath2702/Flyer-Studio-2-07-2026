@@ -27,12 +27,29 @@ describe("applyPaletteToZones", () => {
 
     expect(next.productGrid.gridBorderColor).toBe("#84CC16")
     expect(next.productGrid.productAreaBackground).toBe("#F7FEE7")
-    expect(next.productGrid.cardBackground).toBe("#FFFFFF")
-    expect(next.productGrid.globalCardBackground).toBe("#FFFFFF")
     expect(next.footer.backgroundColor).toBe("#14532D")
     expect(next.footer.textColor).toBe("#FFFFFF")
     expect(next.footer.accentColor).toBe("#BEF264")
     expect(next.hero.dateBadgeColor).toBe("#FACC15")
+  })
+
+  it("never tints the product card background — cards keep their current background", () => {
+    const tintedPalette: TemplateStyle = {
+      ...PALETTE,
+      card_bg: "#ECFDF5",
+      product_name_background_color: "#D9F99D",
+    }
+    const zones = baseZones()
+    const before = zones.productGrid.cardBackground
+    const beforeGlobal = zones.productGrid.globalCardBackground
+
+    const next = applyPaletteToZones(zones, tintedPalette)
+
+    // The palette's tinted card_bg must NOT leak onto the cards.
+    expect(next.productGrid.cardBackground).toBe(before)
+    expect(next.productGrid.globalCardBackground).toBe(beforeGlobal)
+    expect(next.productGrid.cardBackground).not.toBe("#ECFDF5")
+    expect(next.productGrid.productNameBackground).toBe("#D9F99D")
   })
 
   it("routes badge colours through pricing settings consistently", () => {

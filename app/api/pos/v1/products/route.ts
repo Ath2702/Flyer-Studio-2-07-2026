@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { imageBank } from "@/lib/sample-data"
 import { matchImageBank } from "@/lib/matching"
+import { withNoStore } from "@/lib/server/cache-control"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 interface PosProduct {
@@ -106,7 +107,8 @@ async function verifyStoreOwnership(auth: Awaited<ReturnType<typeof authenticate
   return null
 }
 
-export async function POST(request: Request) {
+// POS integration endpoint (per-store, token/auth scoped) — never cache.
+async function ingestPosProducts(request: Request) {
   const auth = await authenticate()
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
@@ -130,3 +132,5 @@ export async function POST(request: Request) {
     needs_review: payload.products.length - matched
   })
 }
+
+export const POST = withNoStore(ingestPosProducts)

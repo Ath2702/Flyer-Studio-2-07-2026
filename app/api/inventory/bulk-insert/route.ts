@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { imageBank } from "@/lib/sample-data"
 import { matchImageBank } from "@/lib/matching"
+import { withNoStore } from "@/lib/server/cache-control"
 import {
   getClientIp,
   isDevPreview,
@@ -25,7 +26,8 @@ type BulkInsertProduct = {
 const MAX_PRODUCTS = 2000
 const MAX_BODY_CHARS = 1024 * 1024 // 1 MB
 
-export async function POST(request: Request) {
+// Writes user-owned products to a caller-owned store — never cache.
+async function bulkInsertInventory(request: Request) {
   const parsed = await readJsonWithLimit<{ store_id?: string; products?: BulkInsertProduct[] }>(
     request,
     MAX_BODY_CHARS
@@ -104,3 +106,5 @@ export async function POST(request: Request) {
     matches,
   })
 }
+
+export const POST = withNoStore(bulkInsertInventory)

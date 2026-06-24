@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { withNoStore } from "@/lib/server/cache-control"
 import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -39,7 +40,11 @@ function normalizeSource(value: string | null) {
   return ""
 }
 
-export async function GET(request: Request) {
+// Phase-1 cache stance: NO-STORE. This looks public, but the `source=upload`
+// filter can surface user-contributed rows and it runs on the cookie-bound
+// Supabase client, so cross-user leakage cannot be ruled out yet. Revisit for a
+// public short cache only after proving it returns system rows exclusively.
+async function searchImageBank(request: Request) {
   // Public/intended read, but it hits a relatively expensive RPC — cap per IP.
   const limit429 = rateLimit("image-bank-search", getClientIp(request), { limit: 120, windowMs: 60_000 })
   if (limit429.limited) return rateLimitResponse(limit429)
@@ -131,3 +136,5 @@ export async function GET(request: Request) {
     limit,
   })
 }
+
+export const GET = withNoStore(searchImageBank)

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { MAX_BASKETS_PER_STORE, MAX_ITEMS_PER_BASKET, type BasketItemInput } from "@/lib/baskets"
+import { withNoStore } from "@/lib/server/cache-control"
 import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -45,7 +46,8 @@ async function getCurrentStore({ autoCreate = false }: { autoCreate?: boolean } 
   return { supabase, store: created }
 }
 
-export async function GET() {
+// User-owned baskets — never cache (list + create).
+async function listBaskets() {
   if (process.env.NEXT_PUBLIC_DEV_PREVIEW === "1") {
     return NextResponse.json({ baskets: [] })
   }
@@ -118,7 +120,7 @@ function sanitizeItems(items: unknown): BasketItemInput[] {
   return sanitized.slice(0, MAX_ITEMS_PER_BASKET)
 }
 
-export async function POST(request: Request) {
+async function createBasket(request: Request) {
   const ctx = await getCurrentStore({ autoCreate: true })
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { supabase, store } = ctx
@@ -184,3 +186,6 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ basket }, { status: 201 })
 }
+
+export const GET = withNoStore(listBaskets)
+export const POST = withNoStore(createBasket)

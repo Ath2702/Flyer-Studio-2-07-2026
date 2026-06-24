@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { consumeCredit } from "@/lib/credits"
 import { MARATHI_CTA } from "@/lib/marathi-copy-bank"
 import { buildPaletteWrapper } from "@/lib/palette/wrapper"
+import { withNoStore } from "@/lib/server/cache-control"
 import { fetchWithTimeout } from "@/lib/server/fetch-timeout"
 import { getServerSupabase } from "@/lib/supabase/server"
 import { normalizeTemplatePalette } from "@/lib/template-palette"
@@ -172,7 +173,8 @@ async function verifyStoreOwnership(auth: Awaited<ReturnType<typeof authenticate
   return null
 }
 
-export async function POST(req: NextRequest) {
+// AI template generation (consumes credits, calls paid model) — never cache.
+async function generateTemplate(req: NextRequest) {
   const auth = await authenticate()
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
@@ -360,3 +362,5 @@ The colors should match the theme's vibe. The hero_image_prompt should be vivid,
     }),
   })
 }
+
+export const POST = withNoStore(generateTemplate)

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 
+import { withNoStore } from "@/lib/server/cache-control"
 import { fetchWithTimeout } from "@/lib/server/fetch-timeout"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -41,7 +42,8 @@ async function authenticate() {
   return { rateKey: userResult.user.id, userId: userResult.user.id }
 }
 
-export async function POST(request: Request) {
+// Paid background removal + private storage upload — never cache.
+async function removeBackground(request: Request) {
   const auth = await authenticate()
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
   if (isRateLimited(auth.rateKey)) {
@@ -111,3 +113,5 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ url: urlData.publicUrl })
 }
+
+export const POST = withNoStore(removeBackground)

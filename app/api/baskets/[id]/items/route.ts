@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { MAX_ITEMS_PER_BASKET } from "@/lib/baskets"
 import { prepareBasketItemBatchRows, type BasketItemBatchInput } from "@/lib/basket-item-batch"
+import { withNoStore } from "@/lib/server/cache-control"
 import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -72,7 +73,8 @@ function bodyToItems(body: Record<string, unknown>) {
 }
 
 // Append one or many items to a basket. Rejects with 403 when the basket is full.
-export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+// User-owned mutation — never cache.
+async function addBasketItems(request: Request, context: { params: Promise<{ id: string }> }) {
   const params = await context.params
   const ctx = await getOwnedBasket(params.id)
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
@@ -168,3 +170,5 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     { status: 201 }
   )
 }
+
+export const POST = withNoStore(addBasketItems)

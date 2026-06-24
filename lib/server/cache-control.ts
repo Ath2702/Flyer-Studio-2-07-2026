@@ -1,16 +1,9 @@
 import { NextResponse } from "next/server"
 
-// Cache-Control foundation (Phase 1 — safety first).
+// Cache-Control foundation (Phase 1 safety, Phase 2 public catalog opt-in).
 //
-// The only thing this module does today is make private/dynamic responses
-// explicitly uncacheable. Nothing user-owned (baskets, flyers, credits, billing,
-// store settings, auth/session, generated assets, AI results) may ever be cached
-// by a browser, shared proxy, or CDN, so every risky route gets `no-store`.
-//
-// `publicShortCacheHeaders` is defined for a LATER phase. It is intentionally not
-// wired into any route yet: a route may only opt into public caching once it is
-// proven to have no session/cookie/user dependency and to return only public
-// system rows. Until that proof exists, the safe default is no-store.
+// Private/dynamic responses stay explicitly uncacheable. Public helpers below
+// are opt-in only for routes/assets proven to have no cookie/session/user data.
 
 /**
  * The canonical "never cache this" header set. Belt-and-suspenders on purpose:
@@ -80,25 +73,46 @@ export type PublicShortCacheOptions = {
 }
 
 /**
- * PHASE 2+ ONLY — do not apply broadly. Returns `public` short-cache headers for
+ * Phase 2 public catalog only; do not apply broadly. Returns `public` short-cache headers for
  * a route that has been PROVEN to:
  *   1. have no user/session/cookie dependency,
  *   2. return only public/system rows (no user-owned rows),
  *   3. expose no private storage URLs, and
  *   4. carry no cross-user leakage risk.
  *
- * Defined now only so the contract is reviewed in one place. No route uses it in
- * Phase 1; the safe default everywhere is `no-store`.
+ * The safe default everywhere else is `no-store`.
  */
 export function publicShortCacheHeaders(
   options: PublicShortCacheOptions = {}
 ): Record<string, string> {
   const maxAge = Math.max(0, Math.floor(options.maxAge ?? 60))
-  const sMaxAge = Math.max(0, Math.floor(options.sMaxAge ?? maxAge))
-  const swr = Math.max(0, Math.floor(options.staleWhileRevalidate ?? 0))
+  const sMaxAge = Math.max(0, Math.floor(options.sMaxAge ?? 300))
+  const swr = Math.max(0, Math.floor(options.staleWhileRevalidate ?? 600))
 
   const directives = [`public`, `max-age=${maxAge}`, `s-maxage=${sMaxAge}`]
   if (swr > 0) directives.push(`stale-while-revalidate=${swr}`)
 
   return { "Cache-Control": directives.join(", ") }
+}
+
+export function publicShortCacheJson(
+  data: unknown,
+  init?: ResponseInit,
+  options?: PublicShortCacheOptions
+): NextResponse {
+  const response = NextResponse.json(data, init)
+  for (const [key, value] of Object.entries(publicShortCacheHeaders(options))) {
+    response.headers.set(key, value)
+  }
+  return response
+}
+
+export function publicStaticAssetHeaders(
+  options: PublicShortCacheOptions = {}
+): Record<string, string> {
+  return publicShortCacheHeaders({
+    maxAge: options.maxAge ?? 300,
+    sMaxAge: options.sMaxAge ?? 3600,
+    staleWhileRevalidate: options.staleWhileRevalidate ?? 86400,
+  })
 }

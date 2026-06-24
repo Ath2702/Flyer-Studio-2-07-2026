@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { clearBasketDraft, readBasketDraft, writeBasketDraft, type BasketDraft } from "@/lib/basket-draft"
 import { MAX_ITEMS_PER_BASKET } from "@/lib/baskets"
-import { rememberRecentBasket } from "@/lib/basket-storage"
+import { dispatchBasketsChanged, rememberRecentBasket } from "@/lib/basket-storage"
 import { lookupPriceFromInventory, rememberPriceToInventory } from "@/lib/inventory-price-memory"
 import { cn } from "@/lib/utils"
 import type { BasketItem } from "@/lib/baskets"
@@ -340,6 +340,7 @@ export function BasketEditor({
       lastSavedSerializedRef.current = JSON.stringify(stateRef.current)
       // Persist any valid prices to store inventory so future baskets reuse them.
       syncAllPricesToInventory()
+      dispatchBasketsChanged()
       if (!silent) toast.success(mode === "new" ? "Basket created" : "Basket saved")
       return true
     } finally {

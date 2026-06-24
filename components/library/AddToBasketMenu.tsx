@@ -9,6 +9,8 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { MAX_ITEMS_PER_BASKET } from "@/lib/baskets"
 import type { BasketSummary } from "@/lib/baskets"
+import { dispatchBasketsChanged } from "@/lib/basket-storage"
+import { buildQueryCacheKey, cachedQuery } from "@/lib/client/query-cache"
 import type { LocalImage } from "@/lib/image-storage"
 import { cn } from "@/lib/utils"
 
@@ -29,15 +31,13 @@ export function AddToBasketMenu({ image }: AddToBasketMenuProps) {
   useEffect(() => {
     if (!open) return
     setLoading(true)
-    fetch("/api/baskets")
-      .then(async (response) => {
-        if (!response.ok) {
-          setBaskets([])
-          return
-        }
-        const data = await response.json()
-        setBaskets(data.baskets ?? [])
-      })
+    cachedQuery(buildQueryCacheKey({ route: "/api/baskets", storeId: "current" }), async () => {
+      const response = await fetch("/api/baskets")
+      if (!response.ok) return []
+      const data = await response.json()
+      return (data.baskets ?? []) as BasketSummary[]
+    })
+      .then(setBaskets)
       .finally(() => setLoading(false))
   }, [open])
 
@@ -73,6 +73,7 @@ export function AddToBasketMenu({ image }: AddToBasketMenuProps) {
         return
       }
       toast.success(`Added to "${basket.name}"`)
+      dispatchBasketsChanged()
       setBaskets((current) =>
         current.map((b) => (b.id === basket.id ? { ...b, item_count: b.item_count + 1 } : b))
       )

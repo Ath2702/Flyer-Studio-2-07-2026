@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { matchImageBank } from "@/lib/matching"
 import { imageBank } from "@/lib/sample-data"
+import { withNoStore } from "@/lib/server/cache-control"
 import {
   getClientIp,
   isDevPreview,
@@ -16,7 +17,8 @@ import { getServerSupabase } from "@/lib/supabase/server"
 const MAX_ITEMS = 500
 const MAX_BODY_CHARS = 256 * 1024
 
-export async function POST(request: Request) {
+// Auth-gated matching over caller-supplied product names — never cache.
+async function matchImages(request: Request) {
   let rateKey = getClientIp(request)
   if (!isDevPreview()) {
     const supabase = await getServerSupabase()
@@ -42,3 +44,5 @@ export async function POST(request: Request) {
 
   return NextResponse.json(matchImageBank(items, imageBank))
 }
+
+export const POST = withNoStore(matchImages)

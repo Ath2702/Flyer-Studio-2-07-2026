@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { MAX_ITEMS_PER_BASKET, type BasketItemInput } from "@/lib/baskets"
+import { withNoStore } from "@/lib/server/cache-control"
 import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -66,7 +67,8 @@ function sanitizeItems(items: unknown): BasketItemInput[] {
   return sanitized.slice(0, MAX_ITEMS_PER_BASKET)
 }
 
-export async function GET(_request: Request, props: { params: Promise<{ id: string }> }) {
+// User-owned basket — never cache (read / update / delete).
+async function getBasket(_request: Request, props: { params: Promise<{ id: string }> }) {
   const { id } = await props.params
   const ctx = await getOwnedBasket(id)
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
@@ -83,7 +85,7 @@ export async function GET(_request: Request, props: { params: Promise<{ id: stri
   return NextResponse.json({ basket: { ...basket, items: items ?? [] } })
 }
 
-export async function PUT(request: Request, props: { params: Promise<{ id: string }> }) {
+async function updateBasket(request: Request, props: { params: Promise<{ id: string }> }) {
   const { id } = await props.params
   const ctx = await getOwnedBasket(id)
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
@@ -144,7 +146,7 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
   return NextResponse.json({ ok: true })
 }
 
-export async function DELETE(_request: Request, props: { params: Promise<{ id: string }> }) {
+async function deleteBasket(_request: Request, props: { params: Promise<{ id: string }> }) {
   const { id } = await props.params
   const ctx = await getOwnedBasket(id)
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
@@ -158,3 +160,7 @@ export async function DELETE(_request: Request, props: { params: Promise<{ id: s
 
   return NextResponse.json({ ok: true })
 }
+
+export const GET = withNoStore(getBasket)
+export const PUT = withNoStore(updateBasket)
+export const DELETE = withNoStore(deleteBasket)

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withNoStore } from "@/lib/server/cache-control";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 // Keep production logs free of PII (user email) and raw provider/OAuth detail.
@@ -11,7 +12,8 @@ function devError(...args: unknown[]) {
   if (isDev) console.error(...args);
 }
 
-export async function GET(request: Request) {
+// OAuth code exchange + session-bearing redirects — never cache.
+async function handleAuthCallback(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
   const next = searchParams.get("next") ?? "/templates";
@@ -79,3 +81,5 @@ export async function GET(request: Request) {
   // Fallback to login with a generic error message if something fails.
   return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent("Sign-in failed. Please try again.")}`);
 }
+
+export const GET = withNoStore(handleAuthCallback);

@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server"
 
+import { withNoStore } from "@/lib/server/cache-control"
 import { resolveCreditsForUser } from "@/lib/credits"
 import { getServerSupabase } from "@/lib/supabase/server"
 
-export async function GET() {
+// User-owned credit/plan state — never cache.
+async function getCredits() {
   const supabase = await getServerSupabase()
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
@@ -29,3 +31,5 @@ export async function GET() {
     planExpiresAt: state.planExpiresAt,
   })
 }
+
+export const GET = withNoStore(getCredits)

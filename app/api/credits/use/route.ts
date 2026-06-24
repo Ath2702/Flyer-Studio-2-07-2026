@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server"
 
+import { withNoStore } from "@/lib/server/cache-control"
 import { consumeCredit } from "@/lib/credits"
 import { getServerSupabase } from "@/lib/supabase/server"
 
-export async function POST() {
+// Mutates credit balance — never cache.
+async function consumeCreditHandler() {
   const supabase = await getServerSupabase()
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
@@ -29,3 +31,5 @@ export async function POST() {
 
   return NextResponse.json({ success: true, watermark: result.state.watermark })
 }
+
+export const POST = withNoStore(consumeCreditHandler)

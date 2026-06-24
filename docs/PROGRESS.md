@@ -2,6 +2,30 @@
 
 Last updated: 2026-06-24
 
+## Cache Control Phase 1 - safety-first no-store headers - 2026-06-24
+
+What was done:
+
+- Added a single cache-control helper module `lib/server/cache-control.ts`: `NO_STORE_HEADERS` (frozen: `Cache-Control: no-store, no-cache, must-revalidate, proxy-revalidate` + `Pragma: no-cache` + `Expires: 0`), `noStoreHeaders()`, `applyNoStore(res)`, `privateNoStoreJson(data, init?)`, and `withNoStore(handler)` (wraps an App Router handler so every return path - success/4xx/5xx/redirect - is no-store, preserving param/context types).
+- Defined `publicShortCacheHeaders()` for a future phase only; it is not wired to any route. Phase 1 deliberately adds no public/aggressive caching.
+- Applied `no-store` via `withNoStore` to API routes and the auth callback by renaming each exported handler to a private function and re-exporting through the wrapper, leaving internal route logic unchanged.
+- `image-bank/search` and `image-bank/facets` were inspected as public-cache candidates and rejected for Phase 1 because upload/user-contributed rows can be involved; they receive `no-store` now and are left for a later public-cache review.
+- No schema, migrations, package/framework, auth, billing, or credits logic changes; headers only.
+- Resolved cache-control branch rebase after PR #17; preserved latest editor/palette work and no-store route headers.
+
+Files changed:
+
+- New: `lib/server/cache-control.ts`, `lib/server/cache-control.test.ts`, `tests/cache-control-routes.test.ts`.
+- Edited (handler-to-wrapped-export only): `app/auth/callback/route.ts`, `app/api/credits/check/route.ts`, `app/api/credits/use/route.ts`, `app/api/baskets/route.ts`, `app/api/baskets/[id]/route.ts`, `app/api/baskets/[id]/items/route.ts`, `app/api/flyers/create/route.ts`, `app/api/flyers/[id]/render/route.ts`, `app/api/generate-template/route.ts`, `app/api/remove-bg/route.ts`, `app/api/pos/v1/products/route.ts`, `app/api/inventory/bulk-insert/route.ts`, `app/api/match-images/route.ts`, `app/api/templates/palette-from-hero/route.ts`, `app/api/image-bank/library/route.ts`, `app/api/image-bank/search/route.ts`, `app/api/image-bank/facets/route.ts`.
+
+Verified:
+
+- `npm ls next eslint-config-next` -> `next@14.2.35`, `eslint-config-next@14.2.35` (unchanged).
+- `npx tsc --noEmit --pretty false` -> exit 0.
+- `npm run build` -> exit 0.
+- Focused: `npx vitest run lib/server/cache-control.test.ts tests/cache-control-routes.test.ts` -> 24/24 passed.
+- Full: `npm run test -- --pool=forks --maxWorkers=1` -> 107 files, 677/677 passed.
+
 ## Hero Palette Engine v2 — hero-driven grid/footer palette - 2026-06-24
 
 Branch: `safe/product-position-controls`. Palette extraction/resolution/application only. No deps/DB/auth/billing/cache/migrations. Next 14.2.35. Not committed.

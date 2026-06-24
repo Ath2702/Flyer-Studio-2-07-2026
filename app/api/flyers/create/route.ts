@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { createDemoFlyer } from "@/lib/sample-data"
 import { getTemplateBySlug } from "@/lib/sample-templates"
+import { withNoStore } from "@/lib/server/cache-control"
 import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -12,7 +13,8 @@ interface CreateFlyerBody {
   title?: string
 }
 
-export async function POST(request: Request) {
+// User-owned flyer creation — never cache.
+async function createFlyer(request: Request) {
   const supabase = await getServerSupabase()
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
@@ -83,3 +85,5 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ flyerId: flyer.id })
 }
+
+export const POST = withNoStore(createFlyer)

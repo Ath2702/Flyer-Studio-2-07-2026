@@ -4,6 +4,7 @@ import { buildPaletteFromPixels } from "@/lib/palette"
 import { buildPaletteWrapper, isPaletteWrapper, type PaletteWrapper } from "@/lib/palette/wrapper"
 import { normalizeTemplatePalette } from "@/lib/template-palette"
 import { isTemplateAdmin } from "@/lib/server/admin"
+import { withNoStore } from "@/lib/server/cache-control"
 import { getClientIp, rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -125,7 +126,8 @@ async function handleSaveDefault(body: SaveBody) {
   return NextResponse.json({ ok: true, slug, wrapper })
 }
 
-export async function POST(request: Request) {
+// Pixel-buffer palette extraction + admin-only global template write — never cache.
+async function paletteFromHero(request: Request) {
   const limited = rateLimit("templates-palette", getClientIp(request), { limit: 30, windowMs: 60_000 })
   if (limited.limited) return rateLimitResponse(limited)
 
@@ -139,3 +141,5 @@ export async function POST(request: Request) {
   if (body.mode === "save_default") return handleSaveDefault(body as SaveBody)
   return handleExtract(body as ExtractBody)
 }
+
+export const POST = withNoStore(paletteFromHero)

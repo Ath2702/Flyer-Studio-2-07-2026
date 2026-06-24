@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { withNoStore } from "@/lib/server/cache-control"
 import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -57,7 +58,10 @@ async function legacyFacets(
 // image_bank_facets() so the filter dropdowns never stream the whole table into
 // the Next.js process. Falls back to a bounded route-side aggregate when the RPC
 // has not been deployed yet.
-export async function GET(request: Request) {
+// Phase-1 cache stance: NO-STORE. Aggregates over `image_bank`, which can include
+// user-contributed `source=upload` rows, so brand/category facets are not provably
+// system-only. Candidate for a public short cache in a later phase once proven.
+async function getImageBankFacets(request: Request) {
   const limit429 = rateLimit("image-bank-facets", getClientIp(request), { limit: 300, windowMs: 60_000 })
   if (limit429.limited) return rateLimitResponse(limit429)
 
@@ -87,3 +91,5 @@ export async function GET(request: Request) {
   }
   return NextResponse.json(fallback)
 }
+
+export const GET = withNoStore(getImageBankFacets)

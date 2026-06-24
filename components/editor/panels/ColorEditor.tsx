@@ -202,7 +202,7 @@ export function ColorEditor() {
 
   return (
     <div data-editor-panel="colors" data-testid="panel-colors" className="grid gap-4 p-4">
-      <header>
+       <header>
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Colors</div>
         <h2 className="mt-1 text-lg font-bold">Flyer color system</h2>
       </header>

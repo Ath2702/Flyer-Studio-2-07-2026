@@ -9,6 +9,7 @@ export interface BasketDraftProduct {
   mrp: string
   unit: string
   image_url: string | null
+  thumb_url?: string | null
   image_bank_id: string | null
 }
 

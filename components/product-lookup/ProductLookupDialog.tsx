@@ -14,6 +14,8 @@ import {
   categoryLabel,
   fetchImageBankFacets,
   fetchMyLibraryImageBank,
+  imageBankDisplayUrl,
+  productPickDisplayUrl,
   searchImageBank,
   toProductPick,
   type ImageBankFacets,
@@ -160,7 +162,7 @@ function ResultsGrid({ results, loading, emptyText, compact = false, cardStateFo
               </span>
             ) : null}
             <div className={cn("relative w-full overflow-hidden rounded-[8px] bg-muted", imgHeight)}>
-              <ResultImageInner src={row.thumb_url || row.image_url} alt={row.display_name} />
+              <ResultImageInner src={imageBankDisplayUrl(row)} alt={row.display_name} />
             </div>
             <div className={cn("mt-1.5 line-clamp-2 font-semibold leading-snug", compact ? "min-h-[24px] text-[11px]" : "min-h-[28px] text-xs")}>
               {row.display_name}
@@ -513,7 +515,7 @@ function SelectedSidebar({ picks, max, onRemove }: SelectedSidebarProps) {
             >
               <div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-[6px] bg-muted">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={pick.image_url} alt={pick.display_name} className="h-full w-full object-contain" />
+                <img src={productPickDisplayUrl(pick)} alt={pick.display_name} className="h-full w-full object-contain" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="line-clamp-1 text-xs font-semibold">{pick.display_name}</div>

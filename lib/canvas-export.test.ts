@@ -10,6 +10,7 @@ import {
   exportFlyerImage,
   exportFlyerPdf,
   shareFlyerToWhatsApp,
+  warmExportImages,
   waitForCanvasImages,
 } from "@/lib/canvas-export"
 
@@ -93,6 +94,67 @@ describe("canvas export", () => {
     await waitForCanvasImages(node, 100)
 
     expect(decode).toHaveBeenCalled()
+  })
+
+  it("warms only safe export image classes and redacts skipped risky URLs", async () => {
+    const loadedSrcs: string[] = []
+    class MockImage {
+      crossOrigin = ""
+      decoding = ""
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      set src(value: string) {
+        loadedSrcs.push(value)
+        window.setTimeout(() => this.onload?.(), 0)
+      }
+    }
+    vi.stubGlobal("Image", MockImage)
+
+    const report = await warmExportImages(
+      [
+        "/templates/hero/weekend-big-deals.png",
+        "data:image/png;base64,AAAA",
+        "https://example-cdn.test/product.png",
+        "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/sign/store-uploads/user-1/logo.png?token=secret",
+      ],
+      { timeoutMs: 50, concurrency: 2 }
+    )
+
+    expect(loadedSrcs).toEqual(["/templates/hero/weekend-big-deals.png"])
+    expect(report.loaded).toBe(2)
+    expect(report.attempted).toBe(1)
+    expect(report.skippedImages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ risk: "external" }),
+        expect.objectContaining({ risk: "private_or_unknown" }),
+      ])
+    )
+    expect(JSON.stringify(report.skippedImages)).not.toContain("user-1")
+    expect(JSON.stringify(report.skippedImages)).not.toContain("secret")
+  })
+
+  it("continues export when image warmup cannot load a safe image", async () => {
+    const canvas = addCanvas()
+    const image = document.createElement("img")
+    image.src = "/templates/hero/weekend-big-deals.png"
+    Object.defineProperty(image, "complete", { configurable: true, value: true })
+    Object.defineProperty(image, "decode", { configurable: true, value: vi.fn().mockResolvedValue(undefined) })
+    canvas.appendChild(image)
+    class FailingImage {
+      crossOrigin = ""
+      decoding = ""
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      set src(_value: string) {
+        window.setTimeout(() => this.onerror?.(), 0)
+      }
+    }
+    vi.stubGlobal("Image", FailingImage)
+    mocks.toPng.mockResolvedValue("data:image/png;base64,exported")
+
+    await expect(captureFlyerCanvas("png")).resolves.toBe("data:image/png;base64,exported")
+
+    expect(mocks.toPng).toHaveBeenCalled()
   })
 
   it("restores the previous export-rendering state after capture failure", async () => {

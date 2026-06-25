@@ -6,6 +6,7 @@ import {
   collectExportImageUrls,
   isDataUrl,
   isLikelyPublicAssetUrl,
+  redactExportImageUrl,
   isSameOriginUrl,
   type ExportImageRisk,
 } from "@/lib/export/export-image-preflight"
@@ -67,6 +68,35 @@ describe("export image preflight URL classification", () => {
       "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/owner-uploads/store-1/logo.png",
       "private_or_unknown"
     )
+    expectRisk(
+      "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/store-uploads/rmbg/user-1/item.png",
+      "private_or_unknown"
+    )
+    expectRisk(
+      "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/image-bank/uploads/user-1/item.png",
+      "private_or_unknown"
+    )
+  })
+
+  it("keeps image-bank public safety conservative until rows use system thumbnail paths", () => {
+    const publicSystemThumb =
+      "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/image-bank/system/thumbs/amul-milk-a1b2c3d4.webp"
+    const publicOriginal =
+      "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/image-bank/system/amul-milk.png"
+
+    expectRisk(publicSystemThumb, "public_safe")
+    expectRisk(publicOriginal, "public_safe")
+    expect(isLikelyPublicAssetUrl("https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/image-bank/private/user-1/item.png")).toBe(false)
+  })
+
+  it("redacts private or tokenized image URLs for diagnostics", () => {
+    const redacted = redactExportImageUrl(
+      "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/sign/store-uploads/user-1/logo.png?token=secret"
+    )
+
+    expect(redacted).toContain("/storage/v1/object/sign/[redacted]")
+    expect(redacted).not.toContain("user-1")
+    expect(redacted).not.toContain("secret")
   })
 })
 

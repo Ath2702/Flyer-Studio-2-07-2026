@@ -59,7 +59,7 @@ async function getUserImageLibrary(request: Request) {
 
   const { data: results, error: bankError } = await supabase
     .from("image_bank")
-    .select("id, canonical_name, display_name, brand, category, image_url, variants")
+    .select("id, canonical_name, display_name, brand, category, image_url, thumb_url, variants")
     .in("id", uniqueIds)
 
   if (bankError) {

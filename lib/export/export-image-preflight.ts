@@ -122,6 +122,34 @@ function hasPrivateBucketHint(bucket: string) {
   return PRIVATE_SUPABASE_BUCKET_HINTS.some((hint) => bucket.includes(hint))
 }
 
+function hasPrivateStoragePathHint(path: string) {
+  const lowerPath = path.toLowerCase()
+  return PRIVATE_SUPABASE_BUCKET_HINTS.some((hint) => lowerPath.split(/[/?#._-]+/).includes(hint) || lowerPath.includes(`/${hint}/`))
+}
+
+function readSupabasePublicBucketAndPath(url: string): { bucket: string; path: string } | null {
+  const parsed = parseUrl(url)
+  if (!parsed) return null
+
+  const marker = "/storage/v1/object/public/"
+  const markerIndex = parsed.pathname.indexOf(marker)
+  if (markerIndex === -1) return null
+
+  const afterMarker = parsed.pathname.slice(markerIndex + marker.length)
+  const [bucket, ...pathParts] = afterMarker.split("/")
+  if (!bucket) return null
+
+  return {
+    bucket: decodeURIComponent(bucket).toLowerCase(),
+    path: decodeURIComponent(pathParts.join("/")),
+  }
+}
+
+function isSafePublicImageBankStoragePath(path: string) {
+  const normalized = path.replace(/^\/+/, "").toLowerCase()
+  return normalized.startsWith("system/") || normalized.startsWith("thumbnails/system/")
+}
+
 export function isDataUrl(url: string | null | undefined) {
   return /^data:image\//i.test(normalizeImageUrl(url))
 }
@@ -150,10 +178,33 @@ export function isLikelyPublicAssetUrl(url: string | null | undefined) {
 
   if (!isSupabaseStorageUrl(normalizedUrl)) return false
 
-  const bucket = readSupabasePublicBucket(normalizedUrl)
+  const storage = readSupabasePublicBucketAndPath(normalizedUrl)
+  const bucket = storage?.bucket ?? readSupabasePublicBucket(normalizedUrl)
   if (!bucket || hasPrivateBucketHint(bucket)) return false
+  if (storage?.path && hasPrivateStoragePathHint(storage.path)) return false
+  if (bucket === "image-bank") return Boolean(storage?.path && isSafePublicImageBankStoragePath(storage.path))
 
   return PUBLIC_SUPABASE_BUCKETS.has(bucket)
+}
+
+export function redactExportImageUrl(url: string | null | undefined) {
+  const normalizedUrl = normalizeImageUrl(url)
+  if (!normalizedUrl) return "[missing]"
+  if (isDataUrl(normalizedUrl)) return "data:image/[redacted]"
+
+  const parsed = parseUrl(normalizedUrl)
+  if (!parsed) return "[invalid-url]"
+
+  const storageMatch = parsed.pathname.match(/^(.*\/storage\/v1\/object\/(?:public|sign|authenticated)\/).*/)
+  if (storageMatch) {
+    return `${parsed.origin}${storageMatch[1]}[redacted]`
+  }
+
+  if (normalizedUrl.startsWith("/") && !normalizedUrl.startsWith("//")) {
+    return parsed.pathname
+  }
+
+  return `${parsed.origin}/[redacted]`
 }
 
 export function classifyExportImageUrl(url: string | null | undefined): ExportImageClassification {

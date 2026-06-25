@@ -1,6 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { getTemplateBySlug, getTemplates, getTemplateVisibilityDiagnostics, isKnownGoodCardImage, normalizeSupabaseTemplate, SUPABASE_TEMPLATES_CACHE_KEY } from "@/lib/sample-templates"
+import {
+  getTemplateBySlug,
+  getTemplates,
+  getTemplateVisibilityDiagnostics,
+  isKnownGoodCardImage,
+  isLongCacheSafeTemplatePreviewUrl,
+  normalizeSupabaseTemplate,
+  readCachedSupabaseTemplateHeroUrl,
+  readCachedSupabaseTemplatePreviewUrl,
+  SUPABASE_TEMPLATES_CACHE_KEY,
+} from "@/lib/sample-templates"
 
 const SUPABASE_HERO = "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/Beauty%20&%20hygiene%20flash%20deals%20sale.png"
 
@@ -38,6 +48,23 @@ describe("Supabase-backed templates", () => {
 
     const heroOnly = normalizeSupabaseTemplate({ slug: "x", name: "X", hero_image_url: SUPABASE_HERO })
     expect(heroOnly?.preview_image_url).toBe(SUPABASE_HERO)
+  })
+
+  it("keeps cached template preview and editor/export hero roles separate", () => {
+    seedSupabase([
+      {
+        slug: "role-split",
+        hero_image_url: "https://proj.supabase.co/storage/v1/object/public/header-images/role-split.png",
+        preview_image_url: "https://proj.supabase.co/storage/v1/object/public/template-previews/role-split/role-split-a1b2c3d4.webp",
+      },
+    ])
+
+    expect(readCachedSupabaseTemplatePreviewUrl("role-split")).toBe(
+      "https://proj.supabase.co/storage/v1/object/public/template-previews/role-split/role-split-a1b2c3d4.webp"
+    )
+    expect(readCachedSupabaseTemplateHeroUrl("role-split")).toBe(
+      "https://proj.supabase.co/storage/v1/object/public/header-images/role-split.png"
+    )
   })
 
   it("uses Supabase preview_image_url as the editor hero when hero_image_url is missing", () => {
@@ -167,6 +194,21 @@ describe("Supabase-backed templates", () => {
     expect(isKnownGoodCardImage("https://image.pollinations.ai/prompt/x")).toBe(false)
     expect(isKnownGoodCardImage("/templates/hero/weekend-big-deals.png")).toBe(true)
     expect(isKnownGoodCardImage(SUPABASE_HERO)).toBe(true)
+  })
+
+  it("rejects signed/private template preview URLs and marks only versioned previews as long-cache safe", () => {
+    expect(isKnownGoodCardImage("https://proj.supabase.co/storage/v1/object/sign/header-images/template.png?token=secret")).toBe(false)
+    expect(isKnownGoodCardImage("https://proj.supabase.co/storage/v1/object/authenticated/store-uploads/user-1/template.png")).toBe(false)
+    expect(isKnownGoodCardImage("https://proj.supabase.co/storage/v1/object/public/store-uploads/user-1/template.png")).toBe(false)
+
+    expect(isLongCacheSafeTemplatePreviewUrl("/templates/previews/weekend-big-deals-a1b2c3d4.webp")).toBe(true)
+    expect(isLongCacheSafeTemplatePreviewUrl("/templates/hero/weekend-big-deals.png")).toBe(false)
+    expect(
+      isLongCacheSafeTemplatePreviewUrl("https://proj.supabase.co/storage/v1/object/public/template-previews/weekend/weekend-a1b2c3d4.webp")
+    ).toBe(true)
+    expect(
+      isLongCacheSafeTemplatePreviewUrl("https://proj.supabase.co/storage/v1/object/public/header-images/weekend-big-deals.png")
+    ).toBe(false)
   })
 
   it("ignores the localStorage cache when dynamic=false (server / first-render determinism)", () => {

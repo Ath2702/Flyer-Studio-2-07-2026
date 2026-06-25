@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 
 import { imageBank } from "../lib/sample-data"
+import { IMAGE_BANK_MUTABLE_PUBLIC_CACHE_CONTROL } from "../lib/storage-cache-policy"
 import { getSupabaseAdmin } from "../lib/supabase/admin"
 
 function toDisplayName(canonicalName: string) {
@@ -35,6 +36,7 @@ async function main() {
     const sample = imageBank.find((item) => item.canonical_name === canonicalName)
 
     const { error: uploadError } = await supabase.storage.from("image-bank").upload(storagePath, buffer, {
+      cacheControl: IMAGE_BANK_MUTABLE_PUBLIC_CACHE_CONTROL,
       contentType: "image/png",
       upsert: true,
     })

@@ -7,11 +7,12 @@ describe("sample templates", () => {
     localStorage.clear()
   })
 
-  it("defaults new flyer grids to a balanced 85% product image scale", () => {
-    // New/default flyer grids should open at 0.85 (85%) — less cramped and more
-    // premium than the older 115%. Existing saved flyers keep their own value.
+  it("defaults new flyer grids to a balanced 100% product image scale", () => {
+    // New/default flyer grids open at 1.0 (100%) — images stay visible across all
+    // layouts (the old 115% felt large in 5x3; 85% hid images behind the badge in
+    // dense/mixed layouts). Existing saved flyers keep their own value.
     sampleTemplates.forEach((template) => {
-      expect(template.defaultZones.productGrid.imageScale).toBe(0.85)
+      expect(template.defaultZones.productGrid.imageScale).toBe(1)
     })
   })
 

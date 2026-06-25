@@ -29,7 +29,7 @@ import { saveLocalImage } from "@/lib/image-storage"
 import { applyProductImageOverride, resetProductImageOverride } from "@/lib/normalize-product-state"
 import { resolveProductCardBackground } from "@/lib/product-card-background"
 import { resolveProductImage } from "@/lib/resolve-product-image"
-import { DEFAULT_PRODUCT_CARD_BACKGROUND, normalizeProductControls } from "@/lib/product-controls"
+import { DEFAULT_PRODUCT_CARD_BACKGROUND, DEFAULT_PRODUCT_IMAGE_SCALE, normalizeProductControls } from "@/lib/product-controls"
 import type { FlyerZones, Lang, PricingSettings, Product, ProductState } from "@/lib/types"
 
 const ProductLookupDialog = dynamic(() => import("@/components/product-lookup/ProductLookupDialog").then((mod) => mod.ProductLookupDialog), { ssr: false })
@@ -240,7 +240,7 @@ export function EditProductModal({
 
   const previewName = activeDraft.override.name ?? activeProduct.name
   const previewImage = resolveProductImage(activeProduct, activeDraft)
-  const previewImageScale = productGrid.imageScale * ((activeDraft.image_scale ?? 100) / 100)
+  const previewImageScale = (productGrid.imageScale ?? DEFAULT_PRODUCT_IMAGE_SCALE) * ((activeDraft.image_scale ?? 100) / 100)
   const previewPricing = resolveProductPricingSettings(pricingSettings, activeDraft)
   const priceValues = getProductPriceValues(activeProduct, activeDraft)
   const resolvedCardBackground = resolveProductCardBackground({

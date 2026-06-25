@@ -19,6 +19,7 @@ import { formatInr, getProductPriceValues, isInvalidDiscountPricing, normalizePr
 import { useEditorStore } from "@/lib/editor-store"
 import { clampProductImagePosition } from "@/lib/product-image-position"
 import { hasExplicitProductCardBackgroundOverride } from "@/lib/product-card-background"
+import { DEFAULT_PRODUCT_IMAGE_SCALE } from "@/lib/product-controls"
 import { resolveProductImage } from "@/lib/resolve-product-image"
 import { sampleProducts } from "@/lib/sample-data"
 import type { OfferBadgeType, PriceTagStyle, PricingSettings, Product, ProductState } from "@/lib/types"
@@ -194,7 +195,7 @@ export function ProductsEditor() {
           step={5}
           suffix="%"
           testId="slider-global-image-scale"
-          value={Math.round((productGrid?.imageScale ?? 1) * 100)}
+          value={Math.round((productGrid?.imageScale ?? DEFAULT_PRODUCT_IMAGE_SCALE) * 100)}
           onPreview={(value) =>
             updateZonesPreview((z) => ({ ...z, productGrid: { ...z.productGrid, imageScale: value / 100 } }))
           }

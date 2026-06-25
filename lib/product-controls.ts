@@ -6,6 +6,13 @@ import {
 
 export { DEFAULT_PRODUCT_CARD_BACKGROUND } from "@/lib/product-card-background"
 
+// Single source of truth for the global product image scale default. Every code
+// path that reads productGrid.imageScale must fall back to THIS value so the
+// grid render, the Edit Product preview, and the scale sliders always agree — a
+// product can never render at a different size than its editor shows. 125% reads
+// well across layouts (fills cards without leaving images small behind badges).
+export const DEFAULT_PRODUCT_IMAGE_SCALE = 1.25
+
 type ProductLite = Pick<Product, "id" | "name" | "sale_price" | "regular_price" | "unit" | "image_url">
 
 interface SlotActionInput {

@@ -1,6 +1,7 @@
 import { localHeroPath, pollinationsSource, resolveHeroPreviewUrl, resolveHeroUrl, supabaseSlugHeroUrl } from "@/lib/template-assets"
 import { DEFAULT_PRICING_SETTINGS } from "@/lib/discount"
 import { normalizeDateContainerSettings } from "@/lib/hero-date"
+import { DEFAULT_PRODUCT_IMAGE_SCALE } from "@/lib/product-controls"
 import { getTemplatePalette, normalizeTemplatePalette } from "@/lib/template-palette"
 import { getTemplateTaxonomy, type QuickTemplateFilter } from "@/lib/template-taxonomy"
 import type { FlyerZones, HeroRenderMode, HeroSource, Lang, ProductGridLayoutType, TemplateCategory, TemplateCopyBlock, TemplateDefinition, TemplateStyle } from "@/lib/types"
@@ -183,13 +184,10 @@ export function createDefaultZones(input: {
       cardSpacing: 4,
       cardRadius: 4,
       cardHeightScale: 1,
-      // Default product image scale for new/default flyer grids. 100% keeps images
-      // clearly visible across every layout — the old 115% felt too large in a
-      // uniform 5x3, while 85% shrank images so much in dense/mixed layouts
-      // (Railroad, Banner Breaker, Magazine Zigzag) that they hid behind the price
-      // badge. Existing saved flyers keep their own persisted imageScale, and
-      // per-product image_scale overrides still multiply on top of this default.
-      imageScale: 1,
+      // Default product image scale for new/default flyer grids — see
+      // DEFAULT_PRODUCT_IMAGE_SCALE (125%). Existing saved flyers keep their own
+      // persisted imageScale; per-product image_scale overrides multiply on top.
+      imageScale: DEFAULT_PRODUCT_IMAGE_SCALE,
       product_image_position: { x: 0, y: 0 },
       showProductName: true,
       showMRP: true,

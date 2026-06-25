@@ -34,6 +34,7 @@ import { getMixedPreset, slotSize, type MixedGridPreset } from "@/lib/grid-prese
 import { localizeUnit, pickLang, useLang } from "@/lib/i18n"
 import {
   DEFAULT_PRODUCT_CARD_BACKGROUND,
+  DEFAULT_PRODUCT_IMAGE_SCALE,
   insertProductIntoSlot,
   markProductRemoved,
   normalizeProductControls,
@@ -689,7 +690,7 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
           productNameTextColor={productNameTextColor}
           cardTransparent={state.card_transparent}
           cardRadius={productGrid.cardRadius}
-          imageScale={(productGrid.imageScale ?? 1.15) * ((state.image_scale ?? 100) / 100) || 1.15}
+          imageScale={(productGrid.imageScale ?? DEFAULT_PRODUCT_IMAGE_SCALE) * ((state.image_scale ?? 100) / 100) || DEFAULT_PRODUCT_IMAGE_SCALE}
           imageOffsetX={imagePosition.x}
           imageOffsetY={imagePosition.y}
           showPrice={Boolean(pricing.show_price)}

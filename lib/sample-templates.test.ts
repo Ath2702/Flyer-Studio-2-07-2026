@@ -1,18 +1,20 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { getAllTemplates, getTemplateBySlug, sampleTemplates } from "@/lib/sample-templates"
+import { DEFAULT_PRODUCT_IMAGE_SCALE } from "@/lib/product-controls"
 
 describe("sample templates", () => {
   beforeEach(() => {
     localStorage.clear()
   })
 
-  it("defaults new flyer grids to a balanced 100% product image scale", () => {
-    // New/default flyer grids open at 1.0 (100%) — images stay visible across all
-    // layouts (the old 115% felt large in 5x3; 85% hid images behind the badge in
-    // dense/mixed layouts). Existing saved flyers keep their own value.
+  it("defaults new flyer grids to the shared 125% product image scale", () => {
+    // New/default flyer grids open at DEFAULT_PRODUCT_IMAGE_SCALE (1.25). Every
+    // read-path (grid render, Edit Product preview, scale sliders) falls back to
+    // the same constant so a product never renders at a size different from its
+    // editor. Existing saved flyers keep their own persisted value.
     sampleTemplates.forEach((template) => {
-      expect(template.defaultZones.productGrid.imageScale).toBe(1)
+      expect(template.defaultZones.productGrid.imageScale).toBe(DEFAULT_PRODUCT_IMAGE_SCALE)
     })
   })
 

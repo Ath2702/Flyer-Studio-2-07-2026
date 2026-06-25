@@ -76,6 +76,7 @@ describe("ColorEditor", () => {
 
     const zones = useEditorStore.getState().zones
     expect(zones?.productGrid.productAreaBackground).toBe("#ECFDF5")
+    expect(zones?.productGrid.productAreaBackgroundOverride).toBe(true)
     expect(zones?.productGrid.globalCardBackground).toBe("#FFF7ED")
     expect(zones?.footer.backgroundColor).toBe("#134E4A")
     expect(screen.queryByLabelText("Product card border/divider color swatch")).toBeNull()
@@ -147,6 +148,7 @@ describe("ColorEditor", () => {
     fireEvent.click(screen.getByTestId("reset-product-area-background"))
 
     expect(useEditorStore.getState().zones?.productGrid.productAreaBackground).toBe("#452ACB")
+    expect(useEditorStore.getState().zones?.productGrid.productAreaBackgroundOverride).toBe(false)
   })
 
   it("resets card backgrounds to white without touching other colors", () => {

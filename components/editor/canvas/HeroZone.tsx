@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react"
+import { useEffect, useMemo, useState, type CSSProperties, type SyntheticEvent } from "react"
 
 import { LogoBadge, resolveLogoUrl } from "@/components/editor/canvas/LogoBadge"
 import { SelectionOutline } from "@/components/editor/canvas/SelectionOutline"
@@ -78,6 +78,7 @@ export function HeroZone() {
   const [hovered, setHovered] = useState(false)
   const [dateModalOpen, setDateModalOpen] = useState(false)
   const [dateDraft, setDateDraft] = useState("")
+  const [heroNaturalSize, setHeroNaturalSize] = useState<{ width: number; height: number } | null>(null)
   const profile = useStoreProfile()
   const zones = useEditorStore((state) => state.zones)
   const hero = useEditorStore((state) => state.zones?.hero)
@@ -101,6 +102,10 @@ export function HeroZone() {
   useEffect(() => {
     setHeroSrc(resolvedHeroBackgroundImage)
   }, [resolvedHeroBackgroundImage])
+
+  useEffect(() => {
+    setHeroNaturalSize(null)
+  }, [heroSrc])
 
   useEffect(() => {
     if (!templateSlug || !isTemplateManagedHeroSrc(heroBackgroundImage)) return
@@ -208,6 +213,7 @@ export function HeroZone() {
   }
 
   function handleHeroError() {
+    setHeroNaturalSize(null)
     recordBrokenTemplateImage(template?.slug ?? templateSlug ?? "unknown-template", heroSrc, "editor-hero-image-error")
 
     if (templatePreviewFallbackUrl) {
@@ -230,6 +236,13 @@ export function HeroZone() {
 
     setHeroSrc(null)
   }
+
+  function handleHeroLoad(event: SyntheticEvent<HTMLImageElement>) {
+    const { naturalWidth, naturalHeight } = event.currentTarget
+    setHeroNaturalSize(naturalWidth > 0 && naturalHeight > 0 ? { width: naturalWidth, height: naturalHeight } : null)
+  }
+
+  const heroResolutionLabel = heroNaturalSize ? `${heroNaturalSize.width} × ${heroNaturalSize.height} px` : null
 
   return (
     <section
@@ -260,8 +273,29 @@ export function HeroZone() {
           crossOrigin="anonymous"
           loading="eager"
           decoding="async"
+          onLoad={handleHeroLoad}
           onError={handleHeroError}
         />
+      ) : null}
+      {heroResolutionLabel ? (
+        <div
+          data-editor-only="true"
+          data-export-ignore="true"
+          data-testid="hero-resolution-label"
+          className="editor-chrome pointer-events-none absolute bottom-3 right-3 z-30 rounded-full bg-slate-950/78 px-2.5 py-1 text-[11px] font-semibold leading-none text-white shadow-sm backdrop-blur"
+        >
+          {heroResolutionLabel}
+        </div>
+      ) : null}
+      {heroResolutionLabel && selectedElement.type === "hero" ? (
+        <div
+          data-editor-only="true"
+          data-export-ignore="true"
+          data-testid="hero-resolution-selected-chip"
+          className="editor-chrome pointer-events-none absolute right-3 top-3 z-30 rounded-full border border-white/35 bg-white/90 px-3 py-1 text-[11px] font-bold leading-none text-slate-900 shadow-sm backdrop-blur"
+        >
+          Hero image: {heroResolutionLabel}
+        </div>
       ) : null}
       {overlayDarkness > 0 ? <div className="absolute inset-0" style={{ background: `rgba(0, 0, 0, ${overlayDarkness})` }} /> : null}
       {showLogoPlaceholder ? (

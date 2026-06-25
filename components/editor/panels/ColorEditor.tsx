@@ -117,6 +117,19 @@ export function ColorEditor() {
   }
   const updateCardBackground = (value: string) => updateZones(applyCardBackground(value))
   const previewCardBackground = (value: string) => updateZonesPreview(applyCardBackground(value))
+  const applyProductAreaBackground = (value: string) => {
+    const color = normalizeColorValue(value)
+    return (oldZones: FlyerZones) => ({
+      ...oldZones,
+      productGrid: {
+        ...oldZones.productGrid,
+        productAreaBackground: color,
+        productAreaBackgroundOverride: true,
+      },
+    })
+  }
+  const updateProductAreaBackground = (value: string) => updateZones(applyProductAreaBackground(value))
+  const previewProductAreaBackground = (value: string) => updateZonesPreview(applyProductAreaBackground(value))
   const applyProductNameBackground = (value: string) => {
     const color = normalizeColorValue(value)
     return (oldZones: FlyerZones) => ({
@@ -244,6 +257,7 @@ export function ColorEditor() {
         productGrid: {
           ...oldZones.productGrid,
           productAreaBackground: templateZones.productGrid.productAreaBackground,
+          productAreaBackgroundOverride: false,
           gridBorderColor: templateZones.productGrid.gridBorderColor,
         },
       }
@@ -253,6 +267,7 @@ export function ColorEditor() {
         productGrid: {
           ...oldZones.productGrid,
           productAreaBackground: palette.gridBackground,
+          productAreaBackgroundOverride: false,
           gridBorderColor: palette.gridBorder,
         },
       }
@@ -287,6 +302,7 @@ export function ColorEditor() {
         ...templateZones.productGrid,
         productIds: oldZones.productGrid.productIds,
         productCount: oldZones.productGrid.productCount,
+        productAreaBackgroundOverride: false,
         cardBackground: "#FFFFFF",
         globalCardBackground: "#FFFFFF",
         productNameBackground: undefined,
@@ -445,7 +461,7 @@ export function ColorEditor() {
       {/* Section 2: Flyer Palette — global flyer / template surface colors */}
       <Card data-testid="flyer-palette-section" className="gap-4 rounded-lg p-4">
         <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Flyer palette</div>
-        <ColorField label="Product area background color" value={zones?.productGrid.productAreaBackground ?? "#f8fafc"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, productAreaBackground: normalizeColorValue(value) } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, productAreaBackground: normalizeColorValue(value) } }))} />
+        <ColorField label="Product area background color" value={zones?.productGrid.productAreaBackground ?? "#f8fafc"} onPreview={previewProductAreaBackground} onChange={updateProductAreaBackground} />
         <ColorField label="Product card background color" value={zones?.productGrid.globalCardBackground ?? zones?.productGrid.cardBackground ?? "#ffffff"} description="Changes the full background of every product card." onPreview={previewCardBackground} onChange={updateCardBackground} />
         <ColorField label="Footer background color" value={zones?.footer.backgroundColor ?? "#111827"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, backgroundColor: normalizeColorValue(value) } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, backgroundColor: normalizeColorValue(value) } }))} />
         <ColorField label="Footer text color" value={zones?.footer.textColor ?? "#ffffff"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, textColor: normalizeColorValue(value) } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, textColor: normalizeColorValue(value) } }))} />

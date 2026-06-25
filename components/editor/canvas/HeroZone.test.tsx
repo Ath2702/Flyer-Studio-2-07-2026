@@ -212,6 +212,30 @@ describe("HeroZone", () => {
     expect(queryByTestId("hero-offer-date")).toBeNull()
   })
 
+  it("shows editor-only natural hero resolution metadata after the hero image loads", () => {
+    render(createElement(HeroZone))
+
+    const image = screen.getByTestId("hero-image") as HTMLImageElement
+    Object.defineProperty(image, "naturalWidth", { configurable: true, value: 3840 })
+    Object.defineProperty(image, "naturalHeight", { configurable: true, value: 2160 })
+    fireEvent.load(image)
+
+    const label = screen.getByTestId("hero-resolution-label")
+    expect(label).toHaveTextContent("3840 × 2160 px")
+    expect(label).toHaveAttribute("data-editor-only", "true")
+    expect(label).toHaveAttribute("data-export-ignore", "true")
+    expect(label).toHaveClass("editor-chrome")
+    expect(screen.queryByTestId("hero-resolution-selected-chip")).toBeNull()
+
+    fireEvent.click(screen.getByTestId("zone-hero"))
+
+    const selectedChip = screen.getByTestId("hero-resolution-selected-chip")
+    expect(selectedChip).toHaveTextContent("Hero image: 3840 × 2160 px")
+    expect(selectedChip).toHaveAttribute("data-editor-only", "true")
+    expect(selectedChip).toHaveAttribute("data-export-ignore", "true")
+    expect(selectedChip).toHaveClass("editor-chrome")
+  })
+
   it("renders the date badge from the resolved saved flyer palette", () => {
     localStorage.setItem(
       AI_TEMPLATES_KEY,

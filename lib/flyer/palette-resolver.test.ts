@@ -72,6 +72,21 @@ describe("resolveFlyerSurfacePalette", () => {
     expect(result.gridBorder).not.toBe("#000000")
   })
 
+  it("lets an explicit product area override win even when it matches the template default", () => {
+    const zones = zonesFor("weekend-big-deals")
+    zones.productGrid.productAreaBackground = "#FFF8E1"
+    zones.productGrid.productAreaBackgroundOverride = true
+    zones.productGrid.globalCardBackground = "#FFFFFF"
+    zones.footer.backgroundColor = "#7A120F"
+
+    const result = resolveFlyerSurfacePalette(zones)
+
+    expect(result.gridBackground).toBe("#FFF8E1")
+    expect(result.gridGutter).toBe("#FFF8E1")
+    expect(result.cardBackground).toBe("#FFFFFF")
+    expect(result.footerBackground).toBe("#7A120F")
+  })
+
   it("uses style_json.palette_custom for blue/teal hygiene surfaces without tinting grid or footer red", () => {
     const base = templateFor("household-value-days")
     const template: TemplateDefinition = {

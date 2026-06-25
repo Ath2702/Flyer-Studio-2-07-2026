@@ -478,7 +478,7 @@ export function resolveFlyerSurfacePalette(
 
   const currentGridBackground = colorOr(zones.productGrid.productAreaBackground, style.grid_bg)
   const defaultGridBackground = templateDefaultGridBackground(template, style)
-  const hasCustomGridBackground = hasCustomColor(currentGridBackground, defaultGridBackground, style.grid_bg)
+  const hasCustomGridBackground = zones.productGrid.productAreaBackgroundOverride === true || hasCustomColor(currentGridBackground, defaultGridBackground, style.grid_bg)
   const gridBackground = hasCustomGridBackground ? currentGridBackground : deriveGridBackground(surfacePrimary, style, family, custom)
   const gridGutter = hasCustomGridBackground ? gridBackground : custom.gridGutter ?? gridBackground
 

@@ -281,6 +281,43 @@ describe("ProductGridZone", () => {
     expect(screen.getAllByTestId("offer-badge")[0]).toHaveStyle({ background: "#166534" })
   })
 
+  it("keeps product area gutters independent from product card backgrounds", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.productAreaBackground = "#FFF8E1"
+    zones.productGrid.productAreaBackgroundOverride = true
+    zones.productGrid.cardBackground = "#FFFFFF"
+    zones.productGrid.globalCardBackground = "#FFFFFF"
+    zones.footer.backgroundColor = "#134E4A"
+    useEditorStore.getState().init("grid-card-background-independence-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    expect(screen.getByTestId("zone-grid")).toHaveStyle({
+      background: "#FFF8E1",
+      "--flyer-grid-gutter": "#FFF8E1",
+    })
+    expect(screen.getByTestId("product-card-0")).toHaveStyle({ background: "#FFFFFF" })
+
+    act(() => {
+      useEditorStore.getState().updateZonesPreview((current) => ({
+        ...current,
+        productGrid: {
+          ...current.productGrid,
+          globalCardBackground: "#FFF7ED",
+          cardBackground: "#FFF7ED",
+        },
+      }))
+    })
+
+    expect(screen.getByTestId("zone-grid")).toHaveStyle({
+      background: "#FFF8E1",
+      "--flyer-grid-gutter": "#FFF8E1",
+    })
+    expect(screen.getByTestId("product-card-0")).toHaveStyle({ background: "#FFF7ED" })
+    expect(useEditorStore.getState().zones?.footer.backgroundColor).toBe("#134E4A")
+  })
+
   it("lets an explicit per-product price badge color win over the resolved fallback", () => {
     const zones = demoZonesWithFifteenProducts()
     useEditorStore.getState().init("product-price-color-override-test", zones, [

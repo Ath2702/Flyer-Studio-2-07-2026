@@ -192,6 +192,7 @@ export interface FlyerZones {
     gridBorderColor?: string
     priceBadgeSize: number
     productAreaBackground: string
+    productAreaBackgroundOverride?: boolean
     cardBackground: string
     globalCardBackground?: string
     productNameBackground?: string

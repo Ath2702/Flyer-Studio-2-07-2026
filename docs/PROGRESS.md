@@ -2,6 +2,20 @@
 
 Last updated: 2026-06-25
 
+## Auto-sync flyer product edits into store Inventory (categorized) - 2026-06-25
+
+Branch: `safe/editor-grid-background-resolution-polish`. UI + pure-logic only; localStorage inventory (no new deps/DB/migrations/auth/billing). Next 14.2.35 unchanged.
+
+What was done:
+
+- **Flyer edits now feed the Inventory module automatically.** When a shopkeeper sets a sale price / MRP / name / unit / image on a flyer product, those values are remembered on their store inventory so the next flyer auto-fills them (the read side, `lookupPriceFromInventory`, already powers basket autofill). Built on the existing deterministic price-memory infra (`rememberPriceToInventory` → localStorage `inventory-store`), no AI, quota-safe and best-effort (never throws / never blocks editing).
+- **Right architecture / single bridge.** New `lib/inventory-sync.ts`: `resolveFlyerInventoryInput(product, state)` (pure — merges base product + per-product override so the flyer's edited values win, resolves the user image over the catalog image, attaches a category) and `syncFlyerProductToInventory(product, state)` (best-effort write through `rememberPriceToInventory`). A new inventory row is created only when a valid sale price exists; otherwise an existing row is matched (image_bank_id → barcode → sku → normalized name) and its price/MRP/unit/image/category backfilled.
+- **Categorized inventory.** New `lib/inventory-category.ts` `inferProductCategory(name)` — deterministic, ordered keyword map into everyday aisles (biscuits, chocolate, noodles, beverages, laundry, cleaning, personal care, dairy, oil, masala, staples, snacks, fruits, vegetables); specific buckets before generic (Oreo→biscuits not chocolate; Cadbury "Dairy Milk"→chocolate; plain milk→dairy). Used only when the product has no category of its own. `rememberInventoryPrice` now also backfills `category` on an existing uncategorized row.
+- **Wired at commit points** (not per keystroke): `EditProductModal.saveAndClose`, `ProductsEditor` inline name/sale/MRP/unit field `onBlur`, and `ImageEditor.uploadSelectedProduct` (product image override).
+- New files: `lib/inventory-sync.ts` (+ test), `lib/inventory-category.ts` (+ test). Edited: `lib/inventory-price-memory.ts` (category backfill), `components/editor/product/EditProductModal.tsx`, `components/editor/panels/ProductsEditor.tsx`, `components/editor/panels/ImageEditor.tsx` (+ ProductsEditor test).
+
+Verified: `tsc --noEmit` clean; full `npm run test -- --pool=forks --maxWorkers=1` → 129 files, 882/882 passed; `npm run build` → success.
+
 ## Editor polish: hero/logo panel order, logo preview, grid-bg override, 85% scale, basket icon - 2026-06-25
 
 Branch: `safe/editor-grid-background-resolution-polish`. UI + pure-logic only; no deps/DB/auth/billing/migrations/cache. Next 14.2.35 unchanged. Footer palette pipeline untouched.

@@ -20,6 +20,7 @@ import { useEditorStore } from "@/lib/editor-store"
 import { clampProductImagePosition } from "@/lib/product-image-position"
 import { hasExplicitProductCardBackgroundOverride } from "@/lib/product-card-background"
 import { DEFAULT_PRODUCT_IMAGE_SCALE } from "@/lib/product-controls"
+import { syncFlyerProductToInventory } from "@/lib/inventory-sync"
 import { resolveProductImage } from "@/lib/resolve-product-image"
 import { sampleProducts } from "@/lib/sample-data"
 import type { OfferBadgeType, PriceTagStyle, PricingSettings, Product, ProductState } from "@/lib/types"
@@ -160,6 +161,16 @@ export function ProductsEditor() {
   function openLibraryForSlot(slotIndex: number | null) {
     setLibrarySlotIndex(slotIndex)
     setLibraryOpen(true)
+  }
+
+  // Remember an edited product's price / MRP / name / unit / image on store
+  // inventory so the next flyer auto-fills it. Called on field blur (a commit
+  // point) and reads the latest override straight from the store. Best-effort.
+  function rememberProductToInventory(productId: string) {
+    const product = products.find((item) => item.id === productId) ?? sampleProducts.find((item) => item.id === productId)
+    if (!product) return
+    const state = useEditorStore.getState().productStates.find((item) => item.productId === productId)
+    syncFlyerProductToInventory(product, state)
   }
 
   function expandedRowOffset(step: -1 | 1) {
@@ -444,6 +455,7 @@ export function ProductsEditor() {
                           placeholder="e.g. Fresh Tomato"
                           value={displayName}
                           onChange={(event) => updateProduct(product.id, { name: event.target.value })}
+                          onBlur={() => rememberProductToInventory(product.id)}
                         />
                       </Label>
                       <div className="grid grid-cols-2 gap-2">
@@ -459,6 +471,7 @@ export function ProductsEditor() {
                               title="Price customers will pay"
                               value={editableNumberValue(displaySale)}
                               onChange={(event) => updateProduct(product.id, { sale_price: numberValue(event.target.value) })}
+                              onBlur={() => rememberProductToInventory(product.id)}
                             />
                           </span>
                           <span className="text-[10px] font-normal text-muted-foreground">Price customers will pay</span>
@@ -486,6 +499,7 @@ export function ProductsEditor() {
                               title="Original printed price / regular price"
                               value={editableNumberValue(displayMrp)}
                               onChange={(event) => updateProduct(product.id, { regular_price: numberValue(event.target.value) })}
+                              onBlur={() => rememberProductToInventory(product.id)}
                             />
                           </span>
                           <span className="text-[10px] font-normal text-muted-foreground">Printed/original price</span>
@@ -514,6 +528,7 @@ export function ProductsEditor() {
                           title="Quantity shown under price"
                           value={displayUnit}
                           onChange={(event) => updateProduct(product.id, { unit: event.target.value })}
+                          onBlur={() => rememberProductToInventory(product.id)}
                         />
                       </Label>
                       <div className="grid gap-2 rounded-lg border border-dashed bg-background p-2">

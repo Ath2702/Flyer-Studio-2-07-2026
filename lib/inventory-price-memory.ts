@@ -162,6 +162,13 @@ export function rememberInventoryPrice(inventory: Product[], input: RememberPric
       patched.image_url = imageUrl
       changed = true
     }
+    // Backfill the category when the existing inventory row has none, so a
+    // product first saved without one gets organized on a later edit.
+    const category = cleanString(input.category)
+    if (category && !cleanString(patched.category)) {
+      patched.category = category
+      changed = true
+    }
 
     if (!changed) {
       return { next: inventory, updated: false, created: false, product: match }

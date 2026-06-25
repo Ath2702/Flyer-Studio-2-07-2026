@@ -15,6 +15,7 @@ import { readHeroFileDimensions } from "@/lib/hero-image/read-hero-file-dimensio
 import { validateHeroAsset, type HeroAssetValidationResult } from "@/lib/hero-image/validate-hero-asset"
 import { saveLocalImage, useLocalImages } from "@/lib/image-storage"
 import { applyProductImageOverride } from "@/lib/normalize-product-state"
+import { syncFlyerProductToInventory } from "@/lib/inventory-sync"
 import { applyPaletteToZones } from "@/lib/palette/apply-to-zones"
 import { readHeroPixels } from "@/lib/palette/hero-pixels"
 import type { PaletteWrapper } from "@/lib/palette/wrapper"
@@ -141,6 +142,13 @@ export function ImageEditor() {
     try {
       const imageUrl = await saveLocalImage(file, "editor-upload")
       updateProductState(productId, (state) => applyProductImageOverride(state, imageUrl))
+      // Remember the new product image (plus any price already on it) to store
+      // inventory so it carries over to the next flyer. Best-effort.
+      const store = useEditorStore.getState()
+      syncFlyerProductToInventory(
+        store.products.find((item) => item.id === productId),
+        store.productStates.find((item) => item.productId === productId)
+      )
       toast.success("Product image updated")
     } finally {
       event.target.value = ""

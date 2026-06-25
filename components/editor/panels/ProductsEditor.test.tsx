@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { ProductsEditor } from "@/components/editor/panels/ProductsEditor"
 import { normalizePricingSettings } from "@/lib/discount"
 import { useEditorStore } from "@/lib/editor-store"
+import { INVENTORY_PRODUCTS_KEY, readStoredInventoryProducts } from "@/lib/inventory-store"
 import { sampleProducts } from "@/lib/sample-data"
 import { sampleTemplates } from "@/lib/sample-templates"
 
@@ -72,6 +73,24 @@ describe("ProductsEditor", () => {
     // Navigation pair: Next is emerald-filled, Previous stays neutral.
     expect(within(rowTwo).getByRole("button", { name: "Next" })).toHaveClass("bg-emerald-600")
     expect(within(rowTwo).getByRole("button", { name: "Previous" })).not.toHaveClass("bg-emerald-600")
+  }, 15000)
+
+  it("remembers an edited price to store inventory on blur so it is reusable", () => {
+    localStorage.removeItem(INVENTORY_PRODUCTS_KEY)
+    render(<ProductsEditor />)
+
+    fireEvent.click(screen.getByRole("button", { name: /Product 1/i }))
+
+    const saleInput = screen.getByLabelText("Sale price")
+    fireEvent.change(saleInput, { target: { value: "40" } })
+    fireEvent.blur(saleInput)
+
+    const stored = readStoredInventoryProducts()
+    const remembered = stored.find((product) => product.name === sampleProducts[0].name)
+    expect(remembered).toBeTruthy()
+    expect(remembered?.sale_price).toBe(40)
+    // The product carries its catalog category so inventory stays organized.
+    expect(remembered?.category).toBe(sampleProducts[0].category)
   }, 15000)
 
   it("keeps global price controls central while product rows can opt out", () => {

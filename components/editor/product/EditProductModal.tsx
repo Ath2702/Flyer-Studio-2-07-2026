@@ -30,6 +30,7 @@ import { applyProductImageOverride, resetProductImageOverride } from "@/lib/norm
 import { resolveProductCardBackground } from "@/lib/product-card-background"
 import { resolveProductImage } from "@/lib/resolve-product-image"
 import { DEFAULT_PRODUCT_CARD_BACKGROUND, DEFAULT_PRODUCT_IMAGE_SCALE, normalizeProductControls } from "@/lib/product-controls"
+import { syncFlyerProductToInventory } from "@/lib/inventory-sync"
 import type { FlyerZones, Lang, PricingSettings, Product, ProductState } from "@/lib/types"
 
 const ProductLookupDialog = dynamic(() => import("@/components/product-lookup/ProductLookupDialog").then((mod) => mod.ProductLookupDialog), { ssr: false })
@@ -222,7 +223,11 @@ export function EditProductModal({
   }
 
   function saveAndClose() {
-    onChange(normalizeProductControls(activeDraft, activeProduct))
+    const nextState = normalizeProductControls(activeDraft, activeProduct)
+    onChange(nextState)
+    // Remember the edited price / MRP / name / unit / image on store inventory so
+    // the shopkeeper never has to re-type them on the next flyer. Best-effort.
+    syncFlyerProductToInventory(activeProduct, nextState)
     onOpenChange(false)
   }
 

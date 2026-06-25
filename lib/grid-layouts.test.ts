@@ -208,6 +208,13 @@ describe("quick grid layout generation", () => {
     expect(result.cells[0].x).toBeLessThan(result.cells[1].x)
   })
 
+  it("classifies tall railroad side cells as tall instead of large so badges stay compact", () => {
+    const result = getQuickGridLayout("railroad", 15)
+
+    expect(getCardSizeKind(result.cells[0])).toBe("tall")
+    expect(getCardSizeKind(result.cells[1])).toBe("tall")
+  })
+
   it("unknown or broken layout ids fall back safely to uniform grid", () => {
     const result = getQuickGridLayout("not-a-layout" as QuickGridLayoutId, 6)
 

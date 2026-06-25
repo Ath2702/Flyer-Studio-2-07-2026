@@ -32,7 +32,7 @@ export function QuickLayoutTile({ id, label, description, previewCells, selected
       <div
         data-testid={`quick-layout-preview-${id}`}
         aria-hidden="true"
-        className="relative h-16 overflow-hidden rounded-md border border-amber-300/60 bg-[#FEFCE8] bg-[linear-gradient(90deg,rgba(202,138,4,0.12)_1px,transparent_1px),linear-gradient(180deg,rgba(202,138,4,0.12)_1px,transparent_1px)] dark:border-zinc-700 dark:bg-zinc-900 dark:bg-[linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(180deg,rgba(255,255,255,0.05)_1px,transparent_1px)]"
+        className="relative h-16 overflow-hidden rounded-md border border-[#ED1648]/45 bg-[#FFF5F8] bg-[linear-gradient(90deg,rgba(237,22,72,0.14)_1px,transparent_1px),linear-gradient(180deg,rgba(237,22,72,0.14)_1px,transparent_1px)] dark:border-[#ED1648]/45 dark:bg-zinc-950 dark:bg-[linear-gradient(90deg,rgba(237,22,72,0.18)_1px,transparent_1px),linear-gradient(180deg,rgba(237,22,72,0.18)_1px,transparent_1px)]"
         style={{
           backgroundSize: "20% 33.333%",
         }}
@@ -45,13 +45,8 @@ export function QuickLayoutTile({ id, label, description, previewCells, selected
               key={cell.slot_index}
               data-testid={`quick-layout-preview-cell-${id}-${cell.slot_index}`}
               className={cn(
-                "absolute rounded-[3px]",
-                isFeature
-                  // Hero / feature product → thin red outline so the highlighted
-                  // card is identifiable against the light-yellow grid (kept 1px
-                  // and soft so it reads smooth, not heavy).
-                  ? "border border-[#ED1648]/80 bg-white dark:bg-zinc-800"
-                  : "border border-amber-300/60 bg-white/95 dark:border-zinc-600 dark:bg-zinc-700"
+                "absolute rounded-[3px] border border-[#ED1648]/70",
+                isFeature ? "bg-[#ED1648]/15 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.55)]" : "bg-transparent"
               )}
               style={{
                 left: `${cell.x * 100}%`,

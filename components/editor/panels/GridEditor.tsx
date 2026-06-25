@@ -19,6 +19,7 @@ import { canPlaceLayout, cellToLayout, createGridMetrics, createUniformLayouts, 
 import { DEFAULT_QUICK_GRID_LAYOUT_ID, QUICK_GRID_LAYOUTS, getQuickGridLayout, isQuickGridLayoutId, type FlyerGridLayout, type QuickGridLayoutId } from "@/lib/grid-layouts"
 import { layoutSlotCount, uniformColumns } from "@/lib/grid-presets"
 import { DEFAULT_PRODUCT_IMAGE_SCALE } from "@/lib/product-controls"
+import { sampleProducts } from "@/lib/sample-data"
 import type { FlyerZones, OfferBadgeType, PaperSize, PriceTagStyle, PricingSettings, ProductGridLayoutType } from "@/lib/types"
 
 type Columns = FlyerZones["productGrid"]["columns"]
@@ -46,6 +47,7 @@ export function GridEditor() {
   const [resetGridConfirmOpen, setResetGridConfirmOpen] = useState(false)
   const zones = useEditorStore((state) => state.zones)
   const paperSize = useEditorStore((state) => state.paperSize)
+  const products = useEditorStore((state) => state.products)
   const productStates = useEditorStore((state) => state.productStates)
   const selectedElement = useEditorStore((state) => state.selectedElement)
   const setPaperSize = useEditorStore((state) => state.setPaperSize)
@@ -162,7 +164,10 @@ export function GridEditor() {
   function getGridContext() {
     if (!zones) return null
 
-    const ids = zones.productGrid.productIds
+    const explicitIds = zones.productGrid.productIds
+    const fallbackProducts = products.length ? products : sampleProducts
+    const fallbackCount = zones.productGrid.productCount || fallbackProducts.length
+    const ids = explicitIds.length ? explicitIds : fallbackProducts.slice(0, fallbackCount).map((product) => product.id)
     const rows = Math.max(GRID_ROWS, Math.ceil(Math.max(ids.length, 1) / GRID_COLUMNS))
     const metrics = createGridMetrics({
       width: GRID_WIDTH,
@@ -224,6 +229,8 @@ export function GridEditor() {
         columns: GRID_COLUMNS,
         productCount: context.ids.length,
         cardSpacing: 4,
+        gridLayoutType: "uniform_5x3",
+        grid_layout: undefined,
       },
     }))
     setGridEditing(true)
@@ -419,7 +426,10 @@ export function GridEditor() {
         <LabeledSlider label="Card radius" min={0} max={16} value={zones?.productGrid.cardRadius ?? 8} suffix="px" testId="slider-card-radius" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardRadius: value } }))} />
         <LabeledSlider label="Product card size" min={0.85} max={1.15} step={0.05} value={zones?.productGrid.cardHeightScale ?? 1} suffix="x" testId="slider-card-height-scale" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardHeightScale: value } }))} />
         <LabeledSlider label="Product image scale" min={0.75} max={1.45} step={0.05} value={zones?.productGrid.imageScale ?? DEFAULT_PRODUCT_IMAGE_SCALE} testId="slider-product-image-scale" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, imageScale: value } }))} />
-        <SegmentedToggle<VisibleBadgeStyle> label="Legacy price style" value={badgeStyle} options={[{ label: "Retail", value: "standard_retail" }, { label: "Classic", value: "classic_price_badge" }]} testIdPrefix="price-badge" onChange={(value) => updatePricingSettings({ price_tag_style: value === "classic_price_badge" ? "classic_red" : "mrp_sale_save" })} />
+        <SegmentedToggle<VisibleBadgeStyle> label="Legacy price style" value={badgeStyle} options={[{ label: "Retail", value: "standard_retail" }, { label: "Classic", value: "classic_price_badge" }]} testIdPrefix="price-badge" onChange={(value) => {
+          if (globalPriceContainerStyle === "modern_chevron") return
+          updatePricingSettings({ price_tag_style: value === "classic_price_badge" ? "classic_red" : "mrp_sale_save" })
+        }} />
         <Toggle label="Show product name" checked={Boolean(zones?.productGrid.showProductName)} onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, showProductName: checked } }))} />
       </Card>
       <Card className="gap-3 rounded-lg p-4">

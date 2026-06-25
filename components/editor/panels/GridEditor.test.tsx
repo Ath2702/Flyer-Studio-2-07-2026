@@ -182,4 +182,42 @@ describe("GridEditor quick layouts", () => {
 
     expect(useEditorStore.getState().zones?.pricing_settings?.price_tag_style).toBe("modern_chevron")
   })
+
+  it("keeps Modern Chevron selected when the legacy price style control is clicked", async () => {
+    render(<GridEditor />)
+
+    fireEvent.click(screen.getByTestId("global-price-container-style-trigger"))
+    const modernChevronOption = await screen.findByRole("option", { name: "Modern Chevron" })
+    fireEvent.pointerDown(modernChevronOption)
+    fireEvent.pointerUp(modernChevronOption)
+    fireEvent.click(modernChevronOption)
+
+    fireEvent.click(screen.getByTestId("price-badge-classic_price_badge"))
+
+    expect(useEditorStore.getState().zones?.pricing_settings?.price_tag_style).toBe("modern_chevron")
+  })
+
+  it("keeps fallback template products visible when Compact Grid is clicked", () => {
+    const zones = JSON.parse(JSON.stringify(sampleTemplates[0].defaultZones))
+    zones.productGrid.productIds = []
+    zones.productGrid.productCount = 15
+    zones.productGrid.grid_layout = getQuickGridLayout("railroad", 15)
+    useEditorStore.getState().init("grid-editor-compact-template-test", zones)
+    useEditorStore.getState().setProducts([])
+
+    render(<GridEditor />)
+    fireEvent.click(screen.getByRole("button", { name: "Compact Grid" }))
+
+    expect(useEditorStore.getState().zones?.productGrid.productCount).toBe(15)
+    expect(useEditorStore.getState().zones?.productGrid.grid_layout?.layout_id).toBe("uniform-grid")
+    expect(useEditorStore.getState().zones?.productGrid.grid_layout?.cells).toHaveLength(15)
+    expect(useEditorStore.getState().productStates.filter((state) => state.layout)).toHaveLength(15)
+  })
+
+  it("uses the red outline language for every quick layout preview cell", () => {
+    render(<GridEditor />)
+
+    expect(screen.getByTestId("quick-layout-preview-cell-banner-breaker-1")).toHaveClass("border-[#ED1648]/70")
+    expect(screen.getByTestId("quick-layout-preview-cell-mosaic-2")).toHaveClass("border-[#ED1648]/70")
+  })
 })

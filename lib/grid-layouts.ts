@@ -325,8 +325,9 @@ export function validateGridLayout(layout?: FlyerGridLayout | null): { valid: bo
 export function getCardSizeKind(cell: Pick<GridLayoutCell, "w" | "h">): ProductCardSize {
   const ratio = cell.w / cell.h
   const area = cell.w * cell.h
-  if (area >= 0.12) return "large"
   if (ratio >= 1.6) return "wide"
+  if (ratio <= 0.35) return "tall"
+  if (area >= 0.12) return "large"
   if (ratio <= 0.65) return "tall"
   if (area <= 0.055) return "small"
   return "medium"

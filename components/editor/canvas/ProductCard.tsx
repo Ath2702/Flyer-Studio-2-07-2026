@@ -221,7 +221,10 @@ function ProductCardComponent({
   function renderPriceStrip() {
     if (!showPrice) return null
     if (isModernChevron) {
-      const priceFontSize = "clamp(15px, 1.35vw, 21px)"
+      const tightChevron = sizeVariant === "small" || sizeVariant === "tall"
+      const priceFontSize = tightChevron ? "13px" : "clamp(15px, 1.35vw, 21px)"
+      const mrpMinWidth = tightChevron ? 28 : 34
+      const priceMinWidth = tightChevron ? 42 : 54
       const priceContent = hasSalePrice ? formatInr(sale_price) : "₹—"
 
       return (
@@ -235,7 +238,12 @@ function ProductCardComponent({
             <div
               data-testid="modern-chevron-mrp"
               className="flex flex-col items-center justify-center gap-0.5 rounded-l-[4px] px-1.5 py-1 text-white shadow-sm"
-              style={{ background: MODERN_CHEVRON_MRP_BG, minWidth: 34 }}
+              style={{
+                background: MODERN_CHEVRON_MRP_BG,
+                minWidth: mrpMinWidth,
+                paddingLeft: tightChevron ? 4 : 6,
+                paddingRight: tightChevron ? 4 : 6,
+              }}
             >
               <span className="text-[7px] font-black uppercase leading-none">MRP</span>
               <span className="text-[9px] font-black leading-none line-through">{formatInr(regular_price)}</span>
@@ -249,7 +257,9 @@ function ProductCardComponent({
               color: "#FFFFFF",
               borderRadius: hasMrp ? "0 4px 4px 0" : "4px",
               clipPath: hasMrp ? "polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%)" : undefined,
-              minWidth: 54,
+              minWidth: priceMinWidth,
+              paddingLeft: tightChevron ? 6 : 8,
+              paddingRight: tightChevron ? 10 : 12,
             }}
           >
             <span data-testid="price" className="whitespace-nowrap font-black leading-none" style={{ fontSize: priceFontSize }}>
@@ -301,7 +311,9 @@ function ProductCardComponent({
 
   function renderOfferBadge() {
     if (!showDiscount) return null
-    const dim = compact ? 28 : 32
+    const tightModernBadge = isModernChevron && (sizeVariant === "small" || sizeVariant === "tall")
+    const dim = tightModernBadge ? 26 : isModernChevron ? 30 : compact ? 28 : 32
+    const badgeInset = tightModernBadge ? 2 : isModernChevron ? 4 : 8
     const badge = offerBadge
     if (!badge) return null
     return (
@@ -310,8 +322,8 @@ function ProductCardComponent({
         className="absolute right-2 top-2 z-30 flex flex-col items-center justify-center rounded-full text-center font-black uppercase text-white"
         style={{
           background: offerBadgeBg,
-          right: 8,
-          top: 8,
+          right: badgeInset,
+          top: badgeInset,
           width: dim,
           height: dim,
           lineHeight: 0.9,
@@ -339,7 +351,8 @@ function ProductCardComponent({
       data-product-card="true"
       data-product-id={id}
       className={cn(
-        "group relative h-full min-h-0 overflow-hidden border transition",
+        "group relative h-full min-h-0 border transition",
+        isModernChevron ? "overflow-visible" : "overflow-hidden",
         isSelected && "ring-2 ring-[#ED1648] ring-offset-2"
       )}
       style={{

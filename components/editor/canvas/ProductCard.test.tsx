@@ -145,6 +145,30 @@ describe("ProductCard pricing display", () => {
     expect(screen.getByTestId("modern-chevron-price")).toHaveTextContent("250")
   })
 
+  it("keeps Modern Chevron compact in small quick-layout cards so corner badges are not clipped", () => {
+    render(
+      <ProductCard
+        {...baseProps}
+        sale_price={45}
+        regular_price={60}
+        unit={null}
+        pricingContainerStyle="modern_chevron"
+        sizeVariant="small"
+        testId="product-card"
+      />
+    )
+
+    expect(screen.getByTestId("product-card")).toHaveClass("overflow-visible")
+    expect(screen.getByTestId("modern-chevron-mrp")).toHaveStyle({ minWidth: "28px" })
+    expect(screen.getByTestId("modern-chevron-price")).toHaveStyle({ minWidth: "42px" })
+    expect(screen.getByTestId("offer-badge")).toHaveStyle({
+      right: "2px",
+      top: "2px",
+      width: "26px",
+      height: "26px",
+    })
+  })
+
   it("uses a separate product name background without changing the card surface", () => {
     render(
       <ProductCard

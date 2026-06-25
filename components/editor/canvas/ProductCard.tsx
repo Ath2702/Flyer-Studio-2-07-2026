@@ -182,11 +182,10 @@ function ProductCardComponent({
   const priceStackTop = PRICE_STACK_TOP_BY_VARIANT[sizeVariant] ?? PRICE_STACK_TOP_BY_VARIANT.medium
   const showNameStrip = showName && Boolean(name)
   const pricePosition = clampPriceBlockPosition(priceBlockPosition)
-  const priceBlockStyle =
-    pricePosition.x === 0 && pricePosition.y === 0
-      ? isModernChevron
-        ? ({ left: 0, top: 0 } as const)
-        : ({ left: 8, top: priceStackTop } as const)
+  const priceBlockStyle = isModernChevron
+    ? ({ left: 0, top: 0 } as const)
+    : pricePosition.x === 0 && pricePosition.y === 0
+      ? ({ left: 8, top: priceStackTop } as const)
       : ({
           left: `${pricePosition.x}%`,
           top: `${pricePosition.y}%`,

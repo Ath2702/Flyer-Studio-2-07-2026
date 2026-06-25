@@ -132,6 +132,7 @@ describe("ProductCard pricing display", () => {
         badgeColor="#ED1648"
         mrpBadgeColor="#F97316"
         pricingContainerStyle="modern_chevron"
+        priceBlockPosition={{ x: 18, y: 22 }}
       />
     )
 

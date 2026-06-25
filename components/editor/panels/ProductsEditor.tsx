@@ -382,7 +382,14 @@ export function ProductsEditor() {
               const saleMissing = displaySale === null || displaySale === undefined || !Number.isFinite(Number(displaySale)) || Number(displaySale) <= 0
 
               return (
-                <div key={`${row.slotIndex}-${product.id}`} className="overflow-hidden rounded-lg border bg-background">
+                <div
+                  key={`${row.slotIndex}-${product.id}`}
+                  data-testid={`product-editor-row-${row.slotIndex}`}
+                  data-editing={isExpanded || undefined}
+                  className={`overflow-hidden rounded-lg border bg-background transition ${
+                    isExpanded ? "border-emerald-500 ring-2 ring-emerald-500/60" : ""
+                  }`}
+                >
                   <button
                     type="button"
                     className="grid w-full grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-2 p-2 text-left transition hover:bg-muted/35"

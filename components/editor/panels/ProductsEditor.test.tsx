@@ -45,6 +45,28 @@ describe("ProductsEditor", () => {
     expect(screen.getByPlaceholderText("1 kg, 500 g, 1 L, pack")).toBeInTheDocument()
   }, 15000)
 
+  it("highlights only the product row currently being edited with a green outline", () => {
+    useEditorStore.getState().init("products-panel-highlight-test", productPanelZonesWithSlots(3))
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductsEditor />)
+
+    const rowOne = screen.getByTestId("product-editor-row-0")
+    const rowTwo = screen.getByTestId("product-editor-row-1")
+
+    // Nothing expanded yet → no green ring.
+    expect(rowOne).not.toHaveClass("ring-emerald-500/60")
+    expect(rowOne).not.toHaveAttribute("data-editing")
+
+    fireEvent.click(screen.getByRole("button", { name: /Product 2/i }))
+
+    expect(rowTwo).toHaveAttribute("data-editing", "true")
+    expect(rowTwo).toHaveClass("ring-2", "ring-emerald-500/60", "border-emerald-500")
+    // The other rows stay un-highlighted so the editing target is unambiguous.
+    expect(rowOne).not.toHaveAttribute("data-editing")
+    expect(rowOne).not.toHaveClass("ring-emerald-500/60")
+  }, 15000)
+
   it("keeps global price controls central while product rows can opt out", () => {
     render(<ProductsEditor />)
 

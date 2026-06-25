@@ -56,10 +56,84 @@ export const HERO_MIXED_PRESET: MixedGridPreset = {
   ],
 }
 
-export function getMixedPreset(type: ProductGridLayoutType | undefined): MixedGridPreset | null {
-  if (type === "mosaic_spice") return MOSAIC_SPICE_PRESET
-  if (type === "hero_mixed") return HERO_MIXED_PRESET
-  return null
+// Canonical hand-tuned counts. When the flyer has exactly this many products we
+// keep the original perfectly-tiled preset; any other count is generated below.
+const MOSAIC_DESIGN_COUNT = MOSAIC_SPICE_PRESET.slots.length // 10
+const HERO_DESIGN_COUNT = HERO_MIXED_PRESET.slots.length // 9
+// Safety cap so an absurd product count can't generate a runaway grid.
+export const MIXED_PRESET_MAX = 16
+
+// Place a 2x2 "feature" (first product) at the top-left, then fill the remaining
+// products as 1x1 cells in reading order. Guaranteed no overlap; cells are filled
+// contiguously so any leftover cells are only ever trailing (handled as
+// Add-product slots by the renderer).
+function placeFeatureGrid(
+  type: MixedGridPreset["type"],
+  count: number,
+  columns: number,
+  rows: number
+): MixedGridPreset {
+  const slots: MixedSlot[] = [{ slot: 0, col: 0, row: 0, colSpan: 2, rowSpan: 2 }]
+  const occupied = new Set<string>(["0,0", "1,0", "0,1", "1,1"])
+  let placed = 1
+  for (let row = 0; row < rows && placed < count; row += 1) {
+    for (let col = 0; col < columns && placed < count; col += 1) {
+      if (occupied.has(`${col},${row}`)) continue
+      slots.push({ slot: placed, col, row, colSpan: 1, rowSpan: 1 })
+      occupied.add(`${col},${row}`)
+      placed += 1
+    }
+  }
+  return { type, columns, rows, slots }
+}
+
+// Plain 1x1 tiling fallback (still a "mixed" type but uniform-looking) for counts
+// that cannot host a clean 2x2 feature without gaps.
+function placePlainGrid(
+  type: MixedGridPreset["type"],
+  count: number,
+  columns: number,
+  rows: number
+): MixedGridPreset {
+  const slots: MixedSlot[] = Array.from({ length: count }, (_, index) => ({
+    slot: index,
+    col: index % columns,
+    row: Math.floor(index / columns),
+    colSpan: 1,
+    rowSpan: 1,
+  }))
+  return { type, columns, rows, slots }
+}
+
+// Build a mixed preset for an arbitrary product count. Prefers a clean 2x2
+// feature tiling (no gaps); falls back to a plain grid when the count can't be
+// tiled cleanly with a feature.
+function buildMixedPreset(type: MixedGridPreset["type"], count: number): MixedGridPreset {
+  const colCandidates = [4, 5, 3]
+  // A 2x2 feature replaces one product with four cells, so total cells = count + 3.
+  const totalCells = count + 3
+  for (const columns of colCandidates) {
+    if (totalCells % columns !== 0) continue
+    const rows = totalCells / columns
+    if (rows >= 2) return placeFeatureGrid(type, count, columns, rows)
+  }
+  // No clean feature tiling — lay the products out in a plain grid.
+  for (const columns of colCandidates) {
+    if (count % columns === 0) return placePlainGrid(type, count, columns, count / columns)
+  }
+  const columns = count < 3 ? Math.max(1, count) : 4
+  return placePlainGrid(type, count, columns, Math.max(1, Math.ceil(count / columns)))
+}
+
+export function getMixedPreset(type: ProductGridLayoutType | undefined, count?: number): MixedGridPreset | null {
+  if (type !== "mosaic_spice" && type !== "hero_mixed") return null
+  const canonical = type === "mosaic_spice" ? MOSAIC_SPICE_PRESET : HERO_MIXED_PRESET
+  if (count == null) return canonical
+
+  const n = Math.max(1, Math.min(MIXED_PRESET_MAX, Math.floor(count)))
+  const designCount = type === "mosaic_spice" ? MOSAIC_DESIGN_COUNT : HERO_DESIGN_COUNT
+  if (n === designCount) return canonical
+  return buildMixedPreset(type, n)
 }
 
 export function isMixedLayout(type: ProductGridLayoutType | undefined): boolean {
@@ -68,8 +142,8 @@ export function isMixedLayout(type: ProductGridLayoutType | undefined): boolean 
 
 // How many product slots a layout shows. Mixed layouts are capped at their
 // preset slot count; uniform layouts show everything (null = no cap).
-export function layoutSlotCount(type: ProductGridLayoutType | undefined): number | null {
-  const preset = getMixedPreset(type)
+export function layoutSlotCount(type: ProductGridLayoutType | undefined, count?: number): number | null {
+  const preset = getMixedPreset(type, count)
   return preset ? preset.slots.length : null
 }
 

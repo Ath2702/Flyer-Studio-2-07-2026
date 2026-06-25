@@ -49,6 +49,37 @@ describe("ProductGridZone", () => {
     vi.unstubAllGlobals()
   })
 
+  it("offers an Add-product slot in the trailing cell of a partial uniform row", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.gridLayoutType = "uniform_4x3" // keeps grid_layout unset → uniform render path
+    zones.productGrid.columns = 4 // 15 products in 4 columns → 16 cells, 1 spare
+    useEditorStore.getState().init("uniform-4x3-add-slot-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    // The 16th cell (index 15) is a fillable Add-product slot, not a dead blank.
+    expect(screen.getByTestId("add-product-slot-15")).toBeInTheDocument()
+  })
+
+  it("tiles a 5-product mosaic with every product shown (no hidden slots)", () => {
+    const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.gridLayoutType = "mosaic_spice"
+    zones.productGrid.productCount = 5
+    zones.productGrid.productIds = sampleProducts.slice(0, 5).map((product) => product.id)
+    useEditorStore.getState().init("mosaic-5-product-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductGridZone />)
+
+    const mixed = screen.getByTestId("mixed-grid")
+    expect(mixed).toHaveAttribute("data-layout-type", "mosaic_spice")
+    // 5 product cards render; clean tiling leaves no empty cells → no add-slots.
+    expect(within(mixed).getByTestId("product-card-0")).toBeInTheDocument()
+    expect(within(mixed).getByTestId("product-card-4")).toBeInTheDocument()
+    expect(within(mixed).queryByTestId("add-product-slot-5")).toBeNull()
+  })
+
   it("shows the grid-edit hint only while grid edit mode is enabled", () => {
     const { rerender } = render(<ProductGridZone />)
     expect(screen.queryByTestId("grid-edit-hint")).toBeNull()

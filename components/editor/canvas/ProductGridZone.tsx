@@ -353,7 +353,9 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
   } as CSSProperties
   // Mixed layouts (mosaic/hero) render via a span-based CSS grid and take
   // precedence over the uniform / custom-drag paths below.
-  const mixedPreset = getMixedPreset(grid.gridLayoutType)
+  // Count-aware: the mosaic / hero-mixed layout now tiles to the actual product
+  // count (e.g. a clean 5-product mosaic) instead of a fixed 9/10-slot preset.
+  const mixedPreset = getMixedPreset(grid.gridLayoutType, slotProductIds.length)
   const snapX = metrics.cellWidth + metrics.gap
   const snapY = metrics.cellHeight + metrics.gap
   const editingEntry = editingProductId ? productEntries.find((entry) => entry.productId === editingProductId) : undefined
@@ -790,6 +792,24 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
   function renderMixedGrid(preset: MixedGridPreset) {
     const slotByIndex = new Map(preset.slots.map((slot) => [slot.slot, slot]))
     const visible = slotEntries.filter((entry) => slotByIndex.has(entry.slotIndex))
+    // Any grid cell not covered by a product slot (only happens for counts that
+    // can't tile cleanly) becomes an Add-product slot so the user can fill it.
+    // Editor-only (AddProductSlot is selection-chrome, hidden on export).
+    const occupied = new Set<string>()
+    preset.slots.forEach((slot) => {
+      for (let r = slot.row; r < slot.row + slot.rowSpan; r += 1) {
+        for (let c = slot.col; c < slot.col + slot.colSpan; c += 1) occupied.add(`${c},${r}`)
+      }
+    })
+    const addCells: { col: number; row: number; slotIndex: number }[] = []
+    if (!chromeSuppressed) {
+      let nextAddIndex = preset.slots.length
+      for (let r = 0; r < preset.rows; r += 1) {
+        for (let c = 0; c < preset.columns; c += 1) {
+          if (!occupied.has(`${c},${r}`)) addCells.push({ col: c, row: r, slotIndex: nextAddIndex++ })
+        }
+      }
+    }
     return (
       <div
         data-testid="mixed-grid"
@@ -819,6 +839,15 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
             </div>
           )
         })}
+        {addCells.map((cell) => (
+          <div
+            key={`mixed-add-${cell.slotIndex}`}
+            className="relative min-h-0 min-w-0"
+            style={{ gridColumn: `${cell.col + 1} / span 1`, gridRow: `${cell.row + 1} / span 1` }}
+          >
+            <AddProductSlot slotIndex={cell.slotIndex} compact={preset.slots.length > 10} onAdd={setSelectorSlotIndex} />
+          </div>
+        ))}
       </div>
     )
   }
@@ -978,6 +1007,21 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
                   {renderSlotContent(entry)}
                 </div>
               ))}
+              {/* Fill the trailing cells of a partial last row (e.g. 15 products in
+                  a 4-column grid → one spare cell) with Add-product slots so the
+                  user can keep adding. Editor-only (selection-chrome hides them on
+                  export); grid cell geometry is fixed by the template, so export is
+                  unaffected. */}
+              {!chromeSuppressed
+                ? Array.from({ length: Math.max(0, columns * rows - slotEntries.length) }, (_, offset) => {
+                    const slotIndex = slotEntries.length + offset
+                    return (
+                      <div key={`uniform-add-${slotIndex}`} className="relative min-h-0 min-w-0">
+                        <AddProductSlot slotIndex={slotIndex} compact={slotEntries.length > 10} onAdd={setSelectorSlotIndex} />
+                      </div>
+                    )
+                  })
+                : null}
             </div>
           )}
           <FlyerWatermark visible={showWatermark} />

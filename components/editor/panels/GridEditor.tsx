@@ -295,16 +295,18 @@ export function GridEditor() {
             onChange={setGridLayout}
           />
           {(() => {
-            const cap = layoutSlotCount(gridLayoutType)
-            if (cap == null) return null
             // Effective product count: explicit slot ids, else the template's productCount
             // (templates ship productIds: [] and fall back to that many sample products).
             const total = zones?.productGrid.productIds.length || zones?.productGrid.productCount || 0
+            // Mosaic / Hero Mixed now tile to the actual count, so they show every
+            // product (only an extreme count past the safety cap is ever hidden).
+            const cap = layoutSlotCount(gridLayoutType, total)
+            if (cap == null) return null
             const shown = total > 0 ? Math.min(cap, total) : cap
             const hidden = Math.max(0, total - cap)
             return (
               <p data-testid="grid-style-hint" className="text-xs text-muted-foreground">
-                This layout shows {shown} products.
+                This layout arranges {shown} {shown === 1 ? "product" : "products"}.
                 {hidden > 0 ? ` ${hidden} ${hidden === 1 ? "product is" : "products are"} hidden but saved.` : ""}
               </p>
             )

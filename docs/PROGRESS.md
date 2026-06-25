@@ -2,6 +2,20 @@
 
 Last updated: 2026-06-25
 
+## Grid: partial-row Add slots + count-aware mosaic/hero-mixed - 2026-06-25
+
+Branch: `safe/editor-grid-background-resolution-polish`. Additive grid behavior; the working 15-product paths and canonical presets are untouched.
+
+What was done:
+
+- **A — Uniform partial-row Add-product slots.** A partial last row (e.g. 15 products in a 4-column grid → one spare cell) now fills the trailing cells with "Add product" slots instead of leaving a dead blank, so the user can keep adding. Editor-only (`AddProductSlot` is `selection-chrome`, hidden on export; grid cell geometry is template-fixed so export is unaffected). `ProductGridZone` uniform branch only.
+- **B — Count-aware Mosaic / Hero Mixed.** `getMixedPreset(type, count)` now generates a clean, gap-free tiling for the actual product count (e.g. a real 5-product mosaic: one 2x2 feature + four cards) instead of a fixed 9/10-slot preset that hid extra products. The hand-tuned canonical presets are preserved exactly at their design counts (mosaic 10, hero 9); a safety cap (`MIXED_PRESET_MAX = 16`) prevents runaway grids; rare counts that can't host a feature fall back to a plain tiling, and any uncovered mixed cell becomes an Add-product slot. `renderMixedGrid` renders those add-slots (editor-only). GridEditor "hidden products" hint is now count-aware ("arranges N products"); no more "5 hidden" for a 5-product mosaic.
+- Files: `lib/grid-presets.ts` (+ new test), `components/editor/canvas/ProductGridZone.tsx` (+ tests), `components/editor/panels/GridEditor.tsx`.
+
+Verified: tsc clean; full suite 129 files / 886 passed; `npm run build` success (a transient build-worker crash when run concurrently with the test suite was confirmed spurious — standalone build is green).
+
+Still pending (greenlit, next): C — additive few-product / BOGO-Combo offer presets.
+
 ## Editor UI polish round 2: pad layout, de-dupe price position, thinner quick-layout line - 2026-06-25
 
 Branch: `safe/editor-grid-background-resolution-polish`. UI/CSS-only; no logic/layout-engine/data changes.

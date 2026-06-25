@@ -2,6 +2,19 @@
 
 Last updated: 2026-06-25
 
+## Editor UI polish round 2: pad layout, de-dupe price position, thinner quick-layout line - 2026-06-25
+
+Branch: `safe/editor-grid-background-resolution-polish`. UI/CSS-only; no logic/layout-engine/data changes.
+
+What was done:
+
+- **Position pads no longer clip + helper text moved beside the square.** Removed `overflow-hidden` (the dot was being cut at the edges) and laid out each control as a row: the compact card pad on the left, a concise one-line helper (+ "Reset position" for the product pad) beside it on the right — frees vertical space and stops the cramped/cropped look. Copy shortened ("Move the product image inside the card." / "Moves sale price + MRP together. Offer badge stays fixed."). `ProductPositionControl`, `PricePositionControl`.
+- **Price position removed from the Grid panel.** It was duplicated in both Grid and Products; the Grid panel is layout-only, so price position now lives only in Products → Price Tag Settings (`GridEditor` no longer renders/imports `PricePositionControl`; replaced the stray note line). Updated `GridEditor.test`.
+- **Quick Layouts feature outline is thinner/smoother** — feature/hero cell red border is now 1px `border-[#ED1648]/80` (was `border-2`), regular cells softened to `border-amber-300/60`.
+- Files: `components/editor/controls/ProductPositionControl.tsx`, `components/editor/controls/PricePositionControl.tsx` (+ tests), `components/editor/grid/QuickLayoutTile.tsx`, `components/editor/panels/GridEditor.tsx` (+ test), `components/editor/panels/ProductsEditor.test.tsx`.
+
+Verified: tsc clean; full suite 129 files / 882 passed; build success.
+
 ## Editor UI polish: compact card position pads + Quick Layouts restyle - 2026-06-25
 
 Branch: `safe/editor-grid-background-resolution-polish`. UI/CSS-only; no logic, layout-engine, data, or saved-state changes. Next 14.2.35 unchanged.

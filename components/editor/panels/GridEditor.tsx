@@ -5,7 +5,6 @@ import { useState } from "react"
 import { QuickGridLayouts } from "@/components/editor/grid/QuickGridLayouts"
 import { LoadBasketControl } from "@/components/editor/panels/LoadBasketControl"
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
-import { PricePositionControl } from "@/components/editor/controls/PricePositionControl"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
 import { EditorControlSection, EditorSegmentedControl, EditorSliderControl, EditorToggleControl } from "@/components/editor/controls/EditorControls"
@@ -384,15 +383,8 @@ export function GridEditor() {
           testIdPrefix="price-tag-style"
           onChange={(price_tag_style) => updatePricingSettings({ price_tag_style })}
         />
-        <div className="grid gap-2 rounded-lg border p-3">
-          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Price position</div>
-          <PricePositionControl
-            value={pricingSettings.price_block_position}
-            onChange={(price_block_position) => updatePricingSettings({ price_block_position })}
-          />
-        </div>
         <p className="rounded-md border border-dashed border-border/70 bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
-          Price, MRP and offer badge <span className="font-semibold">colors</span> now live in the Colors tab.
+          Price position, plus price/MRP/offer badge <span className="font-semibold">colors</span>, live in the Products and Colors tabs.
         </p>
         <EditorSliderControl label="Price badge size" min={-20} max={40} value={pricingSettings.price_badge_size} suffix="%" testId="slider-price-badge-size" onPreview={(price_badge_size) => previewPricingSettings({ price_badge_size })} onChange={(price_badge_size) => updatePricingSettings({ price_badge_size })} />
         <EditorSliderControl label="MRP badge size" min={-20} max={40} value={pricingSettings.mrp_badge_size} suffix="%" testId="slider-mrp-badge-size" onPreview={(mrp_badge_size) => previewPricingSettings({ mrp_badge_size })} onChange={(mrp_badge_size) => updatePricingSettings({ mrp_badge_size })} />

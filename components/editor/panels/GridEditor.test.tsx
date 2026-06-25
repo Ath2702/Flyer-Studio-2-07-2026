@@ -157,15 +157,14 @@ describe("GridEditor quick layouts", () => {
     expect(screen.queryAllByLabelText(/color swatch$/i)).toHaveLength(0)
   })
 
-  it("keeps Price Position in the grid panel and no longer shows Product Position there", () => {
+  it("keeps position controls out of the grid panel (they live in Products)", () => {
     render(<GridEditor />)
 
-    // Price Position stays with the pricing/grid controls...
-    expect(screen.getByTestId("price-position-pad")).toBeInTheDocument()
     expect(screen.getByTestId("reset-grid-button")).toHaveTextContent("Reset grid")
-    // ...but Product Position has moved to the Products/Image section.
+    // Both Price Position and Product Position belong in the Products panel now,
+    // so the layout-only Grid panel must not duplicate either pad.
+    expect(screen.queryByTestId("price-position-pad")).toBeNull()
     expect(screen.queryByText("Product image position")).toBeNull()
-    expect(screen.queryByRole("button", { name: "Reset product position" })).toBeNull()
     expect(screen.queryByTestId("product-position-pad")).toBeNull()
   })
 })

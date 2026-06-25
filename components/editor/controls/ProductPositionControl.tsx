@@ -142,6 +142,8 @@ export function ProductPositionControl({ value, onChange }: ProductPositionContr
           {position.x}%, {position.y}%
         </span>
       </div>
+      {/* Pad on the left, concise helper + reset beside it (frees vertical space). */}
+      <div className="flex items-start gap-3 pl-0.5">
       <div
         ref={padRef}
         data-testid="product-position-pad"
@@ -155,7 +157,8 @@ export function ProductPositionControl({ value, onChange }: ProductPositionContr
         className={cn(
           // Compact product-card replica (not a wide rectangle): dragging the dot
           // maps directly to where the image sits inside the card. Small footprint.
-          "relative h-24 w-24 cursor-crosshair overflow-hidden rounded-md border bg-white shadow-inner dark:bg-zinc-900",
+          // No overflow-hidden so the dot is never clipped at the edges.
+          "relative h-24 w-24 shrink-0 cursor-crosshair rounded-md border bg-white shadow-inner dark:bg-zinc-900",
           dragging && "cursor-grabbing"
         )}
         style={{ touchAction: "none" }}
@@ -194,13 +197,14 @@ export function ProductPositionControl({ value, onChange }: ProductPositionContr
           }}
         />
       </div>
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-[11px] text-muted-foreground">
-          Moves product images inside cards. Price and badges stay fixed.
-        </p>
-        <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 px-2 text-[11px]" onClick={resetPosition}>
-          Reset product position
-        </Button>
+        <div className="flex min-w-0 flex-1 flex-col gap-2 self-center">
+          <p className="text-[11px] leading-snug text-muted-foreground">
+            Move the product image inside the card.
+          </p>
+          <Button type="button" size="sm" variant="outline" className="h-7 w-fit px-2 text-[11px]" onClick={resetPosition}>
+            Reset position
+          </Button>
+        </div>
       </div>
     </div>
   )

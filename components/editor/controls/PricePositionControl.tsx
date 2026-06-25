@@ -85,6 +85,8 @@ export function PricePositionControl({ value, onChange }: PricePositionControlPr
           {position.x}%, {position.y}%
         </span>
       </div>
+      {/* Pad on the left, concise helper beside it (frees vertical space). */}
+      <div className="flex items-start gap-3 pl-0.5">
       <div
         ref={padRef}
         data-testid="price-position-pad"
@@ -98,7 +100,8 @@ export function PricePositionControl({ value, onChange }: PricePositionControlPr
         className={cn(
           // Compact product-card replica (not a wide rectangle) so it reads as the
           // card and takes little space. Same square size as the product pad.
-          "relative h-24 w-24 cursor-crosshair overflow-hidden rounded-md border bg-white shadow-inner dark:bg-zinc-900",
+          // No overflow-hidden so the dot is never clipped at the edges.
+          "relative h-24 w-24 shrink-0 cursor-crosshair rounded-md border bg-white shadow-inner dark:bg-zinc-900",
           dragging && "cursor-grabbing"
         )}
         style={{ touchAction: "none" }}
@@ -138,9 +141,10 @@ export function PricePositionControl({ value, onChange }: PricePositionControlPr
           }}
         />
       </div>
-      <p className="text-[11px] text-muted-foreground">
-        Moves sale price and MRP together. Offer badge stays fixed.
-      </p>
+        <p className="min-w-0 flex-1 self-center text-[11px] leading-snug text-muted-foreground">
+          Moves sale price + MRP together. Offer badge stays fixed.
+        </p>
+      </div>
     </div>
   )
 }

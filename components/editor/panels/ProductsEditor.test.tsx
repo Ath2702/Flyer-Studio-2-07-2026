@@ -283,8 +283,8 @@ describe("ProductsEditor", () => {
     render(<ProductsEditor />)
 
     expect(screen.getByText("Product image position")).toBeInTheDocument()
-    expect(screen.getByText("Moves product images inside cards. Price and badges stay fixed.")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Reset product position" })).toBeInTheDocument()
+    expect(screen.getByText("Move the product image inside the card.")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Reset position" })).toBeInTheDocument()
     expect(screen.getByTestId("product-position-pad")).toBeInTheDocument()
   })
 
@@ -317,7 +317,7 @@ describe("ProductsEditor", () => {
     render(<ProductsEditor />)
 
     expect(screen.getByTestId("product-position-pad")).toHaveAttribute("aria-valuetext", "12 percent right, -6 percent down")
-    fireEvent.click(screen.getByRole("button", { name: "Reset product position" }))
+    fireEvent.click(screen.getByRole("button", { name: "Reset position" }))
 
     expect(useEditorStore.getState().zones?.productGrid.product_image_position).toEqual({ x: 0, y: 0 })
     expect(screen.getByTestId("product-position-pad")).toHaveAttribute("aria-valuetext", "0 percent right, 0 percent down")

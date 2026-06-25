@@ -47,10 +47,11 @@ export function QuickLayoutTile({ id, label, description, previewCells, selected
               className={cn(
                 "absolute rounded-[3px]",
                 isFeature
-                  // Hero / feature product → red outline so the highlighted card is
-                  // instantly identifiable against the light-yellow grid.
-                  ? "border-2 border-[#ED1648] bg-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.6)] dark:bg-zinc-800"
-                  : "border border-amber-400/70 bg-white/95 dark:border-zinc-600 dark:bg-zinc-700"
+                  // Hero / feature product → thin red outline so the highlighted
+                  // card is identifiable against the light-yellow grid (kept 1px
+                  // and soft so it reads smooth, not heavy).
+                  ? "border border-[#ED1648]/80 bg-white dark:bg-zinc-800"
+                  : "border border-amber-300/60 bg-white/95 dark:border-zinc-600 dark:bg-zinc-700"
               )}
               style={{
                 left: `${cell.x * 100}%`,

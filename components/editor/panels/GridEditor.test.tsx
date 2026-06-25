@@ -157,6 +157,12 @@ describe("GridEditor quick layouts", () => {
     expect(screen.queryAllByLabelText(/color swatch$/i)).toHaveLength(0)
   })
 
+  it("uses the same emerald basket icon treatment as the Products module", () => {
+    render(<GridEditor />)
+
+    expect(screen.getByTestId("load-basket-icon")).toHaveClass("text-emerald-600")
+  })
+
   it("keeps position controls out of the grid panel (they live in Products)", () => {
     render(<GridEditor />)
 

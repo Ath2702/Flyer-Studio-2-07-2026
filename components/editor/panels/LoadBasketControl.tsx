@@ -136,7 +136,7 @@ export function LoadBasketControl() {
           render={
             <Button type="button" variant="outline" className="justify-between">
               <span className="inline-flex items-center gap-2">
-                <ShoppingBasket className="size-4" aria-hidden /> Load Basket
+                <ShoppingBasket data-testid="load-basket-icon" className="size-4 text-emerald-600" aria-hidden /> Load Basket
               </span>
               <ChevronDown className="size-4" aria-hidden />
             </Button>

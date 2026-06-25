@@ -10,6 +10,10 @@ import {
   readLocalEntitlementState,
   type ExportUsageKind,
 } from "@/lib/billing/entitlements"
+import {
+  buildExportImagePreflightReport,
+  collectExportImageUrlsFromElement,
+} from "@/lib/export/export-image-preflight"
 import { getPaperDimensions } from "@/lib/flyer"
 import type { PaperSize } from "@/lib/types"
 
@@ -233,6 +237,27 @@ export function cleanupExportMode(state: ExportModeState) {
   document.body.classList.toggle("export-rendering", state.wasExportRendering)
 }
 
+function warnForExportImageRisks(node: HTMLElement) {
+  if (process.env.NODE_ENV === "production") return
+
+  try {
+    const report = buildExportImagePreflightReport(collectExportImageUrlsFromElement(node))
+    if (!report.hasRisk) return
+
+    console.warn("Flyer export image preflight found URLs that may affect export reliability.", {
+      counts: report.counts,
+      risky: report.risky.slice(0, 6).map((image) => ({
+        url: image.normalizedUrl,
+        risk: image.risk,
+        flags: image.flags,
+        reason: image.reason,
+      })),
+    })
+  } catch (error) {
+    console.warn("Flyer export image preflight could not inspect image URLs.", error)
+  }
+}
+
 export async function captureFlyerCanvas(
   format: ExportImageFormat,
   pixelRatio = 3,
@@ -250,6 +275,7 @@ export async function captureFlyerCanvas(
   const exportMode = prepareExportMode({ forceWatermark: usage.forceWatermark, preparingKind: options.preparingKind ?? format })
 
   try {
+    warnForExportImageRisks(node)
     await waitForFonts()
     await waitForCanvasImages(node)
     await new Promise((resolve) => setTimeout(resolve, 100))

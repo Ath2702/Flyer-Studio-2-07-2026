@@ -404,28 +404,34 @@ export function ProductsEditor() {
                       className="size-9 rounded-md border bg-white object-contain p-0.5"
                     />
                     <span className="min-w-0">
-                      <span className="block text-xs font-bold text-muted-foreground">{slotLabel}</span>
+                      {/* The product number turns emerald (matching the row outline)
+                          while this row is being edited, so the active product is
+                          unmistakable at a glance. */}
+                      <span className={`block text-xs font-bold ${isExpanded ? "text-emerald-600" : "text-muted-foreground"}`}>{slotLabel}</span>
                       <span className="block truncate text-sm font-semibold">{displayName}</span>
                       <span className="block text-xs text-muted-foreground">{saleMissing ? "Missing price" : formatInr(displaySale)}</span>
                     </span>
                     <span className="flex shrink-0 items-center gap-1">
                       {row.invalidDiscount ? <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-800">MRP invalid</Badge> : null}
                       {row.edited ? <Badge variant="outline" className="text-[10px]">Edited</Badge> : null}
-                      {isExpanded ? <ChevronDown className="size-4 text-muted-foreground" /> : <ChevronRight className="size-4 text-muted-foreground" />}
+                      {isExpanded ? <ChevronDown className="size-4 text-emerald-600" /> : <ChevronRight className="size-4 text-muted-foreground" />}
                     </span>
                   </button>
 
                   {isExpanded ? (
                     <div className="grid gap-3 border-t bg-muted/15 p-3">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                        <div className="text-xs font-bold uppercase tracking-wide text-emerald-600">
                           Editing {slotLabel}
                         </div>
+                        {/* Navigation pair: Previous = neutral (go back), Next =
+                            emerald filled (forward/continue) — distinct colours that
+                            stay in the editing accent family. */}
                         <div className="flex gap-1">
                           <Button type="button" size="sm" variant="outline" onClick={() => expandedRowOffset(-1)} disabled={row.slotIndex === 0}>
                             Previous
                           </Button>
-                          <Button type="button" size="sm" variant="outline" onClick={() => expandedRowOffset(1)} disabled={row.slotIndex >= productRows.length - 1}>
+                          <Button type="button" size="sm" className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => expandedRowOffset(1)} disabled={row.slotIndex >= productRows.length - 1}>
                             Next
                           </Button>
                         </div>

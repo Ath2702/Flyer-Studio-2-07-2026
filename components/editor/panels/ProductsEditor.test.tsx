@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { ProductsEditor } from "@/components/editor/panels/ProductsEditor"
@@ -65,6 +65,13 @@ describe("ProductsEditor", () => {
     // The other rows stay un-highlighted so the editing target is unambiguous.
     expect(rowOne).not.toHaveAttribute("data-editing")
     expect(rowOne).not.toHaveClass("ring-emerald-500/60")
+
+    // The active product number turns emerald to match the outline.
+    const editingLabel = within(rowTwo).getByText("Product 2")
+    expect(editingLabel).toHaveClass("text-emerald-600")
+    // Navigation pair: Next is emerald-filled, Previous stays neutral.
+    expect(within(rowTwo).getByRole("button", { name: "Next" })).toHaveClass("bg-emerald-600")
+    expect(within(rowTwo).getByRole("button", { name: "Previous" })).not.toHaveClass("bg-emerald-600")
   }, 15000)
 
   it("keeps global price controls central while product rows can opt out", () => {

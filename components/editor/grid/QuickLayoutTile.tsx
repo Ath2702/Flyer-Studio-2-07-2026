@@ -22,17 +22,17 @@ export function QuickLayoutTile({ id, label, description, previewCells, selected
       aria-label={`${label}. ${description}`}
       aria-pressed={selected}
       className={cn(
-        "group grid gap-1.5 rounded-lg border bg-white p-2 text-left transition hover:-translate-y-0.5 hover:border-[#00AEEF] hover:bg-[#00AEEF]/5 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00AEEF]/45 dark:bg-zinc-950 dark:hover:border-blue-500 dark:hover:bg-blue-500/10 dark:focus-visible:ring-blue-500/45",
+        "group grid gap-1.5 rounded-lg border bg-white p-2 text-left transition hover:-translate-y-0.5 hover:border-[#ED1648] hover:bg-[#FFF5F8] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/40 dark:bg-zinc-950 dark:hover:border-rose-500 dark:hover:bg-rose-500/10 dark:focus-visible:ring-rose-500/45",
         selected
           ? "border-[#ED1648] bg-[#FFF5F8] shadow-sm ring-2 ring-[#ED1648]/30 dark:bg-rose-950/30"
-          : "border-[#BFD9F3] dark:border-zinc-800"
+          : "border-amber-200 dark:border-zinc-800"
       )}
       onClick={() => onClick(id)}
     >
       <div
         data-testid={`quick-layout-preview-${id}`}
         aria-hidden="true"
-        className="relative h-16 overflow-hidden rounded-md border border-[#3151B7]/35 bg-[#EFF6FF] bg-[linear-gradient(90deg,rgba(49,81,183,0.16)_1px,transparent_1px),linear-gradient(180deg,rgba(49,81,183,0.16)_1px,transparent_1px)] dark:border-zinc-700 dark:bg-zinc-900 dark:bg-[linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(180deg,rgba(255,255,255,0.05)_1px,transparent_1px)]"
+        className="relative h-16 overflow-hidden rounded-md border border-amber-300/60 bg-[#FEFCE8] bg-[linear-gradient(90deg,rgba(202,138,4,0.12)_1px,transparent_1px),linear-gradient(180deg,rgba(202,138,4,0.12)_1px,transparent_1px)] dark:border-zinc-700 dark:bg-zinc-900 dark:bg-[linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(180deg,rgba(255,255,255,0.05)_1px,transparent_1px)]"
         style={{
           backgroundSize: "20% 33.333%",
         }}
@@ -45,10 +45,12 @@ export function QuickLayoutTile({ id, label, description, previewCells, selected
               key={cell.slot_index}
               data-testid={`quick-layout-preview-cell-${id}-${cell.slot_index}`}
               className={cn(
-                "absolute rounded-[3px] border",
+                "absolute rounded-[3px]",
                 isFeature
-                  ? "border-[#1D4ED8] bg-[#2563EB] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.45)] dark:border-blue-500 dark:bg-blue-600 dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.2)]"
-                  : "border-[#60A5FA] bg-[#BFDBFE] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.8)] dark:border-zinc-600 dark:bg-zinc-700 dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]"
+                  // Hero / feature product → red outline so the highlighted card is
+                  // instantly identifiable against the light-yellow grid.
+                  ? "border-2 border-[#ED1648] bg-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.6)] dark:bg-zinc-800"
+                  : "border border-amber-400/70 bg-white/95 dark:border-zinc-600 dark:bg-zinc-700"
               )}
               style={{
                 left: `${cell.x * 100}%`,

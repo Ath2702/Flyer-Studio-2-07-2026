@@ -153,7 +153,9 @@ export function ProductPositionControl({ value, onChange }: ProductPositionContr
         aria-valuetext={`${position.x} percent right, ${position.y} percent down`}
         tabIndex={0}
         className={cn(
-          "relative h-24 w-full cursor-crosshair rounded-lg border bg-[linear-gradient(90deg,rgba(45,51,64,0.06)_1px,transparent_1px),linear-gradient(180deg,rgba(45,51,64,0.06)_1px,transparent_1px)] bg-[size:25%_25%]",
+          // Compact product-card replica (not a wide rectangle): dragging the dot
+          // maps directly to where the image sits inside the card. Small footprint.
+          "relative h-24 w-24 cursor-crosshair overflow-hidden rounded-md border bg-white shadow-inner dark:bg-zinc-900",
           dragging && "cursor-grabbing"
         )}
         style={{ touchAction: "none" }}
@@ -174,12 +176,15 @@ export function ProductPositionControl({ value, onChange }: ProductPositionContr
         }}
         onKeyDown={handleKeyDown}
       >
-        <div className="absolute inset-2 rounded-md border border-dashed border-[#00AEEF]/35" aria-hidden="true" />
+        {/* Product-card silhouette: image area + name strip, so the drag maps to a
+            real card and moving the dot up/down moves the image up/down. */}
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-1.5 top-1.5 bottom-4 rounded border border-dashed border-[#00AEEF]/35 bg-[#00AEEF]/5" />
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-2 bottom-1.5 h-1.5 rounded bg-slate-200 dark:bg-zinc-700" />
         <span
           data-testid="product-position-dot"
           data-product-position-dot="true"
           className={cn(
-            "pointer-events-none absolute z-20 size-5 cursor-grab rounded-full border-2 border-white bg-[#00AEEF] shadow-md transition-shadow",
+            "pointer-events-none absolute z-20 size-4 cursor-grab rounded-full border-2 border-white bg-[#00AEEF] shadow-md transition-shadow",
             dragging && "cursor-grabbing shadow-xl"
           )}
           style={{

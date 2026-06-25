@@ -2,6 +2,21 @@
 
 Last updated: 2026-06-25
 
+## Editor UI polish: compact card position pads + Quick Layouts restyle - 2026-06-25
+
+Branch: `safe/editor-grid-background-resolution-polish`. UI/CSS-only; no logic, layout-engine, data, or saved-state changes. Next 14.2.35 unchanged.
+
+What was done:
+
+- **Position pads are now compact product-card replicas** instead of wide full-width rectangles. Both `ProductPositionControl` and `PricePositionControl` use the same small square card (`h-24 w-24`, white card + image-area + name-strip silhouette) so the drag target reads as a real card and takes far less space. All drag/keyboard/aria/testid behavior unchanged (pure visual).
+- **Price position accent is yellow** (`#F59E0B`) for the dashed guide, dot, price-chip silhouette and label icon — clearer contrast vs the product pad's blue (`#00AEEF`), so the two are not confused.
+- **Quick Layouts restyle** (`QuickLayoutTile` / `QuickGridLayouts`): replaced the heavy/ugly blue previews with a **light-yellow grid** (`#FEFCE8`), white product cells (amber borders), and a **red outline on the feature/hero card** so the highlighted product is instantly identifiable. Section blue accents (bg/icon/description) neutralized to amber/muted. Selected-tile red ring kept.
+- Files: `components/editor/controls/ProductPositionControl.tsx`, `components/editor/controls/PricePositionControl.tsx` (+ test), `components/editor/grid/QuickLayoutTile.tsx`, `components/editor/grid/QuickGridLayouts.tsx`.
+
+Verified: `tsc --noEmit` clean; full `npm run test -- --pool=forks --maxWorkers=1` → 129 files, 882/882 passed; `npm run build` → success.
+
+Deliberately NOT changed (logged for the next focused pass, to avoid breaking the grid engine / saved flyers): uniform-4x3 trailing "Add product" slot; mosaic / hero-mixed support for arbitrary (e.g. 5) product counts; hero logo position + headline-overlay are saved-state / remote-template values (code defaults are already top-left + overlay-off for designed_image).
+
 ## Auto-sync flyer product edits into store Inventory (categorized) - 2026-06-25
 
 Branch: `safe/editor-grid-background-resolution-polish`. UI + pure-logic only; localStorage inventory (no new deps/DB/migrations/auth/billing). Next 14.2.35 unchanged.

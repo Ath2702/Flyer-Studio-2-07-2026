@@ -78,7 +78,7 @@ export function PricePositionControl({ value, onChange }: PricePositionControlPr
     <div className="grid gap-2">
       <div className="flex items-center justify-between gap-2 text-sm font-medium">
         <span className="inline-flex items-center gap-1.5">
-          <Tag data-testid="price-position-icon" className="size-4 text-[#ED1648]" aria-hidden />
+          <Tag data-testid="price-position-icon" className="size-4 text-[#F59E0B]" aria-hidden />
           Price position
         </span>
         <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
@@ -96,7 +96,9 @@ export function PricePositionControl({ value, onChange }: PricePositionControlPr
         aria-valuetext={`${position.x} percent across, ${position.y} percent down`}
         tabIndex={0}
         className={cn(
-          "relative h-24 w-full cursor-crosshair rounded-lg border bg-[linear-gradient(90deg,rgba(45,51,64,0.06)_1px,transparent_1px),linear-gradient(180deg,rgba(45,51,64,0.06)_1px,transparent_1px)] bg-[size:25%_25%]",
+          // Compact product-card replica (not a wide rectangle) so it reads as the
+          // card and takes little space. Same square size as the product pad.
+          "relative h-24 w-24 cursor-crosshair overflow-hidden rounded-md border bg-white shadow-inner dark:bg-zinc-900",
           dragging && "cursor-grabbing"
         )}
         style={{ touchAction: "none" }}
@@ -117,12 +119,16 @@ export function PricePositionControl({ value, onChange }: PricePositionControlPr
         }}
         onPointerCancel={() => setDragging(false)}
       >
-        <div className="absolute inset-2 rounded-md border border-dashed border-[#ED1648]/35" aria-hidden="true" />
+        {/* Product-card silhouette: image area + a price chip + name strip, so the
+            drag target maps to a real card. Yellow accents give clear contrast. */}
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-1.5 top-1.5 bottom-4 rounded border border-dashed border-[#F59E0B]/40 bg-[#F59E0B]/5" />
+        <span aria-hidden="true" className="pointer-events-none absolute left-1.5 top-1.5 h-2.5 w-5 rounded-[3px] border border-[#F59E0B]/50 bg-[#F59E0B]/20" />
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-2 bottom-1.5 h-1.5 rounded bg-slate-200 dark:bg-zinc-700" />
         <span
           data-testid="price-position-dot"
           data-price-position-dot="true"
           className={cn(
-            "absolute z-20 size-5 cursor-grab rounded-full border-2 border-white bg-[#ED1648] shadow-md transition-shadow",
+            "absolute z-20 size-4 cursor-grab rounded-full border-2 border-white bg-[#F59E0B] shadow-md transition-shadow",
             dragging && "cursor-grabbing shadow-xl"
           )}
           style={{

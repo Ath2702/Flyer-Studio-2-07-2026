@@ -63,4 +63,35 @@ describe("product library search cache", () => {
     expect(first.items).toEqual(second.items)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  it("dedupes concurrent catalog requests for the same key", async () => {
+    let resolveFetch!: (value: {
+      ok: boolean
+      json: () => Promise<{ items: Array<{ id: string; display_name: string; image_url: string }>; count: number }>
+    }) => void
+    const fetchMock = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve
+        })
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const params = { query: "tea", category: "tea-coffee", source: "system" as const, limit: 48, offset: 0 }
+    const first = searchProductLibrary(params)
+    const second = searchProductLibrary(params)
+
+    expect(first).toBe(second)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    resolveFetch({
+      ok: true,
+      json: async () => ({
+        items: [{ id: "tea", display_name: "Tata Tea", image_url: "/tea.png" }],
+        count: 1,
+      }),
+    })
+
+    await expect(first).resolves.toMatchObject({ count: 1 })
+  })
 })

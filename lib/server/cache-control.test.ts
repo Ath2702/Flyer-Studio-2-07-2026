@@ -6,7 +6,9 @@ import {
   applyNoStore,
   noStoreHeaders,
   privateNoStoreJson,
+  publicShortCacheJson,
   publicShortCacheHeaders,
+  publicStaticAssetHeaders,
   withNoStore,
 } from "@/lib/server/cache-control"
 
@@ -98,9 +100,11 @@ describe("withNoStore", () => {
   })
 })
 
-describe("publicShortCacheHeaders (Phase 2+ helper, defined not applied)", () => {
-  it("defaults to a conservative 60s public cache", () => {
-    expect(publicShortCacheHeaders()["Cache-Control"]).toBe("public, max-age=60, s-maxage=60")
+describe("public short cache helpers", () => {
+  it("defaults to the Phase 2 conservative browser/CDN/SWR policy", () => {
+    expect(publicShortCacheHeaders()["Cache-Control"]).toBe(
+      "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+    )
   })
 
   it("honours explicit max-age, s-maxage and stale-while-revalidate", () => {
@@ -113,5 +117,19 @@ describe("publicShortCacheHeaders (Phase 2+ helper, defined not applied)", () =>
 
   it("never emits no-store directives (it is the opposite contract)", () => {
     expect(publicShortCacheHeaders({ maxAge: 120 })["Cache-Control"]).not.toContain("no-store")
+  })
+
+  it("produces JSON responses with the public short-cache header", async () => {
+    const response = publicShortCacheJson({ templates: 2 })
+    expect(response.headers.get("Cache-Control")).toBe(
+      "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+    )
+    await expect(response.json()).resolves.toEqual({ templates: 2 })
+  })
+
+  it("keeps static public asset caching separate from JSON metadata", () => {
+    expect(publicStaticAssetHeaders()["Cache-Control"]).toBe(
+      "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
+    )
   })
 })

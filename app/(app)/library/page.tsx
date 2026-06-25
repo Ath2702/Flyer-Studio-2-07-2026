@@ -38,6 +38,8 @@ import {
 } from "@/lib/image-storage"
 import { shouldRequestProductLibraryPage } from "@/lib/product-library-search"
 import type { BasketSummary } from "@/lib/baskets"
+import { dispatchBasketsChanged } from "@/lib/basket-storage"
+import { buildQueryCacheKey, cachedQuery } from "@/lib/client/query-cache"
 import { cn } from "@/lib/utils"
 
 const ALL = "__all__"
@@ -979,15 +981,13 @@ function LibraryAddToBasketDialog({
   useEffect(() => {
     if (!open) return
     setLoading(true)
-    fetch("/api/baskets")
-      .then(async (response) => {
-        if (!response.ok) {
-          setBaskets([])
-          setSelectedBasketId("__new__")
-          return
-        }
-        const data = await response.json()
-        const nextBaskets = (data.baskets ?? []) as BasketSummary[]
+    cachedQuery(buildQueryCacheKey({ route: "/api/baskets", storeId: "current" }), async () => {
+      const response = await fetch("/api/baskets")
+      if (!response.ok) return []
+      const data = await response.json()
+      return (data.baskets ?? []) as BasketSummary[]
+    })
+      .then((nextBaskets) => {
         setBaskets(nextBaskets)
         setSelectedBasketId(nextBaskets[0]?.id ?? "__new__")
       })
@@ -1037,6 +1037,7 @@ function LibraryAddToBasketDialog({
       } else {
         toast.success(`Added ${added} product${added === 1 ? "" : "s"} to ${basketName}`)
       }
+      dispatchBasketsChanged()
       onAdded()
       onOpenChange(false)
       setNewBasketName("")

@@ -185,7 +185,7 @@ function ProductCardComponent({
   const priceBlockStyle =
     pricePosition.x === 0 && pricePosition.y === 0
       ? isModernChevron
-        ? ({ left: 6, top: 6 } as const)
+        ? ({ left: 0, top: 0 } as const)
         : ({ left: 8, top: priceStackTop } as const)
       : ({
           left: `${pricePosition.x}%`,

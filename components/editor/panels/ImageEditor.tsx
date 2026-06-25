@@ -41,6 +41,7 @@ export function ImageEditor() {
   const heroMode = zones?.hero.hero_mode
   const heroFit = safeHeroFit(heroMode, zones?.hero.hero_image_fit as HeroFitMode | undefined)
   const isFitMode = heroFit === "fit" && heroMode !== "designed_image"
+  const heroPreviewUrl = zones?.hero.backgroundImage?.trim() || null
   const hasLogo = Boolean(profile.logo_url)
   const showLogoOnHero = Boolean(zones?.hero.show_logo_placeholder ?? zones?.hero.logoVisible)
   const showLogoInFooter = Boolean(zones?.footer.logoVisible)
@@ -170,6 +171,31 @@ export function ImageEditor() {
         <div>
           <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hero image</div>
           <p className="mt-1 text-xs text-muted-foreground">The big picture at the top of your flyer. Replace it, then fine-tune how it sits.</p>
+        </div>
+        <div className="grid gap-2">
+          <div className="text-sm font-medium">Current hero image</div>
+          <div
+            data-testid="hero-image-preview"
+            className="relative aspect-[16/9] w-full overflow-hidden rounded-md border bg-muted"
+          >
+            {heroPreviewUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={heroPreviewUrl}
+                alt="Current hero image"
+                className="h-full w-full object-contain"
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              <div
+                data-testid="hero-image-preview-empty"
+                className="grid h-full w-full place-items-center px-2 text-center text-xs font-medium text-muted-foreground"
+              >
+                No hero image yet
+              </div>
+            )}
+          </div>
         </div>
         <label className="grid gap-2 text-sm font-medium">
           Replace hero image

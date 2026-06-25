@@ -95,6 +95,33 @@ describe("ImageEditor hero controls", () => {
     expect(hero.compareDocumentPosition(logo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it("previews the current hero image above the replace control", () => {
+    const zones = localWeekendZones()
+    zones.hero.backgroundImage = "/templates/hero/weekend-big-deals.png"
+    useEditorStore.getState().init("image-editor-hero-preview-test", zones)
+    useEditorStore.getState().selectElement({ type: "hero" })
+
+    render(<ImageEditor />)
+
+    const preview = screen.getByTestId("hero-image-preview")
+    const image = preview.querySelector("img")
+    expect(image).not.toBeNull()
+    expect(image).toHaveAttribute("src", "/templates/hero/weekend-big-deals.png")
+    expect(screen.queryByTestId("hero-image-preview-empty")).toBeNull()
+  })
+
+  it("shows an empty hero preview state when no hero image is set", () => {
+    const zones = localWeekendZones()
+    zones.hero.backgroundImage = null
+    useEditorStore.getState().init("image-editor-hero-preview-empty-test", zones)
+    useEditorStore.getState().selectElement({ type: "hero" })
+
+    render(<ImageEditor />)
+
+    expect(screen.getByTestId("hero-image-preview-empty")).toHaveTextContent("No hero image yet")
+    expect(screen.getByTestId("hero-image-preview").querySelector("img")).toBeNull()
+  })
+
   it("shows the empty logo state when no logo is uploaded", () => {
     render(<ImageEditor />)
 

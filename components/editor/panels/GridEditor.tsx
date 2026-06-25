@@ -10,6 +10,8 @@ import { Toggle } from "@/components/editor/controls/Toggle"
 import { EditorControlSection, EditorSegmentedControl, EditorSliderControl, EditorToggleControl } from "@/components/editor/controls/EditorControls"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DEFAULT_PRICING_SETTINGS, legacyPriceBadgeStyle, normalizePricingSettings } from "@/lib/discount"
 import { useEditorStore } from "@/lib/editor-store"
 import { makeDefaultProductState } from "@/lib/flyer"
@@ -22,11 +24,21 @@ import type { FlyerZones, OfferBadgeType, PaperSize, PriceTagStyle, PricingSetti
 type Columns = FlyerZones["productGrid"]["columns"]
 type BadgeStyle = FlyerZones["productGrid"]["priceBadgeStyle"]
 type VisibleBadgeStyle = Extract<BadgeStyle, "standard_retail" | "classic_price_badge">
+type GlobalPriceContainerStyle = Extract<PriceTagStyle, "mrp_sale_save" | "modern_chevron">
 
 const GRID_WIDTH = 746
 const GRID_HEIGHT = 520
 const GRID_COLUMNS = 5
 const GRID_ROWS = 3
+
+const PRICE_CONTAINER_STYLE_LABELS: Record<GlobalPriceContainerStyle, string> = {
+  mrp_sale_save: "Default Stacked",
+  modern_chevron: "Modern Chevron",
+}
+
+function priceContainerStyleValue(style: PriceTagStyle): GlobalPriceContainerStyle {
+  return style === "modern_chevron" ? "modern_chevron" : "mrp_sale_save"
+}
 
 export function GridEditor() {
   const [lastGridLayout, setLastGridLayout] = useState<FlyerGridLayout | null | undefined>(undefined)
@@ -44,6 +56,7 @@ export function GridEditor() {
 
   const pricingSettings = normalizePricingSettings(zones?.pricing_settings, zones?.productGrid)
   const badgeStyle: VisibleBadgeStyle = pricingSettings.price_tag_style === "classic_red" ? "classic_price_badge" : "standard_retail"
+  const globalPriceContainerStyle = priceContainerStyleValue(pricingSettings.price_tag_style)
 
   const gridLayoutType: ProductGridLayoutType = zones?.productGrid.gridLayoutType ?? "uniform_5x3"
   const activeQuickLayout = zones?.productGrid.grid_layout?.layout_id
@@ -340,6 +353,26 @@ export function GridEditor() {
         </div>
       </div>
       <EditorControlSection title="PRICE TAG SETTINGS" description="Apply to all products. Individual products can still be customized later.">
+        <div className="grid gap-3 rounded-lg border p-3">
+          <div className="text-sm font-semibold">Price Container Style</div>
+          <Label className="grid gap-1.5 text-sm font-medium">
+            Global Style
+            <Select
+              value={globalPriceContainerStyle}
+              onValueChange={(price_tag_style) => updatePricingSettings({ price_tag_style: price_tag_style as GlobalPriceContainerStyle })}
+            >
+              <SelectTrigger data-testid="global-price-container-style-trigger" className="w-full">
+                <SelectValue>
+                  {(value: unknown) => PRICE_CONTAINER_STYLE_LABELS[value as GlobalPriceContainerStyle] ?? "Default Stacked"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="mrp_sale_save">Default Stacked</SelectItem>
+                <SelectItem value="modern_chevron">Modern Chevron</SelectItem>
+              </SelectContent>
+            </Select>
+          </Label>
+        </div>
         <div className="grid gap-2 rounded-lg border p-3">
           <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Visible Tags</div>
           <EditorToggleControl label="Show Sale Price" checked={pricingSettings.show_price} onChange={(checked) => updatePricingSettings({ show_price: checked })} />
@@ -373,18 +406,6 @@ export function GridEditor() {
             </span>
           </label>
         ) : null}
-        <EditorSegmentedControl<PriceTagStyle>
-          label="Price Style"
-          value={pricingSettings.price_tag_style}
-          options={[
-            { label: "Clean", value: "clean" },
-            { label: "Retail", value: "mrp_sale_save" },
-            { label: "Classic", value: "classic_red" },
-            { label: "Minimal", value: "minimal" },
-          ]}
-          testIdPrefix="price-tag-style"
-          onChange={(price_tag_style) => updatePricingSettings({ price_tag_style })}
-        />
         <p className="rounded-md border border-dashed border-border/70 bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
           Price position, plus price/MRP/offer badge <span className="font-semibold">colors</span>, live in the Products and Colors tabs.
         </p>

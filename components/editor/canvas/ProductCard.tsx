@@ -216,6 +216,47 @@ function ProductCardComponent({
 
   function renderPriceStrip() {
     if (!showPrice) return null
+    if (resolvedStyle === "modern_chevron") {
+      const priceFontSize = "clamp(15px, 1.35vw, 21px)"
+      const priceBg = badgeColor
+      const priceContent = hasSalePrice ? formatInr(sale_price) : "₹—"
+
+      return (
+        <div
+          data-testid="price-strip"
+          data-price-style="modern_chevron"
+          className="inline-flex flex-row items-stretch leading-none"
+          style={{ transform: `scale(${priceScale})`, transformOrigin: "left top" }}
+        >
+          {hasMrp ? (
+            <div
+              data-testid="modern-chevron-mrp"
+              className="flex flex-col items-center justify-center gap-0.5 rounded-l-[4px] px-1.5 py-1 text-white shadow-sm"
+              style={{ background: mrpBadgeColor, minWidth: 34 }}
+            >
+              <span className="text-[7px] font-black uppercase leading-none">MRP</span>
+              <span className="text-[9px] font-black leading-none line-through">{formatInr(regular_price)}</span>
+            </div>
+          ) : null}
+          <div
+            data-testid="modern-chevron-price"
+            className="flex items-center justify-center py-1 pl-2 pr-3 font-black leading-none text-white shadow-sm"
+            style={{
+              background: priceBg,
+              color: priceBadgeText,
+              borderRadius: hasMrp ? "0 4px 4px 0" : "4px",
+              clipPath: hasMrp ? "polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%)" : undefined,
+              minWidth: 54,
+            }}
+          >
+            <span data-testid="price" className="whitespace-nowrap font-black leading-none" style={{ fontSize: priceFontSize }}>
+              {priceContent}
+            </span>
+          </div>
+        </div>
+      )
+    }
+
     const mrpTab = renderMrpTab()
     const priceFontSize = compact ? "13px" : "clamp(13px, 1.25vw, 19px)"
     // Square the price block's top-left corner only when a yellow MRP tab sits above it.

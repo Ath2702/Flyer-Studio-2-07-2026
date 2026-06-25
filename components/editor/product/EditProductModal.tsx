@@ -141,6 +141,7 @@ const PRICE_STYLE_LABELS: Record<string, string> = {
   global: "Use Global Default",
   clean: "Clean",
   mrp_sale_save: "MRP + Save",
+  modern_chevron: "Modern Chevron",
   classic_red: "Classic Red",
   minimal: "Minimal",
   pill: "Pill",
@@ -509,6 +510,7 @@ export function EditProductModal({
                       <SelectItem value="global">Use Global Default</SelectItem>
                       <SelectItem value="clean">Clean</SelectItem>
                       <SelectItem value="mrp_sale_save">MRP + Save</SelectItem>
+                      <SelectItem value="modern_chevron">Modern Chevron</SelectItem>
                       <SelectItem value="classic_red">Classic Red</SelectItem>
                       <SelectItem value="minimal">Minimal</SelectItem>
                       <SelectItem value="pill">Pill</SelectItem>

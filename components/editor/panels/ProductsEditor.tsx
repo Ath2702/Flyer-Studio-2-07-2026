@@ -317,6 +317,7 @@ export function ProductsEditor() {
           options={[
             { label: "Clean", value: "clean" },
             { label: "MRP+Save", value: "mrp_sale_save" },
+            { label: "Chevron", value: "modern_chevron" },
             { label: "Classic Red", value: "classic_red" },
             { label: "Minimal", value: "minimal" },
           ]}

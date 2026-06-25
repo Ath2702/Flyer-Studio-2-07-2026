@@ -122,6 +122,27 @@ describe("ProductCard pricing display", () => {
     expect(screen.getByTestId("offer-badge")).toHaveStyle({ background: "#166534" })
   })
 
+  it("renders the modern chevron price container with MRP attached beside sale price", () => {
+    render(
+      <ProductCard
+        {...baseProps}
+        sale_price={250}
+        regular_price={350}
+        unit={null}
+        badgeColor="#005BEA"
+        mrpBadgeColor="#ED1648"
+        pricingContainerStyle="modern_chevron"
+      />
+    )
+
+    expect(screen.getByTestId("price-strip")).toHaveAttribute("data-price-style", "modern_chevron")
+    expect(screen.getByTestId("modern-chevron-mrp")).toHaveStyle({ background: "#ED1648" })
+    expect(screen.getByTestId("modern-chevron-mrp")).toHaveTextContent("MRP")
+    expect(screen.getByTestId("modern-chevron-mrp")).toHaveTextContent("350")
+    expect(screen.getByTestId("modern-chevron-price")).toHaveStyle({ background: "#005BEA" })
+    expect(screen.getByTestId("modern-chevron-price")).toHaveTextContent("250")
+  })
+
   it("uses a separate product name background without changing the card surface", () => {
     render(
       <ProductCard

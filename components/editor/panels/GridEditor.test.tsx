@@ -167,4 +167,19 @@ describe("GridEditor quick layouts", () => {
     expect(screen.queryByText("Product image position")).toBeNull()
     expect(screen.queryByTestId("product-position-pad")).toBeNull()
   })
+
+  it("offers Modern Chevron as a global price container style", async () => {
+    render(<GridEditor />)
+
+    expect(screen.getByText("Price Container Style")).toBeInTheDocument()
+    expect(screen.getByText("Global Style")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId("global-price-container-style-trigger"))
+    const modernChevronOption = await screen.findByRole("option", { name: "Modern Chevron" })
+    fireEvent.pointerDown(modernChevronOption)
+    fireEvent.pointerUp(modernChevronOption)
+    fireEvent.click(modernChevronOption)
+
+    expect(useEditorStore.getState().zones?.pricing_settings?.price_tag_style).toBe("modern_chevron")
+  })
 })

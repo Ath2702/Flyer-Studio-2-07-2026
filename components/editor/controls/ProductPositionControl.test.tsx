@@ -31,6 +31,14 @@ describe("ProductPositionControl", () => {
     vi.unstubAllGlobals()
   })
 
+  it("labels the pad with a blue product image icon so it is not confused with price position", () => {
+    render(<ProductPositionControl value={{ x: 0, y: 0 }} onChange={vi.fn()} />)
+
+    const icon = screen.getByTestId("product-position-icon")
+    expect(icon).toBeInTheDocument()
+    expect(icon).toHaveClass("text-[#00AEEF]")
+  })
+
   it("supports pointerdown anywhere inside the pad and captures the pointer", () => {
     const onChange = vi.fn()
     render(<ProductPositionControl value={{ x: 0, y: 0 }} onChange={onChange} />)

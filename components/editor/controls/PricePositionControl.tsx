@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
+import { Tag } from "lucide-react"
 
 import { clampPriceBlockPosition } from "@/lib/discount"
 import type { PricingSettings } from "@/lib/types"
@@ -76,7 +77,10 @@ export function PricePositionControl({ value, onChange }: PricePositionControlPr
   return (
     <div className="grid gap-2">
       <div className="flex items-center justify-between gap-2 text-sm font-medium">
-        <span>Price position</span>
+        <span className="inline-flex items-center gap-1.5">
+          <Tag data-testid="price-position-icon" className="size-4 text-[#ED1648]" aria-hidden />
+          Price position
+        </span>
         <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
           {position.x}%, {position.y}%
         </span>

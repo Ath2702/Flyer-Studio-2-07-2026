@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
+import { ImageIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -133,7 +134,10 @@ export function ProductPositionControl({ value, onChange }: ProductPositionContr
   return (
     <div className="grid gap-2">
       <div className="flex items-center justify-between gap-2 text-sm font-medium">
-        <span>Product image position</span>
+        <span className="inline-flex items-center gap-1.5">
+          <ImageIcon data-testid="product-position-icon" className="size-4 text-[#00AEEF]" aria-hidden />
+          Product image position
+        </span>
         <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
           {position.x}%, {position.y}%
         </span>

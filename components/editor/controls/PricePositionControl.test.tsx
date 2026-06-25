@@ -13,6 +13,14 @@ function mockPadRect() {
 }
 
 describe("PricePositionControl", () => {
+  it("labels the pad with a red price-tag icon so it is not confused with product position", () => {
+    render(<PricePositionControl value={{ x: 0, y: 0 }} onChange={vi.fn()} />)
+
+    const icon = screen.getByTestId("price-position-icon")
+    expect(icon).toBeInTheDocument()
+    expect(icon).toHaveClass("text-[#ED1648]")
+  })
+
   it("keeps the compact single-square UI without presets or reset clutter", () => {
     const onChange = vi.fn()
     render(<PricePositionControl value={{ x: 0, y: 0 }} onChange={onChange} />)

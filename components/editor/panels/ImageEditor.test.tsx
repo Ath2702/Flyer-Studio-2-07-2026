@@ -1,13 +1,15 @@
-import { fireEvent, render, screen } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ImageEditor } from "@/components/editor/panels/ImageEditor"
 import { useEditorStore } from "@/lib/editor-store"
 import { sampleTemplates } from "@/lib/sample-templates"
 import { STORE_PROFILE_KEY } from "@/lib/store-profile"
+import type { TemplateStyle } from "@/lib/types"
 
 const saveLocalImageMock = vi.hoisted(() => vi.fn(async () => "data:image/png;base64,hero"))
 const readHeroFileDimensionsMock = vi.hoisted(() => vi.fn(async () => ({ width: 3840, height: 2160 })))
+const readHeroPixelsMock = vi.hoisted(() => vi.fn<() => Promise<number[] | null>>(async () => null))
 
 function localWeekendZones() {
   const zones = JSON.parse(JSON.stringify(sampleTemplates[0].defaultZones))
@@ -33,14 +35,24 @@ vi.mock("@/lib/hero-image/read-hero-file-dimensions", () => ({
   readHeroFileDimensions: readHeroFileDimensionsMock,
 }))
 
+vi.mock("@/lib/palette/hero-pixels", () => ({
+  readHeroPixels: readHeroPixelsMock,
+}))
+
 describe("ImageEditor hero controls", () => {
   beforeEach(() => {
     saveLocalImageMock.mockClear()
     readHeroFileDimensionsMock.mockReset()
     readHeroFileDimensionsMock.mockResolvedValue({ width: 3840, height: 2160 })
+    readHeroPixelsMock.mockReset()
+    readHeroPixelsMock.mockResolvedValue(null)
     window.localStorage.removeItem(STORE_PROFILE_KEY)
     useEditorStore.getState().init("image-editor-hero-test", localWeekendZones())
     useEditorStore.getState().selectElement({ type: "hero" })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it("resets designed hero images to a full-bleed safe focal point", () => {
@@ -80,6 +92,58 @@ describe("ImageEditor hero controls", () => {
     await screen.findByText("Hero image matches the 16:9 landscape standard.")
     expect(saveLocalImageMock).toHaveBeenCalledWith(file, "editor-upload")
     expect(useEditorStore.getState().zones?.hero.backgroundImage).toBe("data:image/png;base64,hero")
+  })
+
+  it("syncs the generated hero palette to both grid and footer after replacing the hero image", async () => {
+    const zones = localWeekendZones()
+    zones.productGrid.productAreaBackground = "#821414"
+    zones.productGrid.productAreaBackgroundOverride = true
+    zones.footer.backgroundColor = "#7A120F"
+    useEditorStore.getState().init("image-editor-hero-palette-sync-test", zones)
+    useEditorStore.getState().selectElement({ type: "hero" })
+
+    const palette: TemplateStyle = {
+      primary_color: "#7C3AED",
+      accent_color: "#FACC15",
+      price_badge_color: "#ED1648",
+      discount_badge_bg: "#15803D",
+      grid_border_color: "#FACC15",
+      grid_bg: "#2A0538",
+      card_bg: "#FFFFFF",
+      footer_bg: "#21002E",
+      footer_text_color: "#FFFFFF",
+      footer_accent_color: "#FACC15",
+    }
+    readHeroPixelsMock.mockResolvedValueOnce([124, 58, 237, 255])
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            wrapper: {
+              palette_source: "hero-auto",
+              palette_last_generated: "2026-06-26T00:00:00.000Z",
+              palette_custom: {},
+              extracted_colors: [],
+              palette,
+              confidence_score: 0.9,
+              warnings: [],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+    )
+    render(<ImageEditor />)
+
+    const file = new File(["new-hero"], "flash-sale-16x9.png", { type: "image/png" })
+    fireEvent.change(screen.getByLabelText("Replace hero image"), { target: { files: [file] } })
+
+    await waitFor(() => {
+      expect(useEditorStore.getState().zones?.footer.backgroundColor).toBe("#21002E")
+    })
+    expect(useEditorStore.getState().zones?.productGrid.productAreaBackground).toBe("#2A0538")
+    expect(useEditorStore.getState().zones?.productGrid.productAreaBackgroundOverride).toBe(false)
   })
 
   it("renders the Hero image section before the Store logo section", () => {

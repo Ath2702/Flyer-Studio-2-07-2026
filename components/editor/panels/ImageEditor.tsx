@@ -64,7 +64,7 @@ export function ImageEditor() {
 
       const { wrapper } = (await response.json()) as { wrapper: PaletteWrapper }
       updateZones((oldZones) => ({
-        ...applyPaletteToZones(oldZones, wrapper.palette),
+        ...applyPaletteToZones(oldZones, wrapper.palette, { syncProductAreaBackground: true }),
         style_json: wrapper,
       }))
       toast.success("Palette generated from hero")

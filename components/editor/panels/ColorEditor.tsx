@@ -163,9 +163,9 @@ export function ColorEditor() {
   const [paletteWrapper, setPaletteWrapper] = useState<PaletteWrapper | null>(null)
   const [paletteVariant, setPaletteVariant] = useState(0)
 
-  const applyPalette = (palette: TemplateStyle, styleJson?: PaletteWrapper) => {
+  const applyPalette = (palette: TemplateStyle, styleJson?: PaletteWrapper, options?: { syncProductAreaBackground?: boolean }) => {
     updateZones((oldZones) => ({
-      ...applyPaletteToZones(oldZones, palette),
+      ...applyPaletteToZones(oldZones, palette, options),
       ...(styleJson ? { style_json: styleJson } : {}),
     }))
   }
@@ -196,7 +196,7 @@ export function ColorEditor() {
       const { wrapper } = (await response.json()) as { wrapper: PaletteWrapper }
       setPaletteWrapper(wrapper)
       setPaletteVariant(variant)
-      applyPalette(wrapper.palette, wrapper)
+      applyPalette(wrapper.palette, wrapper, { syncProductAreaBackground: true })
       const confidence = Math.round((wrapper.confidence_score ?? 0) * 100)
       toast.success(`Palette generated (${confidence}% confidence)`)
     } catch {

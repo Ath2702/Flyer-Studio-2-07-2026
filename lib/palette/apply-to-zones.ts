@@ -7,12 +7,21 @@ import { normalizeDateContainerSettings } from "@/lib/hero-date"
 import { contrastRatio } from "@/lib/palette/contrast"
 import type { FlyerZones, TemplateStyle } from "@/lib/types"
 
+type ApplyPaletteToZonesOptions = {
+  syncProductAreaBackground?: boolean
+}
+
 function readableText(background: string): string {
   return contrastRatio("#111827", background) >= contrastRatio("#FFFFFF", background) ? "#111827" : "#FFFFFF"
 }
 
-export function applyPaletteToZones(zones: FlyerZones, palette: TemplateStyle): FlyerZones {
+export function applyPaletteToZones(
+  zones: FlyerZones,
+  palette: TemplateStyle,
+  options: ApplyPaletteToZonesOptions = {}
+): FlyerZones {
   const dateBadgeBackground = palette.date_badge_color ?? palette.accent_color
+  const syncProductAreaBackground = options.syncProductAreaBackground === true
   const dateContainer = normalizeDateContainerSettings(zones.hero.date_container, zones.hero)
   const pricing = normalizePricingSettings(
     {
@@ -38,19 +47,19 @@ export function applyPaletteToZones(zones: FlyerZones, palette: TemplateStyle): 
     productGrid: {
       ...zones.productGrid,
       gridBorderColor: palette.grid_border_color,
-      // A manual Product Area background override must win — and keep winning
-      // across hero swaps / palette regenerations. Only repaint the grid surface
-      // from the auto palette when the user has NOT explicitly chosen a product
-      // area colour. (Footer/card logic is intentionally left untouched.)
+      // Default palette application preserves explicit Product Area color edits.
+      // Hero-derived sync repaints stale template/grid colors so the grid and
+      // footer move together after a hero image change.
       productAreaBackground:
-        zones.productGrid.productAreaBackgroundOverride === true
+        !syncProductAreaBackground && zones.productGrid.productAreaBackgroundOverride === true
           ? zones.productGrid.productAreaBackground
           : palette.grid_bg,
+      productAreaBackgroundOverride: syncProductAreaBackground
+        ? false
+        : zones.productGrid.productAreaBackgroundOverride,
       // Deliberately NOT writing card background here. An auto palette controls
-      // grid / footer / badge / date surfaces only — product cards stay on their
-      // current (white/off-white default) background unless the user explicitly
-      // edits the card colour in the Colors module. This prevents an auto palette
-      // from silently tinting every card pista/green.
+      // grid / footer / badge / date surfaces only; product cards stay on their
+      // current background unless the user explicitly edits the card color.
       productNameBackground: palette.product_name_background_color ?? zones.productGrid.productNameBackground,
       productNameTextColor: palette.product_name_text_color ?? zones.productGrid.productNameTextColor ?? "#111827",
       priceBadgeColor: pricing.price_badge_color,

@@ -76,6 +76,20 @@ describe("applyPaletteToZones", () => {
     expect(next.productGrid.productNameBackground).toBe("#D9F99D")
   })
 
+  it("can sync the Product Area background when a hero-derived palette replaces stale grid colors", () => {
+    const zones = baseZones()
+    zones.productGrid.productAreaBackground = "#821414"
+    zones.productGrid.productAreaBackgroundOverride = true
+    zones.footer.backgroundColor = "#7A120F"
+
+    const next = applyPaletteToZones(zones, PALETTE, { syncProductAreaBackground: true })
+
+    expect(next.productGrid.productAreaBackground).toBe("#F7FEE7")
+    expect(next.productGrid.productAreaBackgroundOverride).toBe(false)
+    expect(next.footer.backgroundColor).toBe("#14532D")
+    expect(next.productGrid.gridBorderColor).toBe("#84CC16")
+  })
+
   it("routes badge colours through pricing settings consistently", () => {
     const next = applyPaletteToZones(baseZones(), PALETTE)
     expect(next.pricing_settings?.price_badge_color).toBe("#B91C1C")

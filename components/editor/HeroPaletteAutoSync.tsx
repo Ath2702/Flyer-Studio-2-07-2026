@@ -73,7 +73,7 @@ export function HeroPaletteAutoSync({ flyerId }: { flyerId: string }) {
         if (live.isDirty || !shouldRegenerateHeroPalette(live.zones)) return
 
         updateZones((oldZones) => ({
-          ...applyPaletteToZones(oldZones, wrapper.palette),
+          ...applyPaletteToZones(oldZones, wrapper.palette, { syncProductAreaBackground: true }),
           style_json: wrapper,
         }))
       } catch {

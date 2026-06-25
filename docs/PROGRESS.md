@@ -2,6 +2,18 @@
 
 Last updated: 2026-06-25
 
+## Offer badge BOGO/Combo quick presets - 2026-06-25
+
+Branch: `safe/editor-grid-background-resolution-polish`. Additive UI only — no new badge type, no rendering/logic change.
+
+What was done:
+
+- **BOGO / Combo / Free Gift quick presets** on the custom offer badge. When the offer badge type is "Custom", a row of one-tap chips (BUY 1 GET 1, BUY 2 GET 1, COMBO OFFER, FREE GIFT) fills `custom_offer_text` — both for the flyer-wide badge and per-product. Reuses the existing `custom` badge path (`OFFER_TEXT_PRESETS` constant); nothing else changes.
+- Decision: did NOT add new grid-layout IDs for "few products" — the existing few-product layouts (Center Stage, Twin Peaks, Hero Top-Left, Footer Feature) plus the now count-aware Mosaic/Hero Mixed already cover 3/5/7-product flyers, and new layout IDs would touch the core layout generator (avoided per the "don't break anything" constraint).
+- Files: `components/editor/panels/ProductsEditor.tsx` (+ test).
+
+Verified: tsc clean; full suite 130 files / 891 passed; build success.
+
 ## Grid: partial-row Add slots + count-aware mosaic/hero-mixed - 2026-06-25
 
 Branch: `safe/editor-grid-background-resolution-polish`. Additive grid behavior; the working 15-product paths and canonical presets are untouched.

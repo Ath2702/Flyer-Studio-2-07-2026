@@ -93,6 +93,19 @@ describe("ProductsEditor", () => {
     expect(remembered?.category).toBe(sampleProducts[0].category)
   }, 15000)
 
+  it("offers BOGO/Combo quick presets that fill the custom offer badge text", () => {
+    render(<ProductsEditor />)
+
+    // Switch the global offer badge to Custom to reveal the preset chips.
+    fireEvent.click(screen.getByTestId("global-badge-type-custom"))
+    fireEvent.click(screen.getByTestId("offer-preset-buy-1-get-1"))
+
+    expect(useEditorStore.getState().zones?.pricing_settings?.custom_offer_text).toBe("BUY 1 GET 1")
+
+    fireEvent.click(screen.getByTestId("offer-preset-combo-offer"))
+    expect(useEditorStore.getState().zones?.pricing_settings?.custom_offer_text).toBe("COMBO OFFER")
+  }, 15000)
+
   it("keeps global price controls central while product rows can opt out", () => {
     render(<ProductsEditor />)
 

@@ -21,9 +21,10 @@ export function SegmentedToggle<T extends string | number>({ label, value, optio
             type="button"
             data-testid={testIdPrefix ? `${testIdPrefix}-${String(option.value)}` : undefined}
             className={cn(
-              "h-8 border-r px-2 text-xs font-semibold transition last:border-r-0",
+              "min-h-8 border-r px-2 py-1 text-xs font-semibold leading-tight transition last:border-r-0",
               value === option.value ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-secondary"
             )}
+            style={{ whiteSpace: option.label.includes("\n") ? "pre-line" : undefined }}
             onClick={() => onChange(option.value)}
           >
             {option.label}

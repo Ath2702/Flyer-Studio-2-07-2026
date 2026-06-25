@@ -56,6 +56,8 @@ interface ProductCardProps {
 // Retail badge palette — kept in one place so every product card is uniform.
 const MRP_BADGE_BG = "#FFE600"
 const MRP_BADGE_TEXT = "#111827"
+const MODERN_CHEVRON_PRICE_BG = "#2563EB"
+const MODERN_CHEVRON_MRP_BG = "#F12A1D"
 const SAVE_BADGE_DEFAULT = "#15803D"
 const PERCENT_BADGE_DEFAULT = "#4B1D83"
 
@@ -173,6 +175,7 @@ function ProductCardComponent({
   const imageObjectPosition = `${50 + clampOffset(imageOffsetX)}% ${50 + clampOffset(imageOffsetY)}%`
   const imageTransform = `scale(${effectiveImageScale})`
   const compact = resolvedStyle === "minimal"
+  const isModernChevron = resolvedStyle === "modern_chevron"
   const cardBg = cardTransparent ? "transparent" : cardBackground
   const nameStripBg = productNameBackground?.trim() ? productNameBackground : "transparent"
   const NAME_STRIP_HEIGHT = 44 // px; reserved at bottom of card so image area never shrinks when price toggles
@@ -181,7 +184,9 @@ function ProductCardComponent({
   const pricePosition = clampPriceBlockPosition(priceBlockPosition)
   const priceBlockStyle =
     pricePosition.x === 0 && pricePosition.y === 0
-      ? ({ left: 8, top: priceStackTop } as const)
+      ? isModernChevron
+        ? ({ left: 6, top: 6 } as const)
+        : ({ left: 8, top: priceStackTop } as const)
       : ({
           left: `${pricePosition.x}%`,
           top: `${pricePosition.y}%`,
@@ -216,9 +221,8 @@ function ProductCardComponent({
 
   function renderPriceStrip() {
     if (!showPrice) return null
-    if (resolvedStyle === "modern_chevron") {
+    if (isModernChevron) {
       const priceFontSize = "clamp(15px, 1.35vw, 21px)"
-      const priceBg = badgeColor
       const priceContent = hasSalePrice ? formatInr(sale_price) : "₹—"
 
       return (
@@ -232,7 +236,7 @@ function ProductCardComponent({
             <div
               data-testid="modern-chevron-mrp"
               className="flex flex-col items-center justify-center gap-0.5 rounded-l-[4px] px-1.5 py-1 text-white shadow-sm"
-              style={{ background: mrpBadgeColor, minWidth: 34 }}
+              style={{ background: MODERN_CHEVRON_MRP_BG, minWidth: 34 }}
             >
               <span className="text-[7px] font-black uppercase leading-none">MRP</span>
               <span className="text-[9px] font-black leading-none line-through">{formatInr(regular_price)}</span>
@@ -242,8 +246,8 @@ function ProductCardComponent({
             data-testid="modern-chevron-price"
             className="flex items-center justify-center py-1 pl-2 pr-3 font-black leading-none text-white shadow-sm"
             style={{
-              background: priceBg,
-              color: priceBadgeText,
+              background: MODERN_CHEVRON_PRICE_BG,
+              color: "#FFFFFF",
               borderRadius: hasMrp ? "0 4px 4px 0" : "4px",
               clipPath: hasMrp ? "polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%)" : undefined,
               minWidth: 54,
@@ -365,7 +369,7 @@ function ProductCardComponent({
 
       {/* Price + MRP layer (z-30): floating tag over the image, top-left. pointer-events-none so the
           hover edit overlay (z-40) is never blocked. Never shrinks the image area. */}
-      <div data-testid="price-block" className="pointer-events-none absolute z-30 max-w-[72%]" style={priceBlockStyle}>{renderPriceStrip()}</div>
+      <div data-testid="price-block" className={cn("pointer-events-none absolute z-30", isModernChevron ? "max-w-[86%]" : "max-w-[72%]")} style={priceBlockStyle}>{renderPriceStrip()}</div>
 
       {/* Offer badge layer (z-30): absolute top-right, non-blocking. */}
       <div className="pointer-events-none">{renderOfferBadge()}</div>

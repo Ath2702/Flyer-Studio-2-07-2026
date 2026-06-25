@@ -129,17 +129,18 @@ describe("ProductCard pricing display", () => {
         sale_price={250}
         regular_price={350}
         unit={null}
-        badgeColor="#005BEA"
-        mrpBadgeColor="#ED1648"
+        badgeColor="#ED1648"
+        mrpBadgeColor="#F97316"
         pricingContainerStyle="modern_chevron"
       />
     )
 
+    expect(screen.getByTestId("price-block")).toHaveStyle({ left: "6px", top: "6px" })
     expect(screen.getByTestId("price-strip")).toHaveAttribute("data-price-style", "modern_chevron")
-    expect(screen.getByTestId("modern-chevron-mrp")).toHaveStyle({ background: "#ED1648" })
+    expect(screen.getByTestId("modern-chevron-mrp")).toHaveStyle({ background: "#F12A1D" })
     expect(screen.getByTestId("modern-chevron-mrp")).toHaveTextContent("MRP")
     expect(screen.getByTestId("modern-chevron-mrp")).toHaveTextContent("350")
-    expect(screen.getByTestId("modern-chevron-price")).toHaveStyle({ background: "#005BEA" })
+    expect(screen.getByTestId("modern-chevron-price")).toHaveStyle({ background: "#2563EB" })
     expect(screen.getByTestId("modern-chevron-price")).toHaveTextContent("250")
   })
 

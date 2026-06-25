@@ -316,7 +316,7 @@ export function ProductsEditor() {
           value={globalPricing.price_tag_style ?? "clean"}
           options={[
             { label: "Clean", value: "clean" },
-            { label: "MRP+Save", value: "mrp_sale_save" },
+            { label: "MRP\n+\nSave", value: "mrp_sale_save" },
             { label: "Chevron", value: "modern_chevron" },
             { label: "Classic Red", value: "classic_red" },
             { label: "Minimal", value: "minimal" },

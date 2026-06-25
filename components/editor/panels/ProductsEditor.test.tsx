@@ -114,6 +114,8 @@ describe("ProductsEditor", () => {
     expect(screen.getByRole("switch", { name: "Show price" })).toBeInTheDocument()
     expect(screen.getByRole("switch", { name: "Show MRP" })).toBeInTheDocument()
     expect(screen.getByRole("switch", { name: "Show offer badge" })).toBeInTheDocument()
+    expect(screen.getByTestId("global-price-style-mrp_sale_save")).toHaveTextContent("MRP + Save")
+    expect(screen.getByTestId("global-price-style-mrp_sale_save")).toHaveStyle({ whiteSpace: "pre-line" })
     fireEvent.click(screen.getByTestId("global-badge-type-percentage"))
 
     expect(useEditorStore.getState().zones?.pricing_settings?.offer_badge_type).toBe("percentage")

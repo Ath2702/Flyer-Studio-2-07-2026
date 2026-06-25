@@ -38,7 +38,14 @@ export function applyPaletteToZones(zones: FlyerZones, palette: TemplateStyle): 
     productGrid: {
       ...zones.productGrid,
       gridBorderColor: palette.grid_border_color,
-      productAreaBackground: palette.grid_bg,
+      // A manual Product Area background override must win — and keep winning
+      // across hero swaps / palette regenerations. Only repaint the grid surface
+      // from the auto palette when the user has NOT explicitly chosen a product
+      // area colour. (Footer/card logic is intentionally left untouched.)
+      productAreaBackground:
+        zones.productGrid.productAreaBackgroundOverride === true
+          ? zones.productGrid.productAreaBackground
+          : palette.grid_bg,
       // Deliberately NOT writing card background here. An auto palette controls
       // grid / footer / badge / date surfaces only — product cards stay on their
       // current (white/off-white default) background unless the user explicitly

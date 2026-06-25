@@ -70,7 +70,9 @@ export function ChooseFromBasketsButton() {
   return (
     <>
       <Button type="button" variant="outline" onClick={() => setOpen(true)}>
-        <ShoppingBasket className="size-4" aria-hidden /> Choose from Baskets
+        {/* Only the basket icon is tinted green (success token) so the action is
+            easy to spot without turning the whole control into a green button. */}
+        <ShoppingBasket data-testid="choose-baskets-icon" className="size-4 text-emerald-600" aria-hidden /> Choose from Baskets
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>

@@ -64,6 +64,18 @@ describe("ChooseFromBasketsButton", () => {
     setupEditorProducts(15)
   })
 
+  it("tints only the basket icon green, leaving the button itself neutral", () => {
+    renderButton()
+
+    const icon = screen.getByTestId("choose-baskets-icon")
+    expect(icon).toHaveClass("text-emerald-600")
+
+    const button = screen.getByRole("button", { name: /Choose from Baskets/i })
+    // The whole control stays neutral (outline variant) — no green background/text.
+    expect(button.className).not.toMatch(/bg-(green|emerald)/)
+    expect(button.className).not.toMatch(/text-(green|emerald)/)
+  })
+
   it("shows basket replacement as a centered top-layer modal with dimmed background", async () => {
     renderButton()
 

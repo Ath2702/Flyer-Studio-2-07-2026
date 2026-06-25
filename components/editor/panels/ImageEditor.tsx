@@ -41,6 +41,12 @@ export function ImageEditor() {
   const heroMode = zones?.hero.hero_mode
   const heroFit = safeHeroFit(heroMode, zones?.hero.hero_image_fit as HeroFitMode | undefined)
   const isFitMode = heroFit === "fit" && heroMode !== "designed_image"
+  const hasLogo = Boolean(profile.logo_url)
+  const showLogoOnHero = Boolean(zones?.hero.show_logo_placeholder ?? zones?.hero.logoVisible)
+  const showLogoInFooter = Boolean(zones?.footer.logoVisible)
+  const logoActiveLocations = [showLogoOnHero ? "hero" : null, showLogoInFooter ? "footer" : null].filter(
+    (value): value is string => Boolean(value)
+  )
 
   async function generatePaletteForHero(imageUrl: string) {
     try {
@@ -159,64 +165,14 @@ export function ImageEditor() {
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Images</div>
         <h2 className="mt-1 text-lg font-bold">{selectedElement.type === "hero" ? "Hero background" : "Image assets"}</h2>
       </header>
-      <Card className="gap-4 rounded-lg p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Your Store Logo</div>
-        <div className="flex items-center gap-3">
-          <LogoBadge logo_url={profile.logo_url} variant="footer" size="small" show_placeholder />
-          <div className="grid min-w-0 flex-1 gap-2">
-            <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90">
-              <Upload className="size-4" /> Upload/Replace Logo
-              <input type="file" accept="image/*" className="hidden" onChange={(event) => void uploadLogo(event)} />
-            </label>
-            <Button type="button" variant="outline" size="sm" onClick={removeLogo} disabled={!profile.logo_url}>
-              <Trash2 /> Remove Logo
-            </Button>
-          </div>
+      {/* HERO IMAGE first — users reach for the hero image before the logo. */}
+      <Card data-testid="hero-image-section" className="gap-4 rounded-lg p-4">
+        <div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hero image</div>
+          <p className="mt-1 text-xs text-muted-foreground">The big picture at the top of your flyer. Replace it, then fine-tune how it sits.</p>
         </div>
-        <Toggle
-          label="Show logo on hero"
-          checked={Boolean(zones?.hero.show_logo_placeholder ?? zones?.hero.logoVisible)}
-          onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, show_logo_placeholder: checked, logoVisible: checked } }))}
-        />
-        <Toggle
-          label="Show logo in footer"
-          checked={Boolean(zones?.footer.logoVisible)}
-          onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, logoVisible: checked } }))}
-        />
-        <LogoPositionControl
-          value={zones?.hero.logo_position_xy}
-          fallbackPosition={zones?.hero.logo_position ?? zones?.hero.logoPosition ?? "top-left"}
-          onChange={(value) =>
-            updateZones((oldZones) => {
-              const legacyPosition = nearestLegacyLogoPosition(value)
-              return {
-                ...oldZones,
-                hero: {
-                  ...oldZones.hero,
-                  logo_position_xy: value,
-                  logo_position: legacyPosition,
-                  logoPosition: legacyPosition,
-                },
-              }
-            })
-          }
-        />
-        <SegmentedToggle
-          label="Logo size"
-          value={zones?.hero.logo_size ?? zones?.hero.logoSize ?? "medium"}
-          options={[
-            { label: "Small", value: "small" },
-            { label: "Medium", value: "medium" },
-            { label: "Large", value: "large" },
-          ]}
-          onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, logo_size: value, logoSize: value } }))}
-        />
-      </Card>
-      <Card className="gap-4 rounded-lg p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hero Background</div>
-        <p className="text-xs text-muted-foreground">Adjust how the hero image sits inside the flyer header.</p>
         <label className="grid gap-2 text-sm font-medium">
-          Replace image
+          Replace hero image
           <input
             type="file"
             accept="image/*"
@@ -319,6 +275,82 @@ export function ImageEditor() {
         <Button type="button" variant="outline" onClick={() => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, backgroundImage: null } }))}>
           <Trash2 /> Remove hero image
         </Button>
+      </Card>
+      {/* STORE LOGO below the hero controls. Live preview + plain-language status
+          so a shop owner can see whether their logo is active and where. */}
+      <Card data-testid="store-logo-section" className="gap-4 rounded-lg p-4">
+        <div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Store logo</div>
+          <p className="mt-1 text-xs text-muted-foreground">Your shop logo. Upload it once, then choose where it shows.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div
+            data-testid="logo-preview"
+            className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-md border bg-white p-1"
+          >
+            {hasLogo ? (
+              <LogoBadge logo_url={profile.logo_url} variant="footer" size="small" testId="logo-preview-badge" />
+            ) : (
+              <span data-testid="logo-empty-state" className="px-1 text-center text-[10px] font-semibold leading-tight text-muted-foreground">
+                No logo uploaded
+              </span>
+            )}
+          </div>
+          <div className="grid min-w-0 flex-1 gap-2">
+            <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90">
+              <Upload className="size-4" /> {hasLogo ? "Replace logo" : "Upload logo"}
+              <input type="file" accept="image/*" className="hidden" onChange={(event) => void uploadLogo(event)} />
+            </label>
+            <Button type="button" variant="outline" size="sm" onClick={removeLogo} disabled={!hasLogo}>
+              <Trash2 /> Remove logo
+            </Button>
+          </div>
+        </div>
+        <p data-testid="logo-active-state" className="text-xs text-muted-foreground">
+          {!hasLogo
+            ? "Upload a logo to show it on the hero or footer."
+            : logoActiveLocations.length
+              ? `Showing on ${logoActiveLocations.join(" and ")}.`
+              : "Logo is hidden — turn on a switch below to show it."}
+        </p>
+        <Toggle
+          label="Show logo on hero"
+          checked={showLogoOnHero}
+          onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, show_logo_placeholder: checked, logoVisible: checked } }))}
+        />
+        <Toggle
+          label="Show logo in footer"
+          checked={showLogoInFooter}
+          onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, logoVisible: checked } }))}
+        />
+        <LogoPositionControl
+          value={zones?.hero.logo_position_xy}
+          fallbackPosition={zones?.hero.logo_position ?? zones?.hero.logoPosition ?? "top-left"}
+          onChange={(value) =>
+            updateZones((oldZones) => {
+              const legacyPosition = nearestLegacyLogoPosition(value)
+              return {
+                ...oldZones,
+                hero: {
+                  ...oldZones.hero,
+                  logo_position_xy: value,
+                  logo_position: legacyPosition,
+                  logoPosition: legacyPosition,
+                },
+              }
+            })
+          }
+        />
+        <SegmentedToggle
+          label="Logo size"
+          value={zones?.hero.logo_size ?? zones?.hero.logoSize ?? "medium"}
+          options={[
+            { label: "Small", value: "small" },
+            { label: "Medium", value: "medium" },
+            { label: "Large", value: "large" },
+          ]}
+          onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, logo_size: value, logoSize: value } }))}
+        />
       </Card>
       {selectedElement.type === "image" || selectedElement.type === "product" ? (
         <Card className="gap-4 rounded-lg p-4">

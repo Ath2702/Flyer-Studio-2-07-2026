@@ -1,6 +1,22 @@
 # Progress
 
-Last updated: 2026-06-24
+Last updated: 2026-06-25
+
+## Editor polish: hero/logo panel order, logo preview, grid-bg override, 85% scale, basket icon - 2026-06-25
+
+Branch: `safe/editor-grid-background-resolution-polish`. UI + pure-logic only; no deps/DB/auth/billing/migrations/cache. Next 14.2.35 unchanged. Footer palette pipeline untouched.
+
+What was done:
+
+- Images panel reordered so the **Hero image** card renders before the **Store logo** card (`ImageEditor`), each with a plain-language heading + helper line for non-technical shop owners. `data-testid="hero-image-section"` / `data-testid="store-logo-section"` anchor the order; hero file input label is now "Replace hero image".
+- Store logo card gains a 64px live preview (`LogoBadge`), a clear "No logo uploaded" empty state (`logo-empty-state`), and a plain-English active-state line (`logo-active-state`: "Showing on hero/footer" / "Logo is hidden…" / "Upload a logo…"). Editor-only chrome — no canvas/export change.
+- `applyPaletteToZones` preserves a manual Product Area background override across hero swaps / palette regenerations (only repaints `productAreaBackground` when `productAreaBackgroundOverride !== true`). Manual override keeps winning; no-override case still gets the hero-derived grid background via the resolver. Footer/card logic untouched.
+- New/default flyer grids now seed `imageScale: 0.85` (was 1.15) in `createDefaultZones` — less cramped in 5x3. Existing saved flyers keep their persisted value; per-product `image_scale` overrides still multiply on top.
+- Only the basket icon in "Choose from Baskets" is tinted green (`text-emerald-600`); the button stays the neutral outline variant.
+
+Files changed: `components/editor/panels/ImageEditor.tsx`, `components/editor/panels/ChooseFromBasketsButton.tsx`, `lib/palette/apply-to-zones.ts`, `lib/sample-templates.ts`, plus tests (`ImageEditor.test.tsx`, `ChooseFromBasketsButton.test.tsx`, `apply-to-zones.test.ts`, `sample-templates.test.ts`).
+
+Verified: `npm ls next eslint-config-next` → 14.2.35 (unchanged); `tsc --noEmit` clean; full `npm run test -- --pool=forks --maxWorkers=1` → 127 files, 860/860 passed; `npm run build` → success.
 
 ## Cache Control Phase 1 - safety-first no-store headers - 2026-06-24
 

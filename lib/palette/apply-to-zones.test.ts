@@ -33,6 +33,30 @@ describe("applyPaletteToZones", () => {
     expect(next.hero.dateBadgeColor).toBe("#FACC15")
   })
 
+  it("repaints the product area background from the auto palette when not manually overridden", () => {
+    const zones = baseZones()
+    zones.productGrid.productAreaBackgroundOverride = false
+
+    const next = applyPaletteToZones(zones, PALETTE)
+
+    expect(next.productGrid.productAreaBackground).toBe("#F7FEE7")
+  })
+
+  it("preserves a manual Product Area background override across a palette change", () => {
+    const zones = baseZones()
+    zones.productGrid.productAreaBackground = "#FFF8E1"
+    zones.productGrid.productAreaBackgroundOverride = true
+
+    const next = applyPaletteToZones(zones, PALETTE)
+
+    // Manual override must keep winning — the auto palette's grid_bg is ignored
+    // for the product area, while footer/badge roles still update normally.
+    expect(next.productGrid.productAreaBackground).toBe("#FFF8E1")
+    expect(next.productGrid.productAreaBackgroundOverride).toBe(true)
+    expect(next.footer.backgroundColor).toBe("#14532D")
+    expect(next.productGrid.gridBorderColor).toBe("#84CC16")
+  })
+
   it("never tints the product card background — cards keep their current background", () => {
     const tintedPalette: TemplateStyle = {
       ...PALETTE,

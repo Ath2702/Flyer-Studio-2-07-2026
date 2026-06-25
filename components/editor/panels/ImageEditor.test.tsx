@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ImageEditor } from "@/components/editor/panels/ImageEditor"
 import { useEditorStore } from "@/lib/editor-store"
 import { sampleTemplates } from "@/lib/sample-templates"
+import { STORE_PROFILE_KEY } from "@/lib/store-profile"
 
 const saveLocalImageMock = vi.hoisted(() => vi.fn(async () => "data:image/png;base64,hero"))
 const readHeroFileDimensionsMock = vi.hoisted(() => vi.fn(async () => ({ width: 3840, height: 2160 })))
@@ -37,6 +38,7 @@ describe("ImageEditor hero controls", () => {
     saveLocalImageMock.mockClear()
     readHeroFileDimensionsMock.mockReset()
     readHeroFileDimensionsMock.mockResolvedValue({ width: 3840, height: 2160 })
+    window.localStorage.removeItem(STORE_PROFILE_KEY)
     useEditorStore.getState().init("image-editor-hero-test", localWeekendZones())
     useEditorStore.getState().selectElement({ type: "hero" })
   })
@@ -60,7 +62,7 @@ describe("ImageEditor hero controls", () => {
 
     const file = new File(["bad"], "bad-4x3.png", { type: "image/png" })
 
-    fireEvent.change(screen.getByLabelText("Replace image"), { target: { files: [file] } })
+    fireEvent.change(screen.getByLabelText("Replace hero image"), { target: { files: [file] } })
 
     expect(await screen.findByText("Hero image is 4:3. Use 16:9 landscape to avoid cropping.")).toBeInTheDocument()
     expect(saveLocalImageMock).not.toHaveBeenCalled()
@@ -73,17 +75,54 @@ describe("ImageEditor hero controls", () => {
 
     const file = new File(["good"], "good-16x9.png", { type: "image/png" })
 
-    fireEvent.change(screen.getByLabelText("Replace image"), { target: { files: [file] } })
+    fireEvent.change(screen.getByLabelText("Replace hero image"), { target: { files: [file] } })
 
     await screen.findByText("Hero image matches the 16:9 landscape standard.")
     expect(saveLocalImageMock).toHaveBeenCalledWith(file, "editor-upload")
     expect(useEditorStore.getState().zones?.hero.backgroundImage).toBe("data:image/png;base64,hero")
   })
 
+  it("renders the Hero image section before the Store logo section", () => {
+    render(<ImageEditor />)
+
+    const hero = screen.getByTestId("hero-image-section")
+    const logo = screen.getByTestId("store-logo-section")
+
+    expect(hero).toBeInTheDocument()
+    expect(logo).toBeInTheDocument()
+    // Hero must come first in document order so the controls users reach for
+    // first (the hero image) sit above the Store logo controls.
+    expect(hero.compareDocumentPosition(logo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("shows the empty logo state when no logo is uploaded", () => {
+    render(<ImageEditor />)
+
+    expect(screen.getByTestId("logo-empty-state")).toHaveTextContent("No logo uploaded")
+    expect(screen.queryByTestId("logo-preview-badge")).toBeNull()
+    expect(screen.getByTestId("logo-active-state")).toHaveTextContent("Upload a logo to show it on the hero or footer.")
+  })
+
+  it("previews the uploaded logo and explains where it is active", () => {
+    const zones = localWeekendZones()
+    zones.hero.show_logo_placeholder = true
+    zones.hero.logoVisible = true
+    zones.footer.logoVisible = false
+    useEditorStore.getState().init("image-editor-logo-preview-test", zones)
+    useEditorStore.getState().selectElement({ type: "hero" })
+    window.localStorage.setItem(STORE_PROFILE_KEY, JSON.stringify({ name: "My Store", logo_url: "data:image/png;base64,logo" }))
+
+    render(<ImageEditor />)
+
+    expect(screen.getByTestId("logo-preview-badge")).toBeInTheDocument()
+    expect(screen.queryByTestId("logo-empty-state")).toBeNull()
+    expect(screen.getByTestId("logo-active-state")).toHaveTextContent("Showing on hero.")
+  })
+
   it("labels the logo section clearly and uses compact square logo positioning", () => {
     render(<ImageEditor />)
 
-    expect(screen.getByText("Your Store Logo")).toBeInTheDocument()
+    expect(screen.getByText("Store logo")).toBeInTheDocument()
     expect(screen.getByTestId("logo-position-pad")).toBeInTheDocument()
     expect(screen.queryByText("Left")).not.toBeInTheDocument()
     expect(screen.queryByText("Center")).not.toBeInTheDocument()

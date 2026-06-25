@@ -183,7 +183,11 @@ export function createDefaultZones(input: {
       cardSpacing: 4,
       cardRadius: 4,
       cardHeightScale: 1,
-      imageScale: 1.15,
+      // Default product image scale for new/default flyer grids. 85% reads more
+      // balanced and premium than the older 115% (less cramped in 5x3 layouts).
+      // Existing saved flyers keep their own persisted imageScale; per-product
+      // image_scale overrides still multiply on top of this global default.
+      imageScale: 0.85,
       product_image_position: { x: 0, y: 0 },
       showProductName: true,
       showMRP: true,

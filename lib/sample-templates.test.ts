@@ -7,6 +7,14 @@ describe("sample templates", () => {
     localStorage.clear()
   })
 
+  it("defaults new flyer grids to a balanced 85% product image scale", () => {
+    // New/default flyer grids should open at 0.85 (85%) — less cramped and more
+    // premium than the older 115%. Existing saved flyers keep their own value.
+    sampleTemplates.forEach((template) => {
+      expect(template.defaultZones.productGrid.imageScale).toBe(0.85)
+    })
+  })
+
   it("ships client-ready local hero templates first with Pollinations fallbacks", () => {
     const clientSlugs = [
       "weekend-big-deals",

@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react"
 
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { getAllTemplates } from "@/lib/sample-templates"
@@ -30,10 +29,10 @@ export function TemplatePicker() {
   }, [category, query, templates])
 
   return (
-    <div data-editor-panel="templates" data-testid="panel-templates" className="grid gap-4 p-4">
+    <div data-editor-panel="templates" data-testid="panel-templates" className="grid gap-6 p-5">
       <header>
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Templates</div>
-        <h2 className="mt-1 text-lg font-bold">Choose a supermarket layout</h2>
+        <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Templates</div>
+        <h2 className="mt-1 text-xl font-bold tracking-tight text-zinc-900 dark:text-white">Choose a supermarket layout</h2>
       </header>
       <Input placeholder="Search templates" value={query} onChange={(event) => setQuery(event.target.value)} />
       <div className="flex flex-wrap gap-2">
@@ -41,7 +40,7 @@ export function TemplatePicker() {
           <button
             key={item}
             type="button"
-            className={cn("rounded-full border px-3 py-1 text-xs font-semibold capitalize", category === item ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted")}
+            className={cn("rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-all", category === item ? "border-zinc-300 bg-zinc-200/70 text-zinc-900 shadow-inner dark:border-white/20 dark:bg-white/10 dark:text-white" : "border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-zinc-200")}
             onClick={() => setCategory(item)}
           >
             {item}
@@ -52,13 +51,13 @@ export function TemplatePicker() {
         {filtered.map((template) => {
           const current = zones?.templateSlug === template.slug
           return (
-            <Card key={template.slug} data-testid="template-card" data-template-slug={template.slug} className={cn("gap-3 rounded-lg p-3", current && "ring-2 ring-primary")}>
+            <div key={template.slug} data-testid="template-card" data-template-slug={template.slug} className={cn("grid gap-4 rounded-xl bg-white p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 transition-all hover:bg-red-50 hover:ring-red-500/30 dark:bg-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05] dark:hover:bg-red-500/5 dark:hover:ring-red-500/20", current && "bg-slate-50/80 ring-2 ring-emerald-500/40 hover:bg-slate-50/80 hover:ring-emerald-500/40 dark:bg-white/[0.05] dark:ring-emerald-500/50 dark:hover:bg-white/[0.05] dark:hover:ring-emerald-500/50")}>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="font-semibold">{template.name}</div>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">{template.description}</p>
+                  <div className="text-[15px] font-bold text-zinc-900 dark:text-zinc-100">{template.name}</div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">{template.description}</p>
                 </div>
-                {current ? <Badge>Current</Badge> : null}
+                {current ? <Badge className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400 border-emerald-500/20">Current</Badge> : null}
               </div>
               <div className="flex flex-wrap gap-1">
                 {template.tags.slice(0, 3).map((tag) => (
@@ -69,7 +68,8 @@ export function TemplatePicker() {
               </div>
               <Button
                 type="button"
-                variant={current ? "secondary" : "outline"}
+                variant={current ? "secondary" : "ghost"}
+                className={cn("w-full rounded-lg font-bold transition-all", current ? "bg-emerald-500/20 text-emerald-700 shadow-[inset_0_1px_0_rgba(16,185,129,0.1)] hover:bg-emerald-500/30 dark:text-emerald-400" : "bg-zinc-100 text-zinc-600 hover:bg-red-100 hover:text-red-600 dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:bg-red-500/10 dark:hover:text-red-400")}
                 onClick={() =>
                   updateZones((oldZones) => ({
                     ...template.defaultZones,
@@ -84,9 +84,9 @@ export function TemplatePicker() {
                   }))
                 }
               >
-                Apply
+                {current ? "Applied" : "Apply"}
               </Button>
-            </Card>
+            </div>
           )
         })}
       </div>

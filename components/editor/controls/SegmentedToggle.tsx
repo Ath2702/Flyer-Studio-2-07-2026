@@ -21,12 +21,12 @@ export function SegmentedToggle<T extends string | number>({ label, value, optio
             type="button"
             data-testid={testIdPrefix ? `${testIdPrefix}-${String(option.value)}` : undefined}
             className={cn(
-              "h-8 border-r px-2 text-xs font-semibold transition last:border-r-0",
+              "flex h-8 items-center justify-center border-r px-1 text-xs font-semibold transition last:border-r-0",
               value === option.value ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-secondary"
             )}
             onClick={() => onChange(option.value)}
           >
-            {option.label}
+            <span className="truncate">{option.label}</span>
           </button>
         ))}
       </div>

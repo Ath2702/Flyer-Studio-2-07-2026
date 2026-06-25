@@ -563,7 +563,7 @@ export function BasketEditor({
           nameError ? "border-[#ED1648]" : "border-border"
         )}
       >
-        <Label htmlFor="basket-name" className="text-sm font-bold">
+        <Label htmlFor="basket-name" className="text-sm font-bold text-foreground">
           Basket Name <span className="text-[#ED1648]">*</span>
         </Label>
         <p className="mt-0.5 text-xs text-muted-foreground">Name this product list so you can reuse it later.</p>

@@ -286,7 +286,7 @@ export function TemplatesBrowser() {
           ) : null}
           <div className="mb-6 flex h-12 w-full max-w-md items-center gap-3 rounded-full border border-border/50 bg-card/60 px-5 shadow-sm backdrop-blur-xl transition-all hover:shadow-md focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
             <Search className="size-5 text-muted-foreground" />
-            <Input className="h-full border-0 bg-transparent text-base shadow-none placeholder:text-muted-foreground focus-visible:ring-0" placeholder="Search templates..." value={query} onChange={(event) => setQuery(event.target.value)} />
+            <Input className="h-full border-0 bg-transparent dark:bg-transparent text-base shadow-none placeholder:text-muted-foreground focus-visible:ring-0" placeholder="Search templates..." value={query} onChange={(event) => setQuery(event.target.value)} />
           </div>
           <CompactTemplateFilters
             visibleCampaigns={VISIBLE_CAMPAIGN_FILTERS}

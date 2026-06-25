@@ -213,19 +213,19 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
         Close preview
       </button>
     ) : null}
-    <header className="editor-chrome flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-2 lg:flex-nowrap">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <button type="button" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-muted" aria-label="Back to templates" onClick={requestLeave}>
+    <header className="editor-chrome sticky top-0 z-50 flex min-h-[60px] shrink-0 flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-white/60 dark:border-white/[0.08] dark:bg-black/60 px-4 py-2 backdrop-blur-2xl backdrop-saturate-150 lg:flex-nowrap">
+      <div className="flex min-w-0 items-center gap-3">
+        <button type="button" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-zinc-600 dark:text-zinc-400 transition-all hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-white/[0.04] dark:hover:text-white" aria-label="Back to templates" onClick={requestLeave}>
           <ArrowLeft className="size-4" aria-hidden />
         </button>
         <div className="hidden items-center gap-2 sm:flex">
-          <div className="flex h-8 w-24 items-center justify-center overflow-hidden rounded-md bg-zinc-950 px-2 shadow-sm" aria-label={APP_BRAND.name}>
-            <Image src={APP_BRAND.logoSrc} alt={APP_BRAND.logoAlt} width={128} height={44} className="h-5 w-20 object-contain" priority />
+          <div className="flex h-9 w-28 items-center justify-center overflow-hidden rounded-md bg-slate-900 px-2 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.15)] ring-1 ring-slate-950 dark:bg-white/[0.02] dark:shadow-none dark:ring-white/[0.05]" aria-label={APP_BRAND.name}>
+            <Image src={APP_BRAND.logoSrc} alt={APP_BRAND.logoAlt} width={128} height={44} className="h-5 w-24 object-contain opacity-90" priority />
           </div>
           <span className="hidden text-xs font-bold text-zinc-900 2xl:inline">{APP_BRAND.shortName}</span>
         </div>
         <input
-          className="min-w-0 bg-transparent text-sm font-semibold text-foreground outline-none sm:w-44 lg:w-48 xl:w-52"
+          className="min-w-0 rounded-md bg-transparent px-2 py-1 text-[15px] font-medium tracking-tight text-zinc-900 dark:text-zinc-100 outline-none transition-colors hover:bg-zinc-100 dark:hover:bg-white/[0.04] focus:bg-zinc-200/50 dark:focus:bg-white/[0.06] focus:ring-1 focus:ring-zinc-300 dark:focus:ring-white/20 sm:w-44 lg:w-48 xl:w-52"
           value={title}
           onChange={(event) => {
             onTitleChange(event.target.value)
@@ -233,24 +233,15 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
           }}
           aria-label="Flyer title"
         />
-        <span
-          className={
-            saveStatus === "failed"
-              ? "rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700"
-              : saveStatus === "saving"
-                ? "rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800"
-              : saveStatus === "saved-local"
-                ? "rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700"
-                : isDirty
-                  ? "rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800"
-                  : "rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700"
-          }
-        >
-          {saveStatus === "failed" ? "Save failed" : saveStatus === "saving" ? "Saving..." : saveStatus === "saved-local" ? "Saved locally" : isDirty ? "Unsaved changes" : "Saved"}
-        </span>
+        <div className="flex items-center gap-2 px-2">
+          <div className={cn("size-1.5 rounded-full", saveStatus === "saving" ? "bg-amber-500 animate-pulse" : saveStatus === "failed" ? "bg-red-500" : isDirty ? "bg-amber-500" : "bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.4)]")} />
+          <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+            {saveStatus === "failed" ? "Save failed" : saveStatus === "saving" ? "Saving..." : saveStatus === "saved-local" ? "Saved locally" : isDirty ? "Unsaved" : "Saved"}
+          </span>
+        </div>
         <LanguageSwitcher className="shrink-0 [&_button]:px-2 [&_button]:text-xs" />
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-1.5 lg:flex-nowrap">
+      <div className="flex flex-wrap items-center justify-end gap-2 lg:flex-nowrap">
         <Sheet>
           <SheetTrigger
             render={
@@ -267,21 +258,21 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
             <RightPanel className="h-full border-l-0" />
           </SheetContent>
         </Sheet>
-        <Button type="button" size="icon-sm" variant="outline" disabled={undoCount === 0} onClick={undo} title="Undo">
-          <Undo2 />
+        <Button type="button" size="icon-sm" variant="ghost" className="rounded-md bg-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-white" disabled={undoCount === 0} onClick={undo} title="Undo">
+          <Undo2 className="size-4" />
         </Button>
-        <Button type="button" size="icon-sm" variant="outline" disabled={redoCount === 0} onClick={redo} title="Redo">
-          <Redo2 />
+        <Button type="button" size="icon-sm" variant="ghost" className="rounded-md bg-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-white" disabled={redoCount === 0} onClick={redo} title="Redo">
+          <Redo2 className="size-4" />
         </Button>
-        <Button type="button" size="sm" variant="outline" data-testid="save-flyer" onClick={() => void handleManualSave()}>
-          <Save /> Save
+        <Button type="button" size="sm" variant="ghost" className="rounded-md bg-transparent font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-white" data-testid="save-flyer" onClick={() => void handleManualSave()}>
+          <Save className="mr-1.5 size-4" /> Save
         </Button>
-        <Button type="button" size="sm" variant={previewing ? "secondary" : "outline"} onClick={() => setPreviewing((current) => !current)}>
-          <Eye /> Preview
+        <Button type="button" size="sm" variant={previewing ? "secondary" : "ghost"} className={cn("rounded-md font-medium text-zinc-600 dark:text-zinc-400", !previewing && "bg-transparent hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-white/[0.04] dark:hover:text-white")} onClick={() => setPreviewing((current) => !current)}>
+          <Eye className="mr-1.5 size-4" /> Preview
         </Button>
         <details className="relative" data-testid="top-whatsapp-menu">
           <summary
-            className={cn(buttonVariants({ size: "sm" }), "list-none bg-green-600 text-white hover:bg-green-700", exporting && "pointer-events-none opacity-50")}
+            className={cn(buttonVariants({ size: "sm" }), "list-none rounded-md border border-emerald-200 bg-emerald-50 font-medium text-emerald-600 shadow-[0_2px_10px_-3px_rgba(16,185,129,0.2)] transition-all hover:border-emerald-300 hover:bg-emerald-100 hover:text-emerald-700 dark:border-green-900/50 dark:bg-[#0d1f14] dark:text-green-400 dark:shadow-[inset_0_1px_0_rgba(74,222,128,0.05)] dark:hover:bg-[#122e1d] dark:hover:text-green-300", exporting && "pointer-events-none opacity-50")}
             aria-disabled={Boolean(exporting)}
             onClick={(event) => {
               if (exporting) event.preventDefault()
@@ -297,7 +288,7 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
         </details>
         <details className="relative" data-testid="top-print-menu">
           <summary
-            className={cn(buttonVariants({ size: "sm" }), "list-none bg-black text-white hover:bg-black/85", exporting && "pointer-events-none opacity-50")}
+            className={cn(buttonVariants({ size: "sm" }), "list-none rounded-md border border-slate-200/60 bg-white font-medium text-slate-700 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] transition-all hover:bg-slate-50 hover:text-slate-900 dark:border-white/[0.08] dark:bg-[#18181b] dark:text-zinc-300 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] dark:hover:bg-[#27272a] dark:hover:text-white", exporting && "pointer-events-none opacity-50")}
             aria-disabled={Boolean(exporting)}
             onClick={(event) => {
               if (exporting) event.preventDefault()
@@ -310,7 +301,7 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
             <button type="button" data-testid="top-export-print-png" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => exportImage("png", "printed")}>{exportMenuLabel("png", "print", "PNG")}</button>
           </div>
         </details>
-        <Link href="/billing" className={cn(buttonVariants({ size: "sm" }), "bg-[#ED1648] text-white hover:bg-[#c70f39]")}>
+        <Link href="/billing" className={cn(buttonVariants({ size: "sm" }), "rounded-md border border-transparent bg-zinc-100 font-bold text-zinc-900 shadow-[0_0_15px_rgba(255,255,255,0.1)] transition-all hover:bg-white hover:shadow-[0_0_20px_rgba(255,255,255,0.2)]")}>
           Upgrade
         </Link>
       </div>

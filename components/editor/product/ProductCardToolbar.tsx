@@ -55,7 +55,7 @@ function ToolButton({
       size="icon-sm"
       variant={destructive ? "destructive" : "secondary"}
       className={cn(
-        "size-7 rounded-full border-0 bg-transparent text-foreground shadow-none transition-colors hover:bg-accent hover:text-accent-foreground [&_svg]:size-4",
+        "size-8 rounded-full border-0 bg-transparent text-foreground shadow-none transition-colors hover:bg-accent hover:text-accent-foreground [&_svg]:size-[18px]",
         destructive && "bg-transparent text-destructive hover:bg-destructive hover:text-destructive-foreground"
       )}
       onMouseDown={stopToolbarEvent}
@@ -97,7 +97,7 @@ export function ProductCardToolbar({
           // Anchored inside the card, just above the name strip, so it stays
           // clear of the price/badge row AND the centered edit overlay, and
           // nothing clips against the grid's overflow-hidden wrapper.
-          "selection-chrome product-card-toolbar absolute bottom-9 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-background/95 p-1.5 shadow-lg backdrop-blur transition-all duration-200",
+          "selection-chrome product-card-toolbar absolute bottom-9 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-background/95 p-2 shadow-lg backdrop-blur transition-all duration-200",
           visible ? "opacity-100 translate-y-0" : "pointer-events-none translate-y-1 opacity-0 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100"
         )}
         onMouseDown={stopToolbarEvent}
@@ -112,7 +112,7 @@ export function ProductCardToolbar({
                 aria-label="Background color"
                 size="icon-sm"
                 variant="secondary"
-                className="size-7 rounded-full border-0 bg-transparent text-foreground shadow-none transition-colors hover:bg-accent hover:text-accent-foreground [&_svg]:size-4"
+                className="size-8 rounded-full border-0 bg-transparent text-foreground shadow-none transition-colors hover:bg-accent hover:text-accent-foreground [&_svg]:size-[18px]"
                 onMouseDown={stopToolbarEvent}
                 onPointerDown={stopToolbarEvent}
               >

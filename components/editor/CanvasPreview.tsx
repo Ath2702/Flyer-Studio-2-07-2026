@@ -47,7 +47,7 @@ export function CanvasPreview() {
           <div
             id="flyer-canvas"
             lang={lang}
-            className={cn("relative grid overflow-hidden bg-white shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-black/10", fontClassFor(lang))}
+            className={cn("relative grid overflow-hidden bg-white shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-black/10 transition-all duration-700 ease-in-out", fontClassFor(lang))}
             style={{ width: dimensions.width, height: dimensions.height, gridTemplateRows: "40% 50% 10%" }}
           >
             <HeroZone />

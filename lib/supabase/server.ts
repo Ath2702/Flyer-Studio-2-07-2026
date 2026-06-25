@@ -110,7 +110,7 @@ const mockSupabase = {
   }
 };
 
-export function getServerSupabase() {
+export async function getServerSupabase() {
   // Fail closed: the dev-preview auth bypass must never reach a production build.
   assertDevPreviewDisabledInProduction()
 
@@ -125,7 +125,7 @@ export function getServerSupabase() {
     return null
   }
 
-  const cookieStore = cookies()
+  const cookieStore = await cookies()
 
   return createServerClient(url, anonKey, {
     cookies: {

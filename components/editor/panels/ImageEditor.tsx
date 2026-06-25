@@ -1,7 +1,7 @@
 "use client"
 
 import { ChangeEvent, useState } from "react"
-import { ImageIcon, Trash2, Upload } from "lucide-react"
+import { FolderOpen, ImageIcon, Trash2, Upload } from "lucide-react"
 import { toast } from "sonner"
 
 import { LogoBadge } from "@/components/editor/canvas/LogoBadge"
@@ -173,10 +173,10 @@ export function ImageEditor() {
           <p className="mt-1 text-xs text-muted-foreground">The big picture at the top of your flyer. Replace it, then fine-tune how it sits.</p>
         </div>
         <div className="grid gap-2">
-          <div className="text-sm font-medium">Current hero image</div>
+          <div className="text-xs font-medium text-muted-foreground">Current hero image</div>
           <div
             data-testid="hero-image-preview"
-            className="relative aspect-[16/9] w-full overflow-hidden rounded-md border bg-muted"
+            className="relative h-20 w-full max-w-[220px] overflow-hidden rounded-md border bg-muted"
           >
             {heroPreviewUrl ? (
               /* eslint-disable-next-line @next/next/no-img-element */
@@ -197,12 +197,16 @@ export function ImageEditor() {
             )}
           </div>
         </div>
-        <label className="grid gap-2 text-sm font-medium">
-          Replace hero image
+        {/* Styled picker (basket pattern): neutral button, green folder icon so the
+            replace action is easy to spot. Hidden native input keeps file dialog. */}
+        <label className="inline-flex h-9 w-fit cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium shadow-sm transition hover:bg-accent hover:text-accent-foreground">
+          <FolderOpen data-testid="hero-replace-icon" className="size-4 text-emerald-600" aria-hidden />
+          {heroPreviewUrl ? "Replace image" : "Choose image"}
           <input
             type="file"
             accept="image/*"
-            className="text-xs"
+            aria-label="Replace hero image"
+            className="hidden"
             onChange={(event) => {
               const input = event.currentTarget
               void uploadHero(input.files?.[0]).finally(() => {

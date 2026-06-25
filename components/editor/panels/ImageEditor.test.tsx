@@ -110,6 +110,15 @@ describe("ImageEditor hero controls", () => {
     expect(screen.queryByTestId("hero-image-preview-empty")).toBeNull()
   })
 
+  it("uses a green folder icon on the hero replace control", () => {
+    render(<ImageEditor />)
+
+    const icon = screen.getByTestId("hero-replace-icon")
+    expect(icon).toHaveClass("text-emerald-600")
+    // The control keeps the accessible name so existing flows keep working.
+    expect(screen.getByLabelText("Replace hero image")).toBeInTheDocument()
+  })
+
   it("shows an empty hero preview state when no hero image is set", () => {
     const zones = localWeekendZones()
     zones.hero.backgroundImage = null

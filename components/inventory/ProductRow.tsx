@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { TableCell, TableRow } from "@/components/ui/table"
+import { BackgroundRemovalPrompt } from "@/components/ui/background-removal-prompt"
 import { formatMoney } from "@/lib/currency"
 import { saveLocalImage } from "@/lib/image-storage"
 import { resolveProductImage } from "@/lib/resolve-product-image"
@@ -25,6 +26,27 @@ export function ProductRow({ product, onChange, onDelete, onSwapImage }: Product
   const inputRef = useRef<HTMLInputElement>(null)
   const [removingBg, setRemovingBg] = useState(false)
 
+  const [pendingUpload, setPendingUpload] = useState<File | null>(null)
+  const [isProcessingUpload, setIsProcessingUpload] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+
+  async function handleUploadConfirm(removeBg: boolean) {
+    if (!pendingUpload) return
+    setIsProcessingUpload(true)
+    setUploadProgress(0)
+    try {
+      const imageUrl = await saveLocalImage(pendingUpload, "inventory-upload", removeBg, setUploadProgress)
+      onChange({ ...product, image_url: imageUrl, image_source: "custom-upload", is_custom_image: true })
+      toast.success("Custom image attached")
+    } catch (e) {
+      toast.error("Failed to upload image")
+    } finally {
+      setIsProcessingUpload(false)
+      setUploadProgress(null)
+      setPendingUpload(null)
+    }
+  }
+
   async function uploadImage(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
@@ -34,9 +56,7 @@ export function ProductRow({ product, onChange, onDelete, onSwapImage }: Product
       return
     }
     try {
-      const imageUrl = await saveLocalImage(file, "inventory-upload")
-      onChange({ ...product, image_url: imageUrl, image_source: "custom-upload", is_custom_image: true })
-      toast.success("Custom image attached")
+      setPendingUpload(file)
     } finally {
       event.target.value = ""
     }
@@ -112,6 +132,15 @@ export function ProductRow({ product, onChange, onDelete, onSwapImage }: Product
           <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={(event) => void uploadImage(event)} />
         </div>
       </TableCell>
+      {pendingUpload ? (
+        <BackgroundRemovalPrompt
+          open={true}
+          isProcessing={isProcessingUpload}
+          progress={uploadProgress}
+          onOpenChange={(open) => !open && setPendingUpload(null)}
+          onConfirm={handleUploadConfirm}
+        />
+      ) : null}
     </TableRow>
   )
 }

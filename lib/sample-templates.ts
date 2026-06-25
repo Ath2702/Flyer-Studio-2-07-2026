@@ -1463,8 +1463,8 @@ export function getTemplateVisibilityDiagnostics(
 /**
  * Customer Templates-page list.
  *
- * - When Supabase has >=1 published template, show **Supabase templates only** (no local
- *   merge). Otherwise fall back to the local catalog.
+ * - Merges Supabase templates with the local catalog. Supabase rows override local
+ *   by slug.
  * - Always drop cards without a known-good image (no blank cards).
  * - `dynamic` gates all localStorage reads (Supabase cache + AI templates). Pass `false`
  *   for the server render and the first client render so they match (no hydration mismatch);
@@ -1486,8 +1486,19 @@ export function getTemplates(
 
   const supabase = dynamic ? getSupabaseTemplates() : []
   const usableSupabase = supabase.filter((template) => resolveCustomerCardImage(template))
-  const localSource = [...(dynamic ? getAiTemplates() : []), ...sampleTemplates, ...MARATHI_TEMPLATES]
-  const source = usableSupabase.length ? usableSupabase : localSource
+  const aiTemplates = dynamic ? getAiTemplates() : []
+  const localTemplates = [...sampleTemplates, ...MARATHI_TEMPLATES]
+
+  let source: TemplateDefinition[]
+  if (usableSupabase.length) {
+    const supabaseBySlug = new Map(usableSupabase.map((t) => [t.slug, t]))
+    const mergedLocal = localTemplates.map((t) => supabaseBySlug.get(t.slug) ?? t)
+    const localSlugs = new Set(localTemplates.map((t) => t.slug))
+    const supabaseOnly = usableSupabase.filter((t) => !localSlugs.has(t.slug))
+    source = [...aiTemplates, ...supabaseOnly, ...mergedLocal]
+  } else {
+    source = [...aiTemplates, ...localTemplates]
+  }
 
   return source.filter((template) => {
     if (!resolveCustomerCardImage(template)) return false

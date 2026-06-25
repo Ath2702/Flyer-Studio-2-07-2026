@@ -7,6 +7,7 @@ import dynamic from "next/dynamic"
 import { ProductCard } from "@/components/editor/canvas/ProductCard"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
+import { BackgroundRemovalPrompt } from "@/components/ui/background-removal-prompt"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -159,6 +160,9 @@ export function EditProductModal({
 }: EditProductModalProps) {
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false)
   const [lookupOpen, setLookupOpen] = useState(false)
+  const [pendingUpload, setPendingUpload] = useState<File | null>(null)
+  const [isProcessingUpload, setIsProcessingUpload] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const uploadInputRef = useRef<HTMLInputElement>(null)
 
   const initialDraft = useMemo(() => {
@@ -234,8 +238,21 @@ export function EditProductModal({
   async function handleUpload(files: FileList | null) {
     const file = files?.[0]
     if (!file || !file.type.startsWith("image/")) return
-    const dataUrl = await saveLocalImage(file, "editor-upload")
-    commitImage((current) => applyProductImageOverride(current, dataUrl))
+    setPendingUpload(file)
+  }
+
+  async function handleUploadConfirm(removeBg: boolean) {
+    if (!pendingUpload) return
+    setIsProcessingUpload(true)
+    setUploadProgress(0)
+    try {
+      const dataUrl = await saveLocalImage(pendingUpload, "editor-upload", removeBg, setUploadProgress)
+      commitImage((current) => applyProductImageOverride(current, dataUrl))
+    } finally {
+      setIsProcessingUpload(false)
+      setUploadProgress(null)
+      setPendingUpload(null)
+    }
   }
 
   const previewName = activeDraft.override.name ?? activeProduct.name
@@ -654,6 +671,16 @@ export function EditProductModal({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {pendingUpload ? (
+        <BackgroundRemovalPrompt
+          open={true}
+          isProcessing={isProcessingUpload}
+          progress={uploadProgress}
+          onOpenChange={(open) => !open && setPendingUpload(null)}
+          onConfirm={handleUploadConfirm}
+        />
+      ) : null}
     </>
   )
 }

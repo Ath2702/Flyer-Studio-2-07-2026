@@ -79,6 +79,7 @@ describe("TextEditor", () => {
   it("uses one clear Date badge workflow and hides style controls while off", () => {
     render(createElement(TextEditor))
 
+    expect(screen.getByTestId("date-badge-title")).toHaveClass("text-emerald-600")
     expect(screen.getAllByText("Date badge").length).toBeGreaterThanOrEqual(2)
     expect(screen.getByRole("switch", { name: "Date badge" })).toHaveTextContent("OFF")
     expect(screen.queryByText("Show Date Container")).toBeNull()
@@ -86,6 +87,13 @@ describe("TextEditor", () => {
     expect(screen.queryByLabelText("Date text")).toBeNull()
     expect(screen.queryByText("Date position")).toBeNull()
     expect(screen.getByText("Turn on Date badge to edit date style.")).toBeInTheDocument()
+  }, 15000)
+
+  it("uses an emerald icon label for footer terms", () => {
+    render(createElement(TextEditor))
+
+    expect(screen.getByTestId("footer-terms-title")).toHaveClass("text-emerald-600")
+    expect(screen.getByLabelText("Footer terms")).toBeInTheDocument()
   }, 15000)
 
   it("shows date text and style controls when Date badge is on", () => {

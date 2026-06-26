@@ -1,10 +1,12 @@
 "use client"
 
 import { useState } from "react"
+import { CalendarDays, ScrollText } from "lucide-react"
 
 import { ColorField } from "@/components/editor/controls/ColorField"
 import { LanguageSwitcher } from "@/components/editor/LanguageSwitcher"
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
+import { PanelAccentLabel } from "@/components/editor/controls/PanelAccentLabel"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
 import { Button } from "@/components/ui/button"
@@ -179,7 +181,7 @@ export function TextEditor() {
 
       <Card className="gap-4 rounded-lg p-4">
         <div className="grid gap-1">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Date badge</div>
+          <PanelAccentLabel icon={CalendarDays} testId="date-badge-title">Date badge</PanelAccentLabel>
           <p className="text-xs leading-5 text-muted-foreground">Turn the flyer date badge on or off, then edit its text and style.</p>
         </div>
         <Toggle label="Date badge" checked={dateContainer.enabled} onChange={(enabled) => updateDateContainer({ enabled })} />
@@ -358,7 +360,9 @@ export function TextEditor() {
           </label>
         ) : null}
         <label className="grid gap-2 text-sm font-medium">
-          Footer terms
+          <PanelAccentLabel icon={ScrollText} testId="footer-terms-title" uppercase={false} className="text-sm">
+            Footer terms
+          </PanelAccentLabel>
           <Input value={zones?.footer.customTermsText ?? ""} onChange={(event) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, customTermsText: event.target.value } }))} />
         </label>
         <div className="grid grid-cols-2 gap-2">

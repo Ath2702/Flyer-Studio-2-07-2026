@@ -230,4 +230,14 @@ describe("GridEditor quick layouts", () => {
     expect(screen.getByTestId("quick-layout-preview-cell-banner-breaker-1")).toHaveClass("border-[#ED1648]/70")
     expect(screen.getByTestId("quick-layout-preview-cell-mosaic-2")).toHaveClass("border-[#ED1648]/70")
   })
+
+  it("uses emerald styling for the applied quick layout state", () => {
+    render(<GridEditor />)
+
+    const selectedTile = screen.getByTestId("quick-layout-tile-uniform-grid")
+
+    expect(selectedTile).toHaveClass("border-emerald-500", "bg-emerald-50", "ring-emerald-500/35")
+    expect(selectedTile).not.toHaveClass("border-[#ED1648]", "bg-[#FFF5F8]", "ring-[#ED1648]/30")
+    expect(screen.getByTestId("quick-layout-selected-check-uniform-grid")).toHaveClass("bg-emerald-600")
+  })
 })

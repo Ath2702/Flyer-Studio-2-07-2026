@@ -22,10 +22,10 @@ export function QuickLayoutTile({ id, label, description, previewCells, selected
       aria-label={`${label}. ${description}`}
       aria-pressed={selected}
       className={cn(
-        "group grid gap-1.5 rounded-lg border bg-white p-2 text-left transition hover:-translate-y-0.5 hover:border-[#ED1648] hover:bg-[#FFF5F8] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ED1648]/40 dark:bg-zinc-950 dark:hover:border-rose-500 dark:hover:bg-rose-500/10 dark:focus-visible:ring-rose-500/45",
+        "group grid gap-1.5 rounded-lg border bg-white p-2 text-left transition hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 dark:bg-zinc-950",
         selected
-          ? "border-[#ED1648] bg-[#FFF5F8] shadow-sm ring-2 ring-[#ED1648]/30 dark:bg-rose-950/30"
-          : "border-amber-200 dark:border-zinc-800"
+          ? "border-emerald-500 bg-emerald-50 shadow-sm ring-2 ring-emerald-500/35 hover:border-emerald-500 hover:bg-emerald-50 focus-visible:ring-emerald-500/45 dark:border-emerald-500 dark:bg-emerald-950/25 dark:hover:border-emerald-400 dark:hover:bg-emerald-950/30 dark:focus-visible:ring-emerald-500/45"
+          : "border-amber-200 hover:border-[#ED1648] hover:bg-[#FFF5F8] focus-visible:ring-[#ED1648]/40 dark:border-zinc-800 dark:hover:border-rose-500 dark:hover:bg-rose-500/10 dark:focus-visible:ring-rose-500/45"
       )}
       onClick={() => onClick(id)}
     >
@@ -58,7 +58,7 @@ export function QuickLayoutTile({ id, label, description, previewCells, selected
           )
         })}
         {selected ? (
-          <span className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-[#ED1648] text-white shadow-sm ring-1 ring-white">
+          <span data-testid={`quick-layout-selected-check-${id}`} className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-emerald-600 text-white shadow-sm ring-1 ring-white">
             <Check className="size-3" />
           </span>
         ) : null}

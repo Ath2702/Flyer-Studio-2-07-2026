@@ -1,16 +1,67 @@
-"use client"
+﻿"use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import Image from "next/image"
 
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import { getAllTemplates } from "@/lib/sample-templates"
 import { useEditorStore } from "@/lib/editor-store"
+import { getAllTemplates, getCustomerCardImageCandidates } from "@/lib/sample-templates"
+import type { TemplateDefinition } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 const categories = ["all", "festival", "weekend", "combo", "match", "monsoon", "school"] as const
+
+function templatePanelPreviewSrc(src?: string | null) {
+  if (!src || src.startsWith("data:") || src.endsWith(".svg")) return src ?? undefined
+  return `/_next/image?url=${encodeURIComponent(src)}&w=320&q=72`
+}
+
+function TemplatePanelPreview({ template }: { template: TemplateDefinition }) {
+  const candidates = useMemo(() => getCustomerCardImageCandidates(template), [template])
+  const [srcIndex, setSrcIndex] = useState(0)
+  const [failed, setFailed] = useState(false)
+  const currentSrc = candidates[srcIndex]
+  const previewSrc = templatePanelPreviewSrc(currentSrc)
+
+  useEffect(() => {
+    setSrcIndex(0)
+    setFailed(false)
+  }, [template.slug])
+
+  function handleError() {
+    const nextIndex = srcIndex + 1
+    if (nextIndex >= candidates.length) {
+      setFailed(true)
+      return
+    }
+    setSrcIndex(nextIndex)
+  }
+
+  return (
+    <div data-testid="editor-template-preview" className="relative aspect-[4/3] w-28 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
+      {!failed && previewSrc ? (
+        <Image
+          src={previewSrc}
+          alt={`${template.name} preview`}
+          fill
+          sizes="112px"
+          loading="lazy"
+          decoding="async"
+          unoptimized
+          className="object-cover"
+          onError={handleError}
+        />
+      ) : (
+        <div data-testid="editor-template-preview-fallback" className="flex h-full w-full items-center justify-center bg-muted px-2 text-center text-[10px] font-semibold leading-tight text-muted-foreground">
+          {template.name}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export function TemplatePicker() {
   const [query, setQuery] = useState("")
@@ -53,12 +104,15 @@ export function TemplatePicker() {
           const current = zones?.templateSlug === template.slug
           return (
             <Card key={template.slug} data-testid="template-card" data-template-slug={template.slug} className={cn("gap-3 rounded-lg p-3", current && "ring-2 ring-primary")}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="font-semibold">{template.name}</div>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">{template.description}</p>
+              <div className="flex items-start gap-3">
+                <TemplatePanelPreview template={template} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 font-semibold leading-tight">{template.name}</div>
+                    {current ? <Badge className="shrink-0">Current</Badge> : null}
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">{template.description}</p>
                 </div>
-                {current ? <Badge>Current</Badge> : null}
               </div>
               <div className="flex flex-wrap gap-1">
                 {template.tags.slice(0, 3).map((tag) => (

@@ -46,6 +46,7 @@ export type ExportImageWarmupReport = {
   failedImages: Array<{ redactedUrl: string; status: "failed" | "timeout" }>
 }
 
+const EXPORT_TRANSPARENT_IMAGE_PLACEHOLDER = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
 const EXPORT_WATERMARK_TEXT = "CREATED WITH FLYER STUDIO"
 const EXPORT_PREPARING_OVERLAY_ID = "shelfsnap-export-preparing-overlay"
 
@@ -403,9 +404,15 @@ export async function captureFlyerCanvas(
     await waitForCanvasImages(node)
     await new Promise((resolve) => setTimeout(resolve, 100))
     const { toJpeg, toPng } = await import("html-to-image")
+    const captureOptions = {
+      pixelRatio,
+      cacheBust: true,
+      imagePlaceholder: EXPORT_TRANSPARENT_IMAGE_PLACEHOLDER,
+      onImageErrorHandler: () => undefined,
+    }
     const dataUrl = format === "png"
-      ? await toPng(node, { pixelRatio, cacheBust: true })
-      : await toJpeg(node, { pixelRatio, cacheBust: true, quality: 0.92, backgroundColor: "#ffffff" })
+      ? await toPng(node, captureOptions)
+      : await toJpeg(node, { ...captureOptions, quality: 0.92, backgroundColor: "#ffffff" })
     if (options.countUsage !== false) {
       incrementExportUsage(usage.usageKind)
     }

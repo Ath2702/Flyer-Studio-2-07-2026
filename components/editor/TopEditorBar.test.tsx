@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TopEditorBar } from "@/components/editor/TopEditorBar"
@@ -92,7 +92,7 @@ describe("TopEditorBar", () => {
   it("shows accurate dirty lifecycle labels", () => {
     const { rerender } = render(<TopEditorBar title="Weekend Big Deals" onTitleChange={() => undefined} />)
 
-    expect(screen.getByText("Unsaved")).toBeInTheDocument()
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument()
 
     useEditorStore.setState({ isDirty: true, saveStatus: "saving" })
     rerender(<TopEditorBar title="Weekend Big Deals" onTitleChange={() => undefined} />)
@@ -157,19 +157,20 @@ describe("TopEditorBar", () => {
     expect(document.body).not.toHaveClass("flyer-previewing")
   })
 
-  it("routes top WhatsApp share through the shared helper and metadata recorder", async () => {
+  it("routes top WhatsApp PDF through a download helper and metadata recorder", async () => {
     render(<TopEditorBar title="Weekend Big Deals" onTitleChange={() => undefined} />)
 
-    fireEvent.click(screen.getByTestId("top-export-whatsapp-share"))
+    fireEvent.click(screen.getByTestId("top-export-whatsapp-pdf"))
 
-    await waitFor(() => expect(exportMocks.shareFlyerToWhatsApp).toHaveBeenCalled())
+    await waitFor(() => expect(exportMocks.exportFlyerAsPdf).toHaveBeenCalled())
+    expect(exportMocks.shareFlyerToWhatsApp).not.toHaveBeenCalled()
     expect(exportMocks.recordFlyerExportMetadata).toHaveBeenCalledWith("leave-guard-test", expect.objectContaining({
-      action: "shared",
-      format: "jpg",
+      action: "downloaded",
+      format: "pdf",
     }))
   })
 
-  it("opens the top WhatsApp and Print export menus", () => {
+  it("opens Flyerworks-style WhatsApp and Print download menus", () => {
     render(<TopEditorBar title="Weekend Big Deals" onTitleChange={() => undefined} />)
 
     const whatsappMenu = screen.getByTestId("top-whatsapp-menu")
@@ -177,11 +178,20 @@ describe("TopEditorBar", () => {
 
     fireEvent.click(screen.getByText("WhatsApp"))
     expect(whatsappMenu).toHaveAttribute("open")
+    expect(within(whatsappMenu).getByText("PNG")).toBeInTheDocument()
+    expect(within(whatsappMenu).getByText("PDF")).toBeInTheDocument()
+    expect(within(whatsappMenu).getByText("High quality image")).toBeInTheDocument()
+    expect(within(whatsappMenu).getByText("Document format")).toBeInTheDocument()
+    expect(within(whatsappMenu).queryByText("JPG")).toBeNull()
+    expect(within(whatsappMenu).queryByText("Share")).toBeNull()
 
     fireEvent.click(screen.getByText("Print"))
     expect(printMenu).toHaveAttribute("open")
+    expect(within(printMenu).getByText("PNG Format")).toBeInTheDocument()
+    expect(within(printMenu).getByText("PDF Format")).toBeInTheDocument()
+    expect(within(printMenu).getByText("High quality image")).toBeInTheDocument()
+    expect(within(printMenu).getByText("Document format")).toBeInTheDocument()
   })
-
   it("shows a specific top PNG preparing state and keeps preview mode separate", async () => {
     const pending = deferred<boolean>()
     exportMocks.exportFlyerAsPng.mockReturnValue(pending.promise)

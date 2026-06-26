@@ -52,8 +52,9 @@ describe("ProductGridZone", () => {
 
   it("offers an Add-product slot in the trailing cell of a partial uniform row", () => {
     const zones = demoZonesWithFifteenProducts()
-    zones.productGrid.gridLayoutType = "uniform_4x3" // keeps grid_layout unset → uniform render path
-    zones.productGrid.columns = 4 // 15 products in 4 columns → 16 cells, 1 spare
+    zones.productGrid.grid_layout = undefined
+    zones.productGrid.gridLayoutType = "uniform_4x3"
+    zones.productGrid.columns = 4 // 15 products in 4 columns creates 16 cells, 1 spare
     useEditorStore.getState().init("uniform-4x3-add-slot-test", zones)
     useEditorStore.getState().setProducts(sampleProducts)
 
@@ -65,6 +66,7 @@ describe("ProductGridZone", () => {
 
   it("tiles a 5-product mosaic with every product shown (no hidden slots)", () => {
     const zones = demoZonesWithFifteenProducts()
+    zones.productGrid.grid_layout = undefined
     zones.productGrid.gridLayoutType = "mosaic_spice"
     zones.productGrid.productCount = 5
     zones.productGrid.productIds = sampleProducts.slice(0, 5).map((product) => product.id)
@@ -75,7 +77,7 @@ describe("ProductGridZone", () => {
 
     const mixed = screen.getByTestId("mixed-grid")
     expect(mixed).toHaveAttribute("data-layout-type", "mosaic_spice")
-    // 5 product cards render; clean tiling leaves no empty cells → no add-slots.
+    // 5 product cards render; clean tiling leaves no empty cells Ã¢â€ â€™ no add-slots.
     expect(within(mixed).getByTestId("product-card-0")).toBeInTheDocument()
     expect(within(mixed).getByTestId("product-card-4")).toBeInTheDocument()
     expect(within(mixed).queryByTestId("add-product-slot-5")).toBeNull()

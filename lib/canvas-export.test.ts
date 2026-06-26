@@ -157,6 +157,18 @@ describe("canvas export", () => {
     expect(mocks.toPng).toHaveBeenCalled()
   })
 
+  it("passes a real placeholder so broken embedded images do not abort export", async () => {
+    addCanvas()
+    mocks.toPng.mockResolvedValue("data:image/png;base64,exported")
+
+    await captureFlyerCanvas("png")
+
+    expect(mocks.toPng).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({
+      imagePlaceholder: expect.stringMatching(/^data:image\//),
+      onImageErrorHandler: expect.any(Function),
+    }))
+  })
+
   it("restores the previous export-rendering state after capture failure", async () => {
     addCanvas()
     document.body.classList.add("export-rendering")

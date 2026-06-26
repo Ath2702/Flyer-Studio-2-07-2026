@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState, type MouseEvent } from "react"
-import { ArrowLeft, ChevronDown, Download, Eye, Loader2, Redo2, Save, Settings, Undo2 } from "lucide-react"
+import { ArrowLeft, ChevronDown, Eye, FileImage, FileText, Loader2, MessageCircle, Printer, Redo2, Save, Settings, Undo2 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -12,7 +12,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { APP_BRAND } from "@/lib/brand"
-import { exportFlyerAsJpg, exportFlyerAsPdf, exportFlyerAsPng, exportPreparingMessage, shareFlyerToWhatsApp, type ExportPreparingKind } from "@/lib/canvas-export"
+import { exportFlyerAsJpg, exportFlyerAsPdf, exportFlyerAsPng, exportPreparingMessage, type ExportPreparingKind } from "@/lib/canvas-export"
 import { useEditorStore } from "@/lib/editor-store"
 import { recordFlyerExportMetadata, type FlyerExportAction, type FlyerExportFormat } from "@/lib/flyer-db"
 import { exportFilename, useLang } from "@/lib/i18n"
@@ -170,34 +170,18 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
     }
   }
 
-  async function downloadPdf() {
+  async function downloadPdf(scope: ExportShortcutScope = "print", action: FlyerExportAction = "printed") {
     if (exporting) return
-    setExporting({ kind: "pdf", scope: "print" })
+    setExporting({ kind: "pdf", scope })
     try {
       const success = await exportFlyerAsPdf({ filename: exportFilename(title || "alphenta-flyer", lang, "pdf"), paperSize })
-      if (success) await recordExport("printed", "pdf")
+      if (success) await recordExport(action, "pdf")
     } catch {
       toast.error("Export failed. Please try again.")
     } finally {
       setExporting(null)
     }
   }
-
-  async function shareWhatsApp() {
-    if (exporting) return
-    setExporting({ kind: "share", scope: "whatsapp" })
-    try {
-      const result = await shareFlyerToWhatsApp({ filename: exportFilename(title || "alphenta-flyer", lang, "jpg"), title: title || "Flyer Studio flyer" })
-      if (result) {
-        await recordExport(result === "shared" ? "shared" : "downloaded", "jpg")
-      }
-    } catch {
-      toast.error("Share failed. Please try again.")
-    } finally {
-      setExporting(null)
-    }
-  }
-
   function exportMenuLabel(kind: ExportPreparingKind, scope: ExportShortcutScope, label: string) {
     return exporting?.kind === kind && exporting.scope === scope ? exportPreparingMessage(kind) : label
   }
@@ -287,12 +271,23 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
               if (exporting) event.preventDefault()
             }}
           >
-            {exporting?.scope === "whatsapp" ? <Loader2 className="animate-spin" /> : <Download />} WhatsApp <ChevronDown className="size-4" />
+            {exporting?.scope === "whatsapp" ? <Loader2 className="animate-spin" /> : <MessageCircle />} WhatsApp <ChevronDown className="size-4" />
           </summary>
-          <div className="absolute right-0 z-40 mt-2 grid min-w-32 gap-1 rounded-lg border bg-popover p-1 text-sm shadow-md">
-            <button type="button" data-testid="export-png" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => exportImage("png")}>{exportMenuLabel("png", "whatsapp", "PNG")}</button>
-            <button type="button" data-testid="top-export-whatsapp-jpg" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => exportImage("jpg")}>{exportMenuLabel("jpg", "whatsapp", "JPG")}</button>
-            <button type="button" data-testid="top-export-whatsapp-share" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={shareWhatsApp}>{exportMenuLabel("share", "whatsapp", "Share")}</button>
+          <div className="absolute right-0 z-40 mt-2 grid min-w-44 gap-1 rounded-lg border bg-popover p-1 text-sm shadow-md">
+            <button type="button" data-testid="export-png" disabled={Boolean(exporting)} className="flex items-center gap-3 rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => exportImage("png")}>
+              <FileImage className="size-4 text-blue-500" aria-hidden />
+              <span className="grid leading-tight">
+                <span className="font-semibold">{exportMenuLabel("png", "whatsapp", "PNG")}</span>
+                <span className="text-xs text-muted-foreground">High quality image</span>
+              </span>
+            </button>
+            <button type="button" data-testid="top-export-whatsapp-pdf" disabled={Boolean(exporting)} className="flex items-center gap-3 rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => downloadPdf("whatsapp", "downloaded")}>
+              <FileText className="size-4 text-red-500" aria-hidden />
+              <span className="grid leading-tight">
+                <span className="font-semibold">{exportMenuLabel("pdf", "whatsapp", "PDF")}</span>
+                <span className="text-xs text-muted-foreground">Document format</span>
+              </span>
+            </button>
           </div>
         </details>
         <details className="relative" data-testid="top-print-menu">
@@ -303,11 +298,23 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
               if (exporting) event.preventDefault()
             }}
           >
-            {exporting?.scope === "print" ? <Loader2 className="animate-spin" /> : <Download />} Print <ChevronDown className="size-4" />
+            {exporting?.scope === "print" ? <Loader2 className="animate-spin" /> : <Printer />} Print <ChevronDown className="size-4" />
           </summary>
-          <div className="absolute right-0 z-40 mt-2 grid min-w-32 gap-1 rounded-lg border bg-popover p-1 text-sm shadow-md">
-            <button type="button" data-testid="export-pdf" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={downloadPdf}>{exportMenuLabel("pdf", "print", "PDF")}</button>
-            <button type="button" data-testid="top-export-print-png" disabled={Boolean(exporting)} className="rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => exportImage("png", "printed")}>{exportMenuLabel("png", "print", "PNG")}</button>
+          <div className="absolute right-0 z-40 mt-2 grid min-w-48 gap-1 rounded-lg border bg-popover p-1 text-sm shadow-md">
+            <button type="button" data-testid="top-export-print-png" disabled={Boolean(exporting)} className="flex items-center gap-3 rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => exportImage("png", "printed")}>
+              <FileImage className="size-4 text-blue-500" aria-hidden />
+              <span className="grid leading-tight">
+                <span className="font-semibold">{exportMenuLabel("png", "print", "PNG Format")}</span>
+                <span className="text-xs text-muted-foreground">High quality image</span>
+              </span>
+            </button>
+            <button type="button" data-testid="export-pdf" disabled={Boolean(exporting)} className="flex items-center gap-3 rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50" onClick={() => downloadPdf("print", "printed")}>
+              <FileText className="size-4 text-red-500" aria-hidden />
+              <span className="grid leading-tight">
+                <span className="font-semibold">{exportMenuLabel("pdf", "print", "PDF Format")}</span>
+                <span className="text-xs text-muted-foreground">Document format</span>
+              </span>
+            </button>
           </div>
         </details>
         <Link href="/billing" className={cn(buttonVariants({ size: "sm" }), "bg-[#ED1648] text-white hover:bg-[#c70f39]")}>

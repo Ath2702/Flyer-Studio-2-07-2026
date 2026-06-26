@@ -55,7 +55,7 @@ describe("ProductsEditor", () => {
     const rowOne = screen.getByTestId("product-editor-row-0")
     const rowTwo = screen.getByTestId("product-editor-row-1")
 
-    // Nothing expanded yet → no green ring.
+    // Nothing expanded yet Ã¢â€ â€™ no green ring.
     expect(rowOne).not.toHaveClass("ring-emerald-500/60")
     expect(rowOne).not.toHaveAttribute("data-editing")
 
@@ -135,12 +135,9 @@ describe("ProductsEditor", () => {
     const productId = sampleProducts[0].id
     const productOverride = useEditorStore.getState().productStates.find((state) => state.productId === productId)
     expect(productOverride?.use_global_pricing).toBe(false)
-    const priceSwitches = screen.getAllByRole("switch", { name: "Show price" })
-    const mrpSwitches = screen.getAllByRole("switch", { name: "Show MRP" })
-    const badgeSwitches = screen.getAllByRole("switch", { name: "Show offer badge" })
-    expect(priceSwitches.length).toBeGreaterThan(1)
-    expect(mrpSwitches.length).toBeGreaterThan(1)
-    expect(badgeSwitches.length).toBeGreaterThan(1)
+    expect(screen.getByRole("switch", { name: "Product show price" })).toBeInTheDocument()
+    expect(screen.getByRole("switch", { name: "Product show MRP" })).toBeInTheDocument()
+    expect(screen.getByRole("switch", { name: "Product show offer badge" })).toBeInTheDocument()
     expect(screen.getByTestId("product-row-badge-type-percentage")).toBeInTheDocument()
   }, 15000)
 
@@ -319,7 +316,7 @@ describe("ProductsEditor", () => {
       configurable: true,
       value: () => ({ left: 10, top: 20, width: 200, height: 100, right: 210, bottom: 120 }),
     })
-    // Drop the dot at the bottom-right of the pad → moves the image down + right.
+    // Drop the dot at the bottom-right of the pad Ã¢â€ â€™ moves the image down + right.
     fireEvent.pointerDown(pad, { clientX: 210, clientY: 120, pointerId: 1 })
 
     expect(useEditorStore.getState().zones?.productGrid.product_image_position).toEqual({ x: 20, y: 20 })

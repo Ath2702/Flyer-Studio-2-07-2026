@@ -147,6 +147,10 @@ describe("ProductCard pricing display", () => {
     expect(screen.getByTestId("modern-chevron-mrp")).toHaveTextContent("350")
     expect(screen.getByTestId("modern-chevron-price")).toHaveStyle({ background: "#2563EB" })
     expect(screen.getByTestId("modern-chevron-price")).toHaveTextContent("250")
+    expect(screen.getByTestId("offer-badge")).toHaveStyle({
+      width: "34px",
+      height: "34px",
+    })
   })
 
   it("keeps Modern Chevron compact in small quick-layout cards so corner badges are not clipped", () => {
@@ -168,8 +172,8 @@ describe("ProductCard pricing display", () => {
     expect(screen.getByTestId("offer-badge")).toHaveStyle({
       right: "2px",
       top: "2px",
-      width: "26px",
-      height: "26px",
+      width: "30px",
+      height: "30px",
     })
   })
 

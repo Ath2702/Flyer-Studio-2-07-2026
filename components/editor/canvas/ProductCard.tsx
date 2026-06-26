@@ -319,7 +319,7 @@ function ProductCardComponent({
   function renderOfferBadge() {
     if (!showDiscount) return null
     const tightModernBadge = isModernChevron && (sizeVariant === "small" || sizeVariant === "tall")
-    const dim = tightModernBadge ? 26 : isModernChevron ? 30 : compact ? 28 : 32
+    const dim = tightModernBadge ? 30 : isModernChevron ? 34 : compact ? 28 : 32
     const badgeInset = tightModernBadge ? 2 : isModernChevron ? 4 : 8
     const badge = offerBadge
     if (!badge) return null

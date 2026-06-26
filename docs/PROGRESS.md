@@ -2,6 +2,21 @@
 
 Last updated: 2026-06-25
 
+## Palette pipeline P1: grid blends with the hero bottom - 2026-06-25
+
+Branch: `safe/editor-grid-background-resolution-polish`. Palette engine change (authorized: the prior "don't touch palette" rule is lifted for this work). Backward compatible.
+
+Analysis recorded: the editor's "AI palette" is the DETERMINISTIC pixel engine (`extract.ts` + `roles.ts`), not Gemini (Gemini review is opt-in and unused in the editor). Flow: `readHeroPixels` (64x64) → `/palette-from-hero` (`buildPaletteFromPixels`) → wrapper(palette+palette_custom) → `applyPaletteToZones` (colors only — never products/basket) → render via `resolveFlyerSurfacePalette`. Failure modes vs intent: (1) grid was `lightTint(primary)` = near-white, never the hero bottom; (2) footer is always darkened-dominant, no secondary mode; (3) resolver family-guard can override hero hues — but it already trusts a genuine hero palette (custom.primary set), so left as-is.
+
+What was done (P1):
+
+- **Grid now blends into the hero's bottom.** New `extractHeroBottomColor` averages the hero's bottom ~15% band; `buildPaletteFromPixels` samples it and `roles.ts` sets `grid_bg` to a **lightened tint of that hero-bottom colour** (`heroBottomGrid`, luminance floor 0.55 so white cards / price badges stay legible — the "safe blend" you chose). Falls back to the old dominant-hue tint when geometry is unknown, so existing/no-geometry paths are unchanged.
+- Files: `lib/palette/extract.ts` (+ test), `lib/palette/roles.ts` (+ test), `lib/palette/index.ts`.
+
+Verified: tsc clean; full suite 131 files / 913 passed; build success.
+
+Next (greenlit): P2 — palette chooser with 3 options incl. footer secondary mode (Colors module, colors-only). P3 — floating quick Grid/Footer color toolbar between canvas and panel.
+
 ## Offer badge BOGO/Combo quick presets - 2026-06-25
 
 Branch: `safe/editor-grid-background-resolution-polish`. Additive UI only — no new badge type, no rendering/logic change.

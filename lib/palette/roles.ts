@@ -35,6 +35,9 @@ export interface RoleOptions {
   // Which ranked accent candidate to use. `0` is the default; the Colors panel
   // increments it on "Regenerate" to deterministically cycle alternatives.
   variant?: number
+  // Average colour of the hero's bottom band. When present the grid surface is a
+  // lightened tint of it so the grid blends/dissolves into the bottom of the hero.
+  bottomColor?: string
 }
 
 export interface RoleDecision {
@@ -184,6 +187,18 @@ function lightTint(hex: string): string {
   return out
 }
 
+// A lightened tint of the hero's bottom band — keeps the hero hue so the grid
+// reads as a continuation of the image, but lifted toward white so white product
+// cards, price badges and text stay legible on it (the "safe blend").
+const MIN_HERO_GRID_LUMINANCE = 0.55
+function heroBottomGrid(hex: string): string {
+  let out = lighten(hex, 0.55)
+  for (let i = 0; i < 5 && relativeLuminanceHex(out) < MIN_HERO_GRID_LUMINANCE; i += 1) {
+    out = lighten(out, 0.3)
+  }
+  return out
+}
+
 function ensureBorderVisible(candidate: string, gridBg: string, fallback: string): string {
   if (contrastRatio(candidate, gridBg) >= MIN_GRID_BORDER_CONTRAST) return candidate
   const adjusted = ensureContrast(candidate, gridBg, MIN_GRID_BORDER_CONTRAST)
@@ -272,8 +287,14 @@ export function selectPaletteRoles(swatches: Swatch[], options: RoleOptions = {}
   const footerReason = "darkened dominant hero colour"
   const footer_text_color = ensureContrast("#FFFFFF", footer_bg, 4.5)
 
-  // grid_bg: a very light tint of the dominant hue (a faint wash, not a fill).
-  const grid_bg = lightTint(primaryHex)
+  // grid_bg: a lightened tint of the hero's BOTTOM band so the grid blends into
+  // the bottom of the hero. Falls back to a light tint of the dominant hue when no
+  // bottom colour is available (e.g. geometry unknown).
+  const bottomColor = typeof options.bottomColor === "string" && /^#?[0-9a-fA-F]{6}$/.test(options.bottomColor.trim())
+    ? (options.bottomColor.trim().startsWith("#") ? options.bottomColor.trim() : `#${options.bottomColor.trim()}`).toUpperCase()
+    : null
+  const grid_bg = bottomColor ? heroBottomGrid(bottomColor) : lightTint(primaryHex)
+  const gridReason = bottomColor ? "lightened tint of the hero bottom band" : "very light tint of the dominant hue"
 
   // grid_border: the dominant colour kept visible on the light grid; falls back to
   // the secondary support colour, then the accent, if contrast is insufficient.
@@ -321,7 +342,7 @@ export function selectPaletteRoles(swatches: Swatch[], options: RoleOptions = {}
       footer_text: { hex: footer_text_color, reason: "auto-contrast against footer_bg (>=4.5)" },
       footer_accent: { hex: footer_accent_color, reason: "brightest accent, contrast-safe on footer" },
       grid_border: { hex: grid_border_color, reason: borderReason },
-      grid_bg: { hex: grid_bg, reason: "very light tint of the support hue" },
+      grid_bg: { hex: grid_bg, reason: gridReason },
       price_badge: { hex: price_badge_color, reason: priceReason },
       offer_badge: { hex: discount_badge_bg, reason: offerReason },
       date_badge: { hex: accentHex, reason: "accent/highlight colour" },

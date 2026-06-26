@@ -141,3 +141,34 @@ export function extractSwatches(pixels: ArrayLike<number>, options: ExtractOptio
 export function extractColors(pixels: ArrayLike<number>, options: ExtractOptions = {}): string[] {
   return extractSwatches(pixels, options).map((s) => s.hex)
 }
+
+// Average colour of the hero's bottom band (the lowest ~15% of rows). Used so the
+// grid surface can be tinted to blend/dissolve into the bottom of the hero image
+// instead of being an unrelated near-white wash. Needs image geometry; returns
+// null when dimensions are unknown or the band is fully transparent.
+export function extractHeroBottomColor(pixels: ArrayLike<number>, options: ExtractOptions = {}): string | null {
+  const alphaThreshold = options.alphaThreshold ?? DEFAULT_ALPHA
+  const pixelCount = Math.floor(pixels.length / 4)
+  const dimensions = inferDimensions(pixelCount, options)
+  if (!dimensions) return null
+
+  const { width, height } = dimensions
+  const startRow = Math.max(0, Math.floor(height * 0.85))
+  let rSum = 0
+  let gSum = 0
+  let bSum = 0
+  let n = 0
+  for (let y = startRow; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = (y * width + x) * 4
+      if (i + 3 >= pixels.length) continue
+      if (pixels[i + 3] <= alphaThreshold) continue
+      rSum += pixels[i]
+      gSum += pixels[i + 1]
+      bSum += pixels[i + 2]
+      n += 1
+    }
+  }
+  if (n === 0) return null
+  return rgbToHex({ r: Math.round(rSum / n), g: Math.round(gSum / n), b: Math.round(bSum / n) })
+}

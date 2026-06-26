@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { extractColors, extractSwatches } from "@/lib/palette/extract"
+import { extractColors, extractHeroBottomColor, extractSwatches } from "@/lib/palette/extract"
 
 // Build a flat RGBA array: `counts` maps [r,g,b] -> number of opaque pixels.
 function pixelsFrom(blocks: Array<{ rgb: [number, number, number]; count: number }>): number[] {
@@ -10,6 +10,27 @@ function pixelsFrom(blocks: Array<{ rgb: [number, number, number]; count: number
   }
   return out
 }
+
+describe("extractHeroBottomColor", () => {
+  it("averages the bottom band of the hero (top rows ignored)", () => {
+    // 4x10 image: top 8 rows red, bottom 2 rows (>=85% of 10) pure blue.
+    const width = 4
+    const height = 10
+    const pixels: number[] = []
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const isBottom = y >= Math.floor(height * 0.85)
+        const [r, g, b] = isBottom ? [0, 0, 255] : [255, 0, 0]
+        pixels.push(r, g, b, 255)
+      }
+    }
+    expect(extractHeroBottomColor(pixels, { width, height })).toBe("#0000FF")
+  })
+
+  it("returns null when image geometry is unknown", () => {
+    expect(extractHeroBottomColor([255, 0, 0, 255, 0, 255, 0, 255])).toBeNull()
+  })
+})
 
 describe("extractSwatches", () => {
   it("ranks a dominant vivid colour first", () => {

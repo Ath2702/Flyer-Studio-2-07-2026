@@ -30,6 +30,29 @@ function isCoolBlueTeal(hex: string): boolean {
   return hue >= 160 && hue <= 260
 }
 
+describe("grid blends with the hero bottom", () => {
+  it("derives the grid from a provided hero-bottom colour (lightened, legible)", () => {
+    const swatches = [swatch("#1D4ED8", 0.5), swatch("#FACC15", 0.3), swatch("#FFFFFF", 0.2)]
+    const withBottom = selectPaletteRoles(swatches, { bottomColor: "#0B1B3A" }) // dark navy hero bottom
+    const withoutBottom = selectPaletteRoles(swatches)
+
+    // Grid now reflects the hero bottom, not the old near-white tint of the dominant.
+    expect(withBottom.palette.grid_bg).not.toBe(withoutBottom.palette.grid_bg)
+    expect(withBottom.report.roles.grid_bg.reason).toContain("hero bottom")
+    // Lightened for legibility (white cards / badges stay readable).
+    expect(relativeLuminance(hexToRgb(withBottom.palette.grid_bg))).toBeGreaterThanOrEqual(0.5)
+    // ...but still carries the hero's blue hue, not a neutral grey.
+    expect(saturationOf(hexToRgb(withBottom.palette.grid_bg))).toBeGreaterThan(0.05)
+    expect(withBottom.palette.product_area_background_color).toBe(withBottom.palette.grid_bg)
+  })
+
+  it("falls back to the dominant-hue tint when no hero-bottom colour is given", () => {
+    const swatches = [swatch("#1D4ED8", 0.6), swatch("#FFFFFF", 0.4)]
+    const result = selectPaletteRoles(swatches)
+    expect(result.report.roles.grid_bg.reason).toContain("dominant")
+  })
+})
+
 describe("mapSwatchesToPalette", () => {
   it("maps the dominant vivid colour to primary and a different-hue colour to accent", () => {
     const swatches = [swatch("#166534", 0.5), swatch("#FACC15", 0.3), swatch("#FFFFFF", 0.2)]

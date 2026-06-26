@@ -1,12 +1,13 @@
 "use client"
 
 import { ChangeEvent, useState } from "react"
-import { FolderOpen, ImageIcon, Trash2, Upload } from "lucide-react"
+import { FolderOpen, ImageIcon, Store as StoreIcon, Trash2, Upload } from "lucide-react"
 import { toast } from "sonner"
 
 import { LogoBadge } from "@/components/editor/canvas/LogoBadge"
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
 import { LogoPositionControl, nearestLegacyLogoPosition } from "@/components/editor/controls/LogoPositionControl"
+import { PanelAccentLabel } from "@/components/editor/controls/PanelAccentLabel"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
 import { Button } from "@/components/ui/button"
@@ -171,13 +172,13 @@ export function ImageEditor() {
   return (
     <div data-editor-panel="images" data-testid="panel-images" className="grid gap-4 p-4">
       <header>
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Images</div>
+        <PanelAccentLabel icon={ImageIcon} testId="images-panel-title">Images</PanelAccentLabel>
         <h2 className="mt-1 text-lg font-bold">{selectedElement.type === "hero" ? "Hero background" : "Image assets"}</h2>
       </header>
       {/* HERO IMAGE first — users reach for the hero image before the logo. */}
       <Card data-testid="hero-image-section" className="gap-4 rounded-lg p-4">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hero image</div>
+          <PanelAccentLabel icon={FolderOpen} testId="hero-image-title">Hero image</PanelAccentLabel>
           <p className="mt-1 text-xs text-muted-foreground">The big picture at the top of your flyer. Replace it, then fine-tune how it sits.</p>
         </div>
         <div className="grid gap-2">
@@ -318,7 +319,7 @@ export function ImageEditor() {
           so a shop owner can see whether their logo is active and where. */}
       <Card data-testid="store-logo-section" className="gap-4 rounded-lg p-4">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Store logo</div>
+          <PanelAccentLabel icon={StoreIcon} testId="store-logo-title">Store logo</PanelAccentLabel>
           <p className="mt-1 text-xs text-muted-foreground">Your shop logo. Upload it once, then choose where it shows.</p>
         </div>
         <div className="flex items-center gap-3">
@@ -336,7 +337,7 @@ export function ImageEditor() {
           </div>
           <div className="grid min-w-0 flex-1 gap-2">
             <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90">
-              <Upload className="size-4" /> {hasLogo ? "Replace logo" : "Upload logo"}
+              <Upload className="size-4 text-emerald-100" /> {hasLogo ? "Replace logo" : "Upload logo"}
               <input type="file" accept="image/*" className="hidden" onChange={(event) => void uploadLogo(event)} />
             </label>
             <Button type="button" variant="outline" size="sm" onClick={removeLogo} disabled={!hasLogo}>
@@ -400,12 +401,12 @@ export function ImageEditor() {
         </Card>
       ) : null}
       <Card className="gap-4 rounded-lg p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Uploads</div>
+        <PanelAccentLabel icon={Upload} testId="image-uploads-title">Uploads</PanelAccentLabel>
         <Button type="button" variant="outline">
-          <ImageIcon /> Upload seasonal badge
+          <ImageIcon className="text-emerald-600" /> Upload seasonal badge
         </Button>
         <Button type="button" variant="outline">
-          <Upload /> Bulk upload product images
+          <Upload className="text-emerald-600" /> Bulk upload product images
         </Button>
         <Toggle label="Remove background for new uploads" checked={removeBg} onChange={setRemoveBg} />
         {library.length ? (

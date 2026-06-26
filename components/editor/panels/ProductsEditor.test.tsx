@@ -109,6 +109,9 @@ describe("ProductsEditor", () => {
   it("keeps global price controls central while product rows can opt out", () => {
     render(<ProductsEditor />)
 
+    expect(screen.getByTestId("products-panel-title")).toHaveClass("text-emerald-600")
+    expect(screen.getByTestId("product-images-title")).toHaveClass("text-emerald-600")
+    expect(screen.getByTestId("product-price-tags-title")).toHaveClass("text-emerald-600")
     expect(screen.getByText("Price Tag Settings")).toBeInTheDocument()
     expect(screen.getByText("Applies to every product on the flyer. Individual products can still be customized later.")).toBeInTheDocument()
     expect(screen.getByRole("switch", { name: "Show price" })).toBeInTheDocument()
@@ -219,6 +222,7 @@ describe("ProductsEditor", () => {
 
     render(<ProductsEditor />)
 
+    expect(screen.getByTestId("products-in-flyer-title")).toHaveClass("text-emerald-600")
     expect(screen.getByRole("button", { name: /Product 6/i })).toBeInTheDocument()
     expect(screen.queryByLabelText("Product name")).not.toBeInTheDocument()
 

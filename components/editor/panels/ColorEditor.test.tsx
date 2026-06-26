@@ -100,6 +100,12 @@ describe("ColorEditor", () => {
     render(<ColorEditor />)
 
     // Section ownership: all global color controls live in the Colors module.
+    expect(screen.getByTestId("colors-panel-title")).toHaveClass("text-emerald-600")
+    expect(screen.getByTestId("auto-palette-title")).toHaveClass("text-emerald-600")
+    expect(screen.getByTestId("flyer-palette-title")).toHaveClass("text-emerald-600")
+    expect(screen.getByTestId("product-text-colors-title")).toHaveClass("text-emerald-600")
+    expect(screen.getByTestId("price-badge-colors-title")).toHaveClass("text-emerald-600")
+    expect(screen.getByTestId("color-reset-title")).toHaveClass("text-emerald-600")
     expect(screen.getByTestId("flyer-palette-section")).toBeInTheDocument()
     expect(screen.getByTestId("product-text-colors-section")).toBeInTheDocument()
     expect(screen.getByTestId("price-badge-colors-section")).toBeInTheDocument()

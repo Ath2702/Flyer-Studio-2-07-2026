@@ -1,11 +1,12 @@
 "use client"
 
 import { ChangeEvent, useEffect, useState } from "react"
-import { Trash2, Upload } from "lucide-react"
+import { ImageIcon, MapPin, Store as StoreIcon, Trash2, Upload } from "lucide-react"
 import { toast } from "sonner"
 
 import { LogoBadge } from "@/components/editor/canvas/LogoBadge"
 import { LogoPositionControl, nearestLegacyLogoPosition } from "@/components/editor/controls/LogoPositionControl"
+import { PanelAccentLabel } from "@/components/editor/controls/PanelAccentLabel"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
 import { Button } from "@/components/ui/button"
@@ -52,17 +53,19 @@ export function StoreEditor() {
   return (
     <div data-editor-panel="store" data-testid="panel-store" className="grid gap-4 p-4">
       <header>
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Store</div>
+        <PanelAccentLabel icon={StoreIcon} testId="store-panel-title">Store</PanelAccentLabel>
         <h2 className="mt-1 text-lg font-bold">Footer store details</h2>
       </header>
       <Card className="gap-4 rounded-lg p-4">
         <div className="grid gap-3">
-          <div className="text-sm font-medium">Your Store Logo</div>
+          <PanelAccentLabel icon={ImageIcon} testId="store-logo-title" uppercase={false} className="text-sm">
+            Your Store Logo
+          </PanelAccentLabel>
           <div className="flex items-center gap-3">
             <LogoBadge logo_url={draft.logo_url} variant="footer" size="small" show_placeholder />
             <div className="grid min-w-0 flex-1 gap-2">
               <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90">
-                <Upload className="size-4" /> Upload/Replace Logo
+                <Upload className="size-4 text-emerald-100" /> Upload/Replace Logo
                 <input type="file" accept="image/*" className="hidden" onChange={(event) => void uploadLogo(event)} />
               </label>
               <Button type="button" variant="outline" size="sm" onClick={removeLogo} disabled={!draft.logo_url}>
@@ -89,7 +92,7 @@ export function StoreEditor() {
         </label>
       </Card>
       <Card className="gap-3 rounded-lg p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Your Store Logo Placement</div>
+        <PanelAccentLabel icon={MapPin} testId="store-logo-placement-title">Your Store Logo Placement</PanelAccentLabel>
         <Toggle
           label="Show logo on hero"
           checked={Boolean(zones?.hero.show_logo_placeholder ?? zones?.hero.logoVisible)}
@@ -135,6 +138,7 @@ export function StoreEditor() {
         />
       </Card>
       <Card className="gap-3 rounded-lg p-4">
+        <PanelAccentLabel icon={StoreIcon} testId="store-footer-title">Footer</PanelAccentLabel>
         <Toggle label="Footer visible" checked={true} onChange={() => undefined} />
         <Toggle label="Social icons visible" checked={Boolean(zones?.footer.socialIconsVisible)} onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, socialIconsVisible: checked } }))} />
         {/* The "QR / Google Maps placeholder visible" toggle was removed from the editor.

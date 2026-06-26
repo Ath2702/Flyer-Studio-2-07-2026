@@ -177,6 +177,8 @@ describe("ImageEditor hero controls", () => {
   it("uses a green folder icon on the hero replace control", () => {
     render(<ImageEditor />)
 
+    expect(screen.getByTestId("images-panel-title")).toHaveClass("text-emerald-600")
+    expect(screen.getByTestId("hero-image-title")).toHaveClass("text-emerald-600")
     const icon = screen.getByTestId("hero-replace-icon")
     expect(icon).toHaveClass("text-emerald-600")
     // The control keeps the accessible name so existing flows keep working.
@@ -222,6 +224,8 @@ describe("ImageEditor hero controls", () => {
   it("labels the logo section clearly and uses compact square logo positioning", () => {
     render(<ImageEditor />)
 
+    expect(screen.getByTestId("store-logo-title")).toHaveClass("text-emerald-600")
+    expect(screen.getByTestId("image-uploads-title")).toHaveClass("text-emerald-600")
     expect(screen.getByText("Store logo")).toBeInTheDocument()
     expect(screen.getByTestId("logo-position-pad")).toBeInTheDocument()
     expect(screen.queryByText("Left")).not.toBeInTheDocument()

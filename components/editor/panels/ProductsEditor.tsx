@@ -1,10 +1,11 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { AlertTriangle, ChevronDown, ChevronRight, Plus } from "lucide-react"
+import { AlertTriangle, ChevronDown, ChevronRight, ImageIcon, Package, Plus, Tag } from "lucide-react"
 
 import { SafeProductImage } from "@/components/common/SafeProductImage"
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
+import { PanelAccentLabel } from "@/components/editor/controls/PanelAccentLabel"
 import { PricePositionControl } from "@/components/editor/controls/PricePositionControl"
 import { ProductPositionControl } from "@/components/editor/controls/ProductPositionControl"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
@@ -189,7 +190,7 @@ export function ProductsEditor() {
     <div data-editor-panel="products" data-testid="panel-products" className="grid gap-4 p-4">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Products</div>
+          <PanelAccentLabel icon={Package} testId="products-panel-title">Products</PanelAccentLabel>
           <h2 className="mt-1 text-lg font-bold">Flyer products</h2>
           <p className="mt-1 text-xs text-muted-foreground">
             Load a basket to populate the flyer, then tune the price tag style below.
@@ -201,9 +202,7 @@ export function ProductsEditor() {
       <ChooseFromBasketsButton />
 
       <section className="grid gap-3 rounded-xl border bg-card p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Product Images
-        </div>
+        <PanelAccentLabel icon={ImageIcon} testId="product-images-title">Product Images</PanelAccentLabel>
         <LabeledSlider
           label="Image Scale (All Products)"
           min={50}
@@ -234,9 +233,7 @@ export function ProductsEditor() {
       </section>
 
       <section className="grid gap-3 rounded-xl border bg-card p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Price Tag Settings
-        </div>
+        <PanelAccentLabel icon={Tag} testId="product-price-tags-title">Price Tag Settings</PanelAccentLabel>
         <p className="text-xs text-muted-foreground -mt-1">
           Applies to every product on the flyer. Individual products can still be customized later.
         </p>
@@ -372,9 +369,7 @@ export function ProductsEditor() {
 
       {productRows.length > 0 ? (
         <section className="grid gap-3 rounded-xl border bg-card p-4">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Products in this flyer
-          </div>
+          <PanelAccentLabel icon={Package} testId="products-in-flyer-title">Products in this flyer</PanelAccentLabel>
           <p className="text-xs text-muted-foreground -mt-1">
             Edits apply only to this flyer, not your inventory.
           </p>

@@ -1,10 +1,12 @@
 "use client"
 
 import { useState } from "react"
+import { LayoutGrid, SlidersHorizontal, Tag } from "lucide-react"
 
 import { QuickGridLayouts } from "@/components/editor/grid/QuickGridLayouts"
 import { LoadBasketControl } from "@/components/editor/panels/LoadBasketControl"
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
+import { PanelAccentLabel } from "@/components/editor/controls/PanelAccentLabel"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
 import { EditorControlSection, EditorSegmentedControl, EditorSliderControl, EditorToggleControl } from "@/components/editor/controls/EditorControls"
@@ -295,7 +297,7 @@ export function GridEditor() {
   return (
     <div data-editor-panel="grid" data-testid="panel-grid" className="grid gap-4 p-4">
       <header>
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Grid</div>
+        <PanelAccentLabel icon={LayoutGrid} testId="grid-panel-title">Grid</PanelAccentLabel>
         <h2 className="mt-1 text-lg font-bold">Product layout</h2>
       </header>
       <LoadBasketControl />
@@ -359,7 +361,10 @@ export function GridEditor() {
           ) : null}
         </div>
       </div>
-      <EditorControlSection title="PRICE TAG SETTINGS" description="Apply to all products. Individual products can still be customized later.">
+      <EditorControlSection
+        title={<PanelAccentLabel icon={Tag} testId="price-tag-settings-title">PRICE TAG SETTINGS</PanelAccentLabel>}
+        description="Apply to all products. Individual products can still be customized later."
+      >
         <div className="grid gap-3 rounded-lg border p-3">
           <div className="text-sm font-semibold">Price Container Style</div>
           <Label className="grid gap-1.5 text-sm font-medium">
@@ -421,7 +426,7 @@ export function GridEditor() {
         <EditorSliderControl label="Offer badge size" min={-20} max={40} value={pricingSettings.offer_badge_size} suffix="%" testId="slider-offer-badge-size" onPreview={(offer_badge_size) => previewPricingSettings({ offer_badge_size })} onChange={(offer_badge_size) => updatePricingSettings({ offer_badge_size })} />
       </EditorControlSection>
       <Card className="gap-4 rounded-lg p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Card layout</div>
+        <PanelAccentLabel icon={LayoutGrid} testId="card-layout-title">Card layout</PanelAccentLabel>
         <LabeledSlider label="Card spacing" min={4} max={32} value={zones?.productGrid.cardSpacing ?? 4} suffix="px" testId="slider-card-spacing" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardSpacing: value } }))} />
         <LabeledSlider label="Card radius" min={0} max={16} value={zones?.productGrid.cardRadius ?? 8} suffix="px" testId="slider-card-radius" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardRadius: value } }))} />
         <LabeledSlider label="Product card size" min={0.85} max={1.15} step={0.05} value={zones?.productGrid.cardHeightScale ?? 1} suffix="x" testId="slider-card-height-scale" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardHeightScale: value } }))} />
@@ -433,7 +438,7 @@ export function GridEditor() {
         <Toggle label="Show product name" checked={Boolean(zones?.productGrid.showProductName)} onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, showProductName: checked } }))} />
       </Card>
       <Card className="gap-3 rounded-lg p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Quick controls</div>
+        <PanelAccentLabel icon={SlidersHorizontal} testId="quick-controls-title">Quick controls</PanelAccentLabel>
         <div className="grid grid-cols-2 items-stretch gap-2">
           <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs leading-tight" onClick={resetUniformGrid}>Reset to Uniform 5x3 Grid</Button>
           <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs leading-tight" onClick={compactGrid}>Compact Grid</Button>

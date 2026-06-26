@@ -1,11 +1,13 @@
 "use client"
 
 import { useState } from "react"
+import { Palette, Paintbrush, RotateCcw, Sparkles, Tag, Type as TypeIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { ColorField } from "@/components/editor/controls/ColorField"
+import { PanelAccentLabel } from "@/components/editor/controls/PanelAccentLabel"
 import { normalizePricingSettings } from "@/lib/discount"
 import { DEFAULT_PROFILE } from "@/lib/store-profile"
 import { DEFAULT_PRICE_BADGE_COLOR } from "@/lib/price-badge"
@@ -355,7 +357,7 @@ export function ColorEditor() {
     return (
       <div data-editor-panel="colors" data-testid="panel-colors" className="grid gap-4 p-4">
         <header>
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Colors</div>
+          <PanelAccentLabel icon={Palette} testId="colors-panel-title">Colors</PanelAccentLabel>
           <h2 className="mt-1 text-lg font-bold">Selected product colors</h2>
         </header>
         <Card data-testid="selected-product-colors" className="gap-4 rounded-lg p-4">
@@ -389,11 +391,13 @@ export function ColorEditor() {
   return (
     <div data-editor-panel="colors" data-testid="panel-colors" className="grid gap-4 p-4">
       <header>
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Colors</div>
+        <PanelAccentLabel icon={Palette} testId="colors-panel-title">Colors</PanelAccentLabel>
         <h2 className="mt-1 text-lg font-bold">Flyer color system</h2>
       </header>
       <Card data-testid="auto-palette-panel" className="gap-3 rounded-lg p-4">
-        <div className="text-sm font-semibold">Auto Palette</div>
+        <PanelAccentLabel icon={Sparkles} testId="auto-palette-title" uppercase={false} className="text-sm">
+          Auto Palette
+        </PanelAccentLabel>
         <p className="text-xs text-muted-foreground -mt-1">
           Build a flyer palette from your hero image, then fine-tune below.
         </p>
@@ -460,7 +464,7 @@ export function ColorEditor() {
       </Card>
       {/* Section 2: Flyer Palette — global flyer / template surface colors */}
       <Card data-testid="flyer-palette-section" className="gap-4 rounded-lg p-4">
-        <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Flyer palette</div>
+        <PanelAccentLabel icon={Paintbrush} testId="flyer-palette-title">Flyer palette</PanelAccentLabel>
         <ColorField label="Product area background color" value={zones?.productGrid.productAreaBackground ?? "#f8fafc"} onPreview={previewProductAreaBackground} onChange={updateProductAreaBackground} />
         <ColorField label="Product card background color" value={zones?.productGrid.globalCardBackground ?? zones?.productGrid.cardBackground ?? "#ffffff"} description="Changes the full background of every product card." onPreview={previewCardBackground} onChange={updateCardBackground} />
         <ColorField label="Footer background color" value={zones?.footer.backgroundColor ?? "#111827"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, backgroundColor: normalizeColorValue(value) } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, backgroundColor: normalizeColorValue(value) } }))} />
@@ -472,7 +476,7 @@ export function ColorEditor() {
 
       {/* Section 3: Product Text Colors */}
       <Card data-testid="product-text-colors-section" className="gap-4 rounded-lg p-4">
-        <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Product text colors</div>
+        <PanelAccentLabel icon={TypeIcon} testId="product-text-colors-title">Product text colors</PanelAccentLabel>
         <ColorField
           label="Product name text color"
           value={zones?.productGrid.productNameTextColor ?? surfacePalette?.productNameTextColor ?? "#111827"}
@@ -493,7 +497,7 @@ export function ColorEditor() {
 
       {/* Section 4: Price & Badge Colors */}
       <Card data-testid="price-badge-colors-section" className="gap-4 rounded-lg p-4">
-        <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Price &amp; badge colors</div>
+        <PanelAccentLabel icon={Tag} testId="price-badge-colors-title">Price &amp; badge colors</PanelAccentLabel>
         <ColorField label="Price badge color" value={zones?.pricing_settings?.price_badge_color ?? zones?.productGrid.priceBadgeColor ?? DEFAULT_PRICE_BADGE_COLOR} onPreview={(value) => previewPricingColors({ price_badge_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ price_badge_color: normalizeColorValue(value) })} />
         <ColorField label="Sale price text color" value={zones?.pricing_settings?.price_text_color ?? surfacePalette?.priceBadgeText ?? "#ffffff"} onPreview={(value) => previewPricingColors({ price_text_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ price_text_color: normalizeColorValue(value) })} />
         <ColorField label="MRP badge color" value={zones?.pricing_settings?.mrp_badge_color ?? "#F97316"} onPreview={(value) => previewPricingColors({ mrp_badge_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ mrp_badge_color: normalizeColorValue(value) })} />
@@ -502,7 +506,7 @@ export function ColorEditor() {
 
       {/* Section 5: Reset Actions */}
       <Card data-testid="color-reset-section" className="gap-2 rounded-lg p-4">
-        <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Reset</div>
+        <PanelAccentLabel icon={RotateCcw} testId="color-reset-title">Reset</PanelAccentLabel>
         <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal py-2 text-xs leading-tight" data-testid="reset-product-area-background" onClick={resetProductAreaBackgroundToPalette}>
           Reset product area background to palette
         </Button>

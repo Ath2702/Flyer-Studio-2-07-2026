@@ -30,6 +30,7 @@ describe("GridEditor quick layouts", () => {
   it("shows quick layout tiles and applies a selected layout without mutating products", () => {
     render(<GridEditor />)
 
+    expect(screen.getByTestId("grid-panel-title")).toHaveClass("text-emerald-600")
     expect(screen.getByText("Quick Layouts")).toBeInTheDocument()
     expect(screen.getByText("Click a pattern to instantly arrange your products.")).toBeInTheDocument()
     expect(screen.getByTestId("quick-layout-tile-hero-top-left")).toBeInTheDocument()
@@ -161,6 +162,9 @@ describe("GridEditor quick layouts", () => {
     render(<GridEditor />)
 
     expect(screen.getByTestId("load-basket-icon")).toHaveClass("text-emerald-600")
+    expect(screen.getByTestId("price-tag-settings-title")).toHaveClass("text-emerald-600")
+    expect(screen.getByTestId("card-layout-title")).toHaveClass("text-emerald-600")
+    expect(screen.getByTestId("quick-controls-title")).toHaveClass("text-emerald-600")
   })
 
   it("keeps position controls out of the grid panel (they live in Products)", () => {

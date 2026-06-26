@@ -16,6 +16,7 @@ import { makeDefaultProductState } from "@/lib/flyer"
 import { resolveFlyerSurfacePalette, type FlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
 import { resolveGridGutter, resolveGridOuterPadding } from "@/lib/flyer/grid-spacing"
 import { resolveProductCardBackground } from "@/lib/product-card-background"
+import { resolveProductCardRadius } from "@/lib/product-card-radius"
 import { combineProductImagePosition } from "@/lib/product-image-position"
 import {
   canPlaceLayout,
@@ -328,6 +329,7 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
   if (!grid) return null
 
   const productGrid = grid
+  const productCardRadius = resolveProductCardRadius(productGrid.cardRadius)
   const productImagePosition = productGrid.product_image_position
   const gridBackground = resolvedSurfacePalette?.gridBackground ?? productGrid.productAreaBackground
   const gridGutter = resolvedSurfacePalette?.gridGutter ?? gridBackground
@@ -691,7 +693,7 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
           productNameBackground={productNameBackground}
           productNameTextColor={productNameTextColor}
           cardTransparent={state.card_transparent}
-          cardRadius={productGrid.cardRadius}
+          cardRadius={productCardRadius}
           imageScale={(productGrid.imageScale ?? DEFAULT_PRODUCT_IMAGE_SCALE) * ((state.image_scale ?? 100) / 100) || DEFAULT_PRODUCT_IMAGE_SCALE}
           imageOffsetX={imagePosition.x}
           imageOffsetY={imagePosition.y}
@@ -727,7 +729,7 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
                 ? "selection-chrome pointer-events-none absolute inset-0 z-40 flex cursor-pointer flex-col items-center justify-center gap-1.5 bg-[#2D3340]/45 pb-10"
                 : "selection-chrome pointer-events-none absolute inset-0 z-40 flex cursor-pointer flex-col items-center justify-center gap-1.5 bg-[#2D3340]/45 pb-10"
             }
-            style={{ borderRadius: productGrid.cardRadius }}
+            style={{ borderRadius: productCardRadius }}
             onMouseDown={(event) => event.stopPropagation()}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
@@ -772,7 +774,7 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
             aria-hidden
             className="selection-chrome pointer-events-none absolute inset-0 z-[70] rounded-xl border-[3px] border-[#00AEEF]"
             style={{
-              borderRadius: productGrid.cardRadius,
+              borderRadius: productCardRadius,
               boxShadow: "0 0 0 2px rgba(255,255,255,0.95), 0 0 18px rgba(0,174,239,0.65)",
             }}
           />

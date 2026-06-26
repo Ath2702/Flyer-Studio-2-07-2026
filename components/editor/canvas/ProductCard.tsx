@@ -4,6 +4,7 @@ import { memo } from "react"
 
 import { SafeProductImage } from "@/components/common/SafeProductImage"
 import { clampPriceBlockPosition, formatInr, getOfferBadgeLabel } from "@/lib/discount"
+import { resolveProductCardRadius } from "@/lib/product-card-radius"
 import type { Lang, OfferBadgeType, PriceTagStyle, ProductCardSize, ProductState } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -177,6 +178,7 @@ function ProductCardComponent({
   const compact = resolvedStyle === "minimal"
   const isModernChevron = resolvedStyle === "modern_chevron"
   const cardBg = cardTransparent ? "transparent" : cardBackground
+  const visualCardRadius = resolveProductCardRadius(cardRadius)
   const nameStripBg = productNameBackground?.trim() ? productNameBackground : "transparent"
   const NAME_STRIP_HEIGHT = 44 // px; reserved at bottom of card so image area never shrinks when price toggles
   const priceStackTop = PRICE_STACK_TOP_BY_VARIANT[sizeVariant] ?? PRICE_STACK_TOP_BY_VARIANT.medium
@@ -357,7 +359,7 @@ function ProductCardComponent({
       )}
       style={{
         background: cardBg,
-        borderRadius: cardRadius,
+        borderRadius: visualCardRadius,
         borderColor,
       }}
       onClick={(event) => {

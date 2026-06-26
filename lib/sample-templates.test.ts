@@ -80,7 +80,7 @@ describe("sample templates", () => {
     expect(weekend?.defaultZones.hero.show_date_badge).toBe(false)
     expect(weekend?.defaultZones.productGrid.columns).toBe(5)
     expect(weekend?.defaultZones.productGrid.cardSpacing).toBeLessThanOrEqual(4)
-    expect(weekend?.defaultZones.productGrid.cardRadius).toBeLessThanOrEqual(4)
+    expect(weekend?.defaultZones.productGrid.cardRadius).toBeGreaterThanOrEqual(8)
     expect(weekend?.defaultZones.productGrid.priceBadgeColor).toBe("#ED1648")
     expect(weekend?.style.price_badge_color).toBe("#ED1648")
     expect(weekend?.defaultZones.productGrid.productAreaBackground).toBe("#FFF8E1")

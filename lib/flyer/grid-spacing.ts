@@ -5,10 +5,10 @@ import type { PaperSize } from "@/lib/types"
 // gutter is derived from the template/user `cardSpacing` so the "Card spacing"
 // slider still applies — paper size only scales it.
 const GAP_FACTOR: Record<PaperSize, number> = {
-  A5: 0.7,
-  A4: 1,
-  A3: 1.35,
-  Social: 1,
+  A5: 0.6,
+  A4: 0.75,
+  A3: 1,
+  Social: 0.75,
 }
 
 // Outer padding around the whole product-grid section, in canvas px.

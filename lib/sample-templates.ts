@@ -182,7 +182,7 @@ export function createDefaultZones(input: {
       globalCardBackground: style.card_bg,
       productNameTextColor: style.product_name_text_color ?? "#111827",
       cardSpacing: 4,
-      cardRadius: 4,
+      cardRadius: 8,
       cardHeightScale: 1,
       // Default product image scale for new/default flyer grids — see
       // DEFAULT_PRODUCT_IMAGE_SCALE (125%). Existing saved flyers keep their own

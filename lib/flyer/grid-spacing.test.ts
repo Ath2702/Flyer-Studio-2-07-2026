@@ -9,6 +9,7 @@ describe("resolveGridGutter", () => {
     const a3 = resolveGridGutter("A3", 4)
     expect(a5).toBeLessThan(a4)
     expect(a4).toBeLessThan(a3)
+    expect(a4).toBe(3)
     expect(a5).toBeGreaterThanOrEqual(2)
     expect(a4).toBeLessThan(6)
     expect(a3).toBeLessThanOrEqual(6)
@@ -24,7 +25,7 @@ describe("resolveGridGutter", () => {
 
   it("always returns a visible gutter and never collapses to zero", () => {
     expect(resolveGridGutter("A4", 0)).toBeGreaterThanOrEqual(2)
-    expect(resolveGridGutter("A4", undefined)).toBe(4)
+    expect(resolveGridGutter("A4", undefined)).toBe(3)
     expect(resolveGridGutter(undefined, 6)).toBeGreaterThanOrEqual(2)
   })
 

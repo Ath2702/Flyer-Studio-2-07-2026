@@ -181,10 +181,10 @@ describe("ProductGridZone", () => {
 
     render(<ProductGridZone />)
 
-    expect(resolveGridGutter("A4", zones.productGrid.cardSpacing)).toBeLessThan(6)
+    expect(resolveGridGutter("A4", zones.productGrid.cardSpacing)).toBe(3)
     expect(screen.getByTestId("quick-layout-slot-0").firstElementChild).toHaveStyle({
-      paddingLeft: "2px",
-      paddingRight: "2px",
+      paddingLeft: "1.5px",
+      paddingRight: "1.5px",
     })
   })
 

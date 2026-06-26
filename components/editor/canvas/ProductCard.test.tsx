@@ -199,6 +199,12 @@ describe("ProductCard pricing display", () => {
     const nameStrip = screen.getByTestId("product-name").parentElement
     expect(nameStrip?.style.borderTop).toBe("")
   })
+
+  it("softens old low-radius cards to the modern retail corner radius", () => {
+    render(<ProductCard {...baseProps} cardRadius={4} testId="product-card" />)
+
+    expect(screen.getByTestId("product-card")).toHaveStyle({ borderRadius: "8px" })
+  })
 })
 
 describe("ProductCard product image position", () => {

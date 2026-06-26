@@ -88,6 +88,17 @@ describe("ProductCard pricing display", () => {
     expect(screen.queryByText("OFF")).not.toBeInTheDocument()
   })
 
+  it("renders a Buy 1 Get 1 pill and hides the MRP strike alongside it", () => {
+    render(<ProductCard {...baseProps} offerBadgeType="bogo" regular_price={120} sale_price={90} />)
+
+    const badge = screen.getByTestId("offer-badge")
+    expect(badge).toHaveAttribute("data-offer-badge", "bogo")
+    expect(badge).toHaveTextContent("BUY 1 GET 1")
+    expect(badge).toHaveTextContent("FREE")
+    // BOGO is standalone — no MRP strike-through shown next to it.
+    expect(screen.queryByText("MRP")).not.toBeInTheDocument()
+  })
+
   it("moves the linked price and MRP block without moving the offer badge", () => {
     const { rerender } = render(<ProductCard {...baseProps} priceBlockPosition={{ x: 0, y: 0 }} />)
 

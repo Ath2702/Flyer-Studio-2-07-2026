@@ -21,6 +21,8 @@ describe("flyer pricing helpers", () => {
     expect(getOfferBadgeLabel({ sale_price: 45, regular_price: 60, badge_type: "custom", custom_offer_text: "" })).toBe("OFFER")
     expect(getOfferBadgeLabel({ sale_price: 45, regular_price: 60, badge_type: "none" })).toBeNull()
     expect(getOfferBadgeLabel({ sale_price: Number.NaN, regular_price: 60, badge_type: "percentage" })).toBeNull()
+    // Buy 1 Get 1 is a fixed label and needs no MRP/discount maths.
+    expect(getOfferBadgeLabel({ sale_price: 45, regular_price: null, badge_type: "bogo" })).toBe("BUY 1 GET 1 FREE")
   })
 
   it("identifies invalid discount pricing only for SAVE and percentage badges", () => {
@@ -29,6 +31,8 @@ describe("flyer pricing helpers", () => {
     expect(isInvalidDiscountPricing({ sale_price: 158, regular_price: 199, badge_type: "percentage" })).toBe(false)
     expect(isInvalidDiscountPricing({ sale_price: 158, regular_price: 60, badge_type: "custom" })).toBe(false)
     expect(isInvalidDiscountPricing({ sale_price: 158, regular_price: 60, badge_type: "none" })).toBe(false)
+    // BOGO never needs MRP, so it is never "invalid".
+    expect(isInvalidDiscountPricing({ sale_price: 158, regular_price: undefined, badge_type: "bogo" })).toBe(false)
   })
 
   it("defaults flyer price tags to the MRP sale save retail style", () => {

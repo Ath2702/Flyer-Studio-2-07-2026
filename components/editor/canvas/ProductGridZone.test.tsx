@@ -16,6 +16,7 @@ function demoZonesWithFifteenProducts() {
   zones.productGrid.columns = 5
   zones.productGrid.productCount = 15
   zones.productGrid.productIds = sampleProducts.slice(0, 15).map((product) => product.id)
+  zones.productGrid.grid_layout = getQuickGridLayout("uniform-grid", 15)
   return zones
 }
 

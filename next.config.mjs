@@ -4,6 +4,7 @@ const nextConfig = {
   // auth bypass) is asserted at server startup. Stable in Next 15; experimental in 14.2.
   experimental: {
     instrumentationHook: true,
+    serverComponentsExternalPackages: ["onnxruntime-node", "onnxruntime-web", "@imgly/background-removal"],
   },
   images: {
     remotePatterns: [
@@ -32,6 +33,26 @@ const nextConfig = {
         ],
       },
     ];
+  },
+  webpack: (config, { isServer }) => {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      "onnxruntime-node": false,
+    };
+    if (!isServer) {
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        fs: false,
+      };
+    }
+    config.module.rules.push({
+      test: /\.m?js$/,
+      type: "javascript/auto",
+      resolve: {
+        fullySpecified: false,
+      },
+    });
+    return config;
   },
 };
 

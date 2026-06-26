@@ -11,7 +11,7 @@ export function getContrastTextColor(color: string) {
   let r = 0, g = 0, b = 0
   
   if (color.startsWith("#")) {
-    let hex = color.substring(1)
+    const hex = color.substring(1)
     if (hex.length === 3) {
       r = parseInt(hex.charAt(0) + hex.charAt(0), 16)
       g = parseInt(hex.charAt(1) + hex.charAt(1), 16)

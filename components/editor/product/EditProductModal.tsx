@@ -175,7 +175,6 @@ export function EditProductModal({
   const [isRemovingBg, setIsRemovingBg] = useState(false)
   const [bgProgress, setBgProgress] = useState<number | null>(null)
   const [isProcessingUpload, setIsProcessingUpload] = useState(false)
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const uploadInputRef = useRef<HTMLInputElement>(null)
 
   const initialDraft = useMemo(() => {
@@ -253,15 +252,13 @@ export function EditProductModal({
     if (!file || !file.type.startsWith("image/")) return
     
     setIsProcessingUpload(true)
-    setUploadProgress(0)
     try {
-      const dataUrl = await saveLocalImage(file, "editor-upload", false, setUploadProgress)
+      const dataUrl = await saveLocalImage(file, "editor-upload", false)
       commitImage((current) => applyProductImageOverride(current, dataUrl))
-    } catch (err) {
+    } catch {
       toast.error("Failed to upload image")
     } finally {
       setIsProcessingUpload(false)
-      setUploadProgress(null)
     }
   }
 
@@ -292,7 +289,7 @@ export function EditProductModal({
       
       setBgProgress(100)
       commitImage((current) => applyProductImageOverride(current, dataUrl))
-    } catch (err) {
+    } catch {
       toast.error("Failed to remove background")
     } finally {
       clearInterval(interval)

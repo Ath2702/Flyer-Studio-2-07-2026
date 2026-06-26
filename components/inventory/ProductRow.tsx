@@ -26,9 +26,6 @@ export function ProductRow({ product, onChange, onDelete, onSwapImage }: Product
   const inputRef = useRef<HTMLInputElement>(null)
   const [removingBg, setRemovingBg] = useState(false)
 
-  const [isProcessingUpload, setIsProcessingUpload] = useState(false)
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
-
   async function uploadImage(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
@@ -37,18 +34,13 @@ export function ProductRow({ product, onChange, onDelete, onSwapImage }: Product
       event.target.value = ""
       return
     }
-    
-    setIsProcessingUpload(true)
-    setUploadProgress(0)
     try {
-      const imageUrl = await saveLocalImage(file, "inventory-upload", false, setUploadProgress)
+      const imageUrl = await saveLocalImage(file, "inventory-upload", false)
       onChange({ ...product, image_url: imageUrl, image_source: "custom-upload", is_custom_image: true })
       toast.success("Custom image attached")
-    } catch (e) {
+    } catch {
       toast.error("Failed to upload image")
     } finally {
-      setIsProcessingUpload(false)
-      setUploadProgress(null)
       event.target.value = ""
     }
   }

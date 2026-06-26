@@ -1,6 +1,5 @@
-import { removeBackground } from "@imgly/background-removal"
-
 export async function removeImageBackground(image: File | Blob, onProgress?: (progress: number) => void): Promise<Blob> {
+  const { removeBackground } = await import("@imgly/background-removal")
   let maxProgress = 0
   return removeBackground(image, {
     progress: (key, current, total) => {

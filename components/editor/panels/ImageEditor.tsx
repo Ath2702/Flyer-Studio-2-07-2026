@@ -33,9 +33,6 @@ export function ImageEditor() {
   const [removeBg, setRemoveBg] = useState(true)
   const [heroAssetValidation, setHeroAssetValidation] = useState<HeroAssetValidationResult | null>(null)
   
-  const [isProcessingUpload, setIsProcessingUpload] = useState(false)
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
-  
   const library = useLocalImages()
   const profile = useStoreProfile()
   const zones = useEditorStore((state) => state.zones)
@@ -138,17 +135,12 @@ export function ImageEditor() {
     const productId = selectedElement.type === "image" ? selectedElement.elementId : selectedElement.type === "product" ? selectedElement.productId : null
     if (!productId) return
 
-    setIsProcessingUpload(true)
-    setUploadProgress(0)
     try {
-      const imageUrl = await saveLocalImage(file, "editor-upload", false, setUploadProgress)
+      const imageUrl = await saveLocalImage(file, "editor-upload", false)
       updateProductState(productId, (state) => applyProductImageOverride(state, imageUrl))
       toast.success("Product image updated")
-    } catch (err) {
+    } catch {
       toast.error("Failed to upload image")
-    } finally {
-      setIsProcessingUpload(false)
-      setUploadProgress(null)
     }
   }
 

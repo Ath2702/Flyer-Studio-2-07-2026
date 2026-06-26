@@ -39,4 +39,18 @@ describe("QuickPaletteBar", () => {
     expect(useEditorStore.getState().zones?.footer.backgroundColor).toBe("#123456")
     expect(useEditorStore.getState().zones?.productGrid.productAreaBackgroundOverride).not.toBe(true)
   })
+
+  it("resets grid & footer back to the auto palette (clears the manual override)", () => {
+    render(<QuickPaletteBar />)
+    // Make a manual grid override first.
+    fireEvent.change(within(screen.getByTestId("quick-grid-color")).getByLabelText("Grid background color"), {
+      target: { value: "#abcdef" },
+    })
+    expect(useEditorStore.getState().zones?.productGrid.productAreaBackgroundOverride).toBe(true)
+
+    fireEvent.click(screen.getByTestId("quick-palette-reset"))
+
+    expect(useEditorStore.getState().zones?.productGrid.productAreaBackgroundOverride).toBe(false)
+    expect(useEditorStore.getState().zones?.productGrid.productAreaBackground).not.toBe("#ABCDEF")
+  })
 })

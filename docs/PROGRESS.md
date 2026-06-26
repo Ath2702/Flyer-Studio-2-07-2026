@@ -2,6 +2,10 @@
 
 Last updated: 2026-06-25
 
+## Quick palette toolbar polish: position, live preview, reset - 2026-06-25
+
+`QuickPaletteBar` only. Nudged left toward the grid (`right-2` → `right-8`); colour now updates live while dragging the picker (`onInput` → `updateZonesPreview`, `onChange` → `updateZones`) so it feels smooth with no autosave/undo churn; added a **reset** button that clears the manual grid override and re-derives grid + footer from the auto/template palette. +test. tsc clean; build success; QuickPaletteBar tests 4/4.
+
 ## Palette pipeline P2+P3: footer-style chooser + quick colour toolbar - 2026-06-25
 
 Branch: `safe/editor-grid-background-resolution-polish`. Additive; colour-only application (never touches products/basket/layout).

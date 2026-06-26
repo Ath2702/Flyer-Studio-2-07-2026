@@ -25,6 +25,11 @@ type ExtractBody = {
   height?: unknown
   imageHash?: unknown
   geminiReview?: unknown
+  footerSource?: unknown
+}
+
+function footerSourceOption(value: unknown): "dominant" | "secondary" | "classic" | undefined {
+  return value === "dominant" || value === "secondary" || value === "classic" ? value : undefined
 }
 
 type SaveBody = {
@@ -75,8 +80,9 @@ async function handleExtract(body: ExtractBody) {
   const width = numberOption(body.width)
   const height = numberOption(body.height)
   const imageHash = stringOption(body.imageHash)
+  const footerSource = footerSourceOption(body.footerSource)
 
-  let wrapper: PaletteWrapper = buildPaletteFromPixels(body.pixels, { bits, variant, width, height, imageHash })
+  let wrapper: PaletteWrapper = buildPaletteFromPixels(body.pixels, { bits, variant, width, height, imageHash, footerSource })
 
   if (body.geminiReview === true) {
     // Lazy import so the deterministic path (and the build) never depends on it.

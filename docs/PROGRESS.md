@@ -2,6 +2,18 @@
 
 Last updated: 2026-06-25
 
+## Palette pipeline P2+P3: footer-style chooser + quick colour toolbar - 2026-06-25
+
+Branch: `safe/editor-grid-background-resolution-polish`. Additive; colour-only application (never touches products/basket/layout).
+
+What was done:
+
+- **P2 — footer source modes + 3-option chooser (Colors module).** `roles.ts` gains `footerSource: "dominant" | "secondary" | "classic"` so the footer can come from the dominant hero colour (default; e.g. blue hero → blue footer), the secondary/support colour (e.g. a gold "dealer" footer), or a safe deep-slate. Threaded through `buildPaletteFromPixels` + the `/palette-from-hero` route. The Colors panel now shows three "Suggested footer styles" cards (Hero color / Secondary / Classic dark); one tap regenerates from the SAME hero and applies via `applyPaletteToZones` (colours only — products/basket untouched).
+- **P3 — floating quick Grid/Footer colour toolbar.** New `QuickPaletteBar` mounted in the gap on the right edge of the canvas (between canvas and the right panel). Two icon swatch buttons (Grid, Footer) open a native colour picker for a one-tap manual override when the auto palette is off. Editor-only chrome (`data-export-ignore`, outside the exported flyer node) so it never appears in WhatsApp/Print. Grid writes a manual override (keeps winning across hero changes); footer writes `footer.backgroundColor`.
+- Files: `lib/palette/roles.ts` (+ test), `app/api/templates/palette-from-hero/route.ts`, `components/editor/panels/ColorEditor.tsx`, `components/editor/QuickPaletteBar.tsx` (+ test), `components/editor/FlyerEditorShell.tsx`.
+
+Verified: tsc clean; full suite 919 passed; build success.
+
 ## Palette pipeline P1: grid blends with the hero bottom - 2026-06-25
 
 Branch: `safe/editor-grid-background-resolution-polish`. Palette engine change (authorized: the prior "don't touch palette" rule is lifted for this work). Backward compatible.

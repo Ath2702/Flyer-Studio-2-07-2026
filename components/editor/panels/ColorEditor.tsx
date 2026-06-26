@@ -175,7 +175,7 @@ export function ColorEditor() {
     }))
   }
 
-  const generateFromHero = async (variant: number) => {
+  const generateFromHero = async (variant: number, footerSource?: "dominant" | "secondary" | "classic") => {
     const heroSrc = zones?.hero.backgroundImage
     if (!heroSrc) {
       toast.error("Add a hero image first to generate a palette.")
@@ -191,7 +191,7 @@ export function ColorEditor() {
       const response = await fetch("/api/templates/palette-from-hero", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pixels, variant }),
+        body: JSON.stringify({ pixels, variant, ...(footerSource ? { footerSource } : {}) }),
       })
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as { error?: string } | null
@@ -448,6 +448,31 @@ export function ColorEditor() {
           >
             Save as template default
           </Button>
+        </div>
+        {/* Footer-style suggestions from the SAME hero — one tap applies colours
+            only (products/basket untouched). A backup when the auto pick is off. */}
+        <div className="grid gap-1.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Suggested footer styles</div>
+          <div data-testid="palette-suggestions" className="grid grid-cols-3 gap-2">
+            {([
+              { source: "dominant", label: "Hero color", hint: "Footer = main hero colour" },
+              { source: "secondary", label: "Secondary", hint: "Footer = accent / 2nd colour" },
+              { source: "classic", label: "Classic dark", hint: "Safe deep-slate footer" },
+            ] as const).map((option) => (
+              <button
+                key={option.source}
+                type="button"
+                data-testid={`palette-suggestion-${option.source}`}
+                title={option.hint}
+                disabled={paletteBusy}
+                onClick={() => void generateFromHero(0, option.source)}
+                className="grid gap-1 rounded-lg border border-border bg-background p-2 text-left transition hover:border-[#ED1648] hover:bg-[#FFF5F8] disabled:opacity-50"
+              >
+                <span className="text-[11px] font-bold leading-tight text-[#2D3340] dark:text-zinc-100">{option.label}</span>
+                <span className="text-[10px] leading-tight text-muted-foreground">{option.hint}</span>
+              </button>
+            ))}
+          </div>
         </div>
         {surfacePalette ? (
           <div className="flex flex-wrap gap-2">

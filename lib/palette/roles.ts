@@ -38,7 +38,14 @@ export interface RoleOptions {
   // Average colour of the hero's bottom band. When present the grid surface is a
   // lightened tint of it so the grid blends/dissolves into the bottom of the hero.
   bottomColor?: string
+  // Which hero colour drives the footer surface:
+  //   "dominant"  → the main hero colour (default; e.g. a blue hero → blue footer)
+  //   "secondary" → the secondary/support hero colour (e.g. a gold "dealer" footer)
+  //   "classic"   → a safe deep-slate footer (brand-neutral fallback)
+  footerSource?: "dominant" | "secondary" | "classic"
 }
+
+const CLASSIC_FOOTER_BG = "#1F2937"
 
 export interface RoleDecision {
   hex: string
@@ -283,8 +290,19 @@ export function selectPaletteRoles(swatches: Swatch[], options: RoleOptions = {}
   // footer_bg: the dominant hero colour, darkened until it reads as a strong brand
   // surface. This is what makes a purple/violet hero get a purple footer instead
   // of an unrelated family red.
-  const footer_bg = ensureDarkEnough(richSurface(primaryHex))
-  const footerReason = "darkened dominant hero colour"
+  const footerSource = options.footerSource ?? "dominant"
+  const footer_bg =
+    footerSource === "classic"
+      ? CLASSIC_FOOTER_BG
+      : footerSource === "secondary"
+        ? ensureDarkEnough(richSurface(supportHex))
+        : ensureDarkEnough(richSurface(primaryHex))
+  const footerReason =
+    footerSource === "classic"
+      ? "classic deep-slate footer"
+      : footerSource === "secondary"
+        ? "darkened secondary hero colour"
+        : "darkened dominant hero colour"
   const footer_text_color = ensureContrast("#FFFFFF", footer_bg, 4.5)
 
   // grid_bg: a lightened tint of the hero's BOTTOM band so the grid blends into

@@ -53,6 +53,27 @@ describe("grid blends with the hero bottom", () => {
   })
 })
 
+describe("footer source modes", () => {
+  const swatches = [swatch("#1D4ED8", 0.5), swatch("#B45309", 0.3), swatch("#FFFFFF", 0.2)]
+
+  it("defaults the footer to the dominant hero colour", () => {
+    const result = selectPaletteRoles(swatches)
+    expect(result.report.roles.footer_bg.reason).toContain("dominant")
+  })
+
+  it("can drive the footer from the secondary hero colour", () => {
+    const dominant = selectPaletteRoles(swatches, { footerSource: "dominant" })
+    const secondary = selectPaletteRoles(swatches, { footerSource: "secondary" })
+    expect(secondary.report.roles.footer_bg.reason).toContain("secondary")
+    expect(secondary.palette.footer_bg).not.toBe(dominant.palette.footer_bg)
+  })
+
+  it("offers a safe classic deep-slate footer", () => {
+    const result = selectPaletteRoles(swatches, { footerSource: "classic" })
+    expect(result.palette.footer_bg).toBe("#1F2937")
+  })
+})
+
 describe("mapSwatchesToPalette", () => {
   it("maps the dominant vivid colour to primary and a different-hue colour to accent", () => {
     const swatches = [swatch("#166534", 0.5), swatch("#FACC15", 0.3), swatch("#FFFFFF", 0.2)]

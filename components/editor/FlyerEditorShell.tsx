@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { CanvasPreview } from "@/components/editor/CanvasPreview"
 import { HeroPaletteAutoSync } from "@/components/editor/HeroPaletteAutoSync"
 import { LeftSidebar } from "@/components/editor/LeftSidebar"
+import { QuickPaletteBar } from "@/components/editor/QuickPaletteBar"
 import { RightPanel } from "@/components/editor/RightPanel"
 import { StudioLoadingVisual } from "@/components/editor/StudioLoadingVisual"
 import { TopEditorBar } from "@/components/editor/TopEditorBar"
@@ -433,8 +434,9 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
       ) : null}
       <div data-testid="studio-layout-grid" className="grid min-h-0 flex-1 lg:grid-cols-[72px_minmax(0,1fr)_clamp(340px,24vw,400px)]">
         <LeftSidebar className="hidden lg:flex" />
-        <main data-testid="studio-canvas-main" className="min-h-0 min-w-0 overflow-hidden">
+        <main data-testid="studio-canvas-main" className="relative min-h-0 min-w-0 overflow-hidden">
           <CanvasPreview />
+          <QuickPaletteBar />
         </main>
         <RightPanel className="hidden lg:block" />
         <LeftSidebar variant="bar" className="lg:hidden" />

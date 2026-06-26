@@ -1,6 +1,7 @@
 "use client"
 
 import React from "react"
+import { removeImageBackground } from "@/lib/background-removal"
 
 export type LocalImageSource = "inventory-upload" | "editor-upload" | "library-upload" | "pasted"
 
@@ -74,7 +75,6 @@ export async function fileToOptimizedDataUrl(
 ): Promise<string> {
   let fileToProcess = file
   if (options.removeBg) {
-    const { removeImageBackground } = await import("@/lib/background-removal")
     fileToProcess = await removeImageBackground(file, options.onProgress)
   }
 

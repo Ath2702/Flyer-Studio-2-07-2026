@@ -40,6 +40,31 @@ describe("QuickPaletteBar", () => {
     expect(useEditorStore.getState().zones?.productGrid.productAreaBackgroundOverride).not.toBe(true)
   })
 
+  it("toggles grid editing mode from the bar", () => {
+    render(<QuickPaletteBar />)
+    expect(useEditorStore.getState().isGridEditing).toBe(false)
+
+    fireEvent.click(screen.getByTestId("quick-grid-edit-toggle"))
+    expect(useEditorStore.getState().isGridEditing).toBe(true)
+
+    fireEvent.click(screen.getByTestId("quick-grid-edit-toggle"))
+    expect(useEditorStore.getState().isGridEditing).toBe(false)
+  })
+
+  it("collapses and expands the colour section via the COLOR toggle", () => {
+    render(<QuickPaletteBar />)
+    expect(screen.getByTestId("quick-grid-color")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId("quick-palette-color-toggle"))
+    expect(screen.queryByTestId("quick-grid-color")).toBeNull()
+    expect(screen.queryByTestId("quick-footer-color")).toBeNull()
+    // The grid-edit toggle stays available even when colours are collapsed.
+    expect(screen.getByTestId("quick-grid-edit-toggle")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId("quick-palette-color-toggle"))
+    expect(screen.getByTestId("quick-grid-color")).toBeInTheDocument()
+  })
+
   it("resets grid & footer back to the auto palette (clears the manual override)", () => {
     render(<QuickPaletteBar />)
     // Make a manual grid override first.

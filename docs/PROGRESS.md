@@ -6,6 +6,10 @@ Last updated: 2026-06-25
 
 `ProductCard` only. The modern-chevron price badge read a touch small vs. reference flyers and had a thin gap above it. Scaled the chevron up 1.15x and added a 2px top-left translate so it sits tight in the corner (no top gap). Scoped to `modern_chevron` only (transform on the inner price-strip; the `price-block` container stays at top:0/left:0 so positioning logic/tests are unchanged). +test. tsc clean; build success; ProductCard tests 15/15.
 
+## Quick palette bar: grid-edit toggle + collapsible colour section - 2026-06-25
+
+`QuickPaletteBar` only. Added a **Grid editing on/off** toggle at the top of the floating bar (drives the store's `isGridEditing`, highlights blue when active) so users can move/resize products without opening the Grid panel. Made the **COLOR** section collapsible — clicking the COLOR label opens/closes the grid+footer swatches (the grid-edit toggle stays available when collapsed). +tests. tsc clean; build success; QuickPaletteBar tests 6/6.
+
 ## Quick palette toolbar polish: position, live preview, reset - 2026-06-25
 
 `QuickPaletteBar` only. Nudged left toward the grid (`right-2` → `right-8`); colour now updates live while dragging the picker (`onInput` → `updateZonesPreview`, `onChange` → `updateZones`) so it feels smooth with no autosave/undo churn; added a **reset** button that clears the manual grid override and re-derives grid + footer from the auto/template palette. +test. tsc clean; build success; QuickPaletteBar tests 4/4.

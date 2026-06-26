@@ -1,16 +1,18 @@
 "use client"
 
-import { useMemo, type ComponentType } from "react"
-import { LayoutGrid, PanelBottom, RotateCcw } from "lucide-react"
+import { useMemo, useState, type ComponentType } from "react"
+import { LayoutGrid, PanelBottom, PencilRuler, RotateCcw } from "lucide-react"
 
 import { resolveFlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
 import { getTemplateBySlug, sampleTemplates } from "@/lib/sample-templates"
 import { useEditorStore } from "@/lib/editor-store"
+import { cn } from "@/lib/utils"
 import type { FlyerZones } from "@/lib/types"
 
 // A small floating backup control in the gap between the canvas and the right
-// panel. Lets a shopkeeper override the Grid and Footer colour in one tap when
-// the auto palette isn't quite right — without opening the full Colors module.
+// panel. Top: a quick Grid-editing on/off toggle. Below it: a collapsible Colour
+// section to override the Grid and Footer colour in one tap when the auto palette
+// isn't quite right — without opening the full Grid / Colors modules.
 // Editor-only chrome: it lives outside the exported flyer node and is marked
 // data-export-ignore, so it never appears in WhatsApp/Print output.
 
@@ -65,7 +67,10 @@ export function QuickPaletteBar() {
   const zones = useEditorStore((state) => state.zones)
   const updateZones = useEditorStore((state) => state.updateZones)
   const updateZonesPreview = useEditorStore((state) => state.updateZonesPreview)
+  const isGridEditing = useEditorStore((state) => state.isGridEditing)
+  const setGridEditing = useEditorStore((state) => state.setGridEditing)
   const surface = useMemo(() => (zones ? resolveFlyerSurfacePalette(zones) : null), [zones])
+  const [colorOpen, setColorOpen] = useState(true)
 
   if (!zones) return null
 
@@ -119,37 +124,72 @@ export function QuickPaletteBar() {
       data-editor-only="true"
       data-export-ignore="true"
       data-testid="quick-palette-bar"
-      className="editor-chrome absolute right-8 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-2 rounded-full border bg-background/95 p-1.5 shadow-md backdrop-blur"
+      className="editor-chrome absolute right-8 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1.5 rounded-full border bg-background/95 p-1.5 shadow-md backdrop-blur"
     >
-      <span className="px-0.5 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Color</span>
-      <SwatchButton
-        label="Grid background color"
-        icon={LayoutGrid}
-        color={gridColor}
-        fallback="#F8FAFC"
-        onPreview={(value) => updateZonesPreview(applyGrid(value))}
-        onCommit={(value) => updateZones(applyGrid(value))}
-        testId="quick-grid-color"
-      />
-      <SwatchButton
-        label="Footer background color"
-        icon={PanelBottom}
-        color={footerColor}
-        fallback="#111827"
-        onPreview={(value) => updateZonesPreview(applyFooter(value))}
-        onCommit={(value) => updateZones(applyFooter(value))}
-        testId="quick-footer-color"
-      />
+      {/* Grid editing on/off — quick access to move/resize products without opening
+          the Grid panel. Highlights blue while active. */}
+      <span className="px-0.5 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Grid</span>
       <button
         type="button"
-        title="Reset grid & footer to the auto palette"
-        data-testid="quick-palette-reset"
-        onClick={resetToAuto}
-        className="grid size-7 place-items-center rounded-full border bg-background text-muted-foreground transition hover:text-foreground hover:shadow-sm"
+        data-testid="quick-grid-edit-toggle"
+        aria-pressed={isGridEditing}
+        title={isGridEditing ? "Exit grid editing" : "Edit grid — drag to move, resize from corners"}
+        onClick={() => setGridEditing(!isGridEditing)}
+        className={cn(
+          "grid size-9 place-items-center rounded-full border transition hover:scale-105",
+          isGridEditing
+            ? "border-[#00AEEF] bg-[#00AEEF] text-white shadow"
+            : "border-border bg-background text-muted-foreground hover:text-foreground"
+        )}
       >
-        <RotateCcw className="size-3.5" aria-hidden />
-        <span className="sr-only">Reset grid and footer colors</span>
+        <PencilRuler className="size-4" aria-hidden />
+        <span className="sr-only">Toggle grid editing</span>
       </button>
+
+      <div className="my-0.5 h-px w-6 bg-border" aria-hidden />
+
+      {/* Colour section — collapsible. Click the COLOR label to open/close. */}
+      <button
+        type="button"
+        data-testid="quick-palette-color-toggle"
+        aria-expanded={colorOpen}
+        onClick={() => setColorOpen((open) => !open)}
+        className="px-0.5 text-[9px] font-bold uppercase tracking-wide text-muted-foreground transition hover:text-foreground"
+      >
+        Color
+      </button>
+      {colorOpen ? (
+        <>
+          <SwatchButton
+            label="Grid background color"
+            icon={LayoutGrid}
+            color={gridColor}
+            fallback="#F8FAFC"
+            onPreview={(value) => updateZonesPreview(applyGrid(value))}
+            onCommit={(value) => updateZones(applyGrid(value))}
+            testId="quick-grid-color"
+          />
+          <SwatchButton
+            label="Footer background color"
+            icon={PanelBottom}
+            color={footerColor}
+            fallback="#111827"
+            onPreview={(value) => updateZonesPreview(applyFooter(value))}
+            onCommit={(value) => updateZones(applyFooter(value))}
+            testId="quick-footer-color"
+          />
+          <button
+            type="button"
+            title="Reset grid & footer to the auto palette"
+            data-testid="quick-palette-reset"
+            onClick={resetToAuto}
+            className="grid size-7 place-items-center rounded-full border bg-background text-muted-foreground transition hover:text-foreground hover:shadow-sm"
+          >
+            <RotateCcw className="size-3.5" aria-hidden />
+            <span className="sr-only">Reset grid and footer colors</span>
+          </button>
+        </>
+      ) : null}
     </div>
   )
 }

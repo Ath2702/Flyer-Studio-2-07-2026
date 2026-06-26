@@ -38,7 +38,7 @@ export async function fetchSupabaseTemplates(): Promise<SupabaseTemplateRow[]> {
     if (!supabase) return []
 
     try {
-      const { data, error } = await supabase.from("templates").select("*")
+      const { data, error } = await supabase.from("templates").select("*").order("sort_order", { ascending: true }).order("created_at", { ascending: false })
       if (error || !Array.isArray(data)) return []
 
       const rows = (data as SupabaseTemplateRow[]).filter((row) => {

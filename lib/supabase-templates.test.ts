@@ -132,6 +132,37 @@ describe("Supabase-backed templates", () => {
     expect(getTemplateBySlug("weekend-big-deals")?.slug).toBe("weekend-big-deals")
   })
 
+  it("orders Supabase imports by sort_order after merging local-backed rows", () => {
+    seedSupabase([
+      {
+        slug: "later-supabase-import",
+        name: "Later Supabase Import",
+        hero_image_url: "https://proj.supabase.co/storage/v1/object/public/header-images/later-supabase-import.png",
+        sort_order: 50,
+        is_published: true,
+      },
+      {
+        slug: "weekend-big-deals",
+        name: "Newest Local-Backed Import",
+        hero_image_url: "https://proj.supabase.co/storage/v1/object/public/header-images/newest-local-backed-import.png",
+        sort_order: -900,
+        is_published: true,
+      },
+      {
+        slug: "newest-supabase-import",
+        name: "Newest Supabase Import",
+        hero_image_url: "https://proj.supabase.co/storage/v1/object/public/header-images/newest-supabase-import.png",
+        sort_order: -899,
+        is_published: true,
+      },
+    ])
+
+    const slugs = getTemplates({ language: "en" }).map((template) => template.slug)
+
+    expect(slugs.slice(0, 2)).toEqual(["weekend-big-deals", "newest-supabase-import"])
+    expect(slugs.indexOf("newest-supabase-import")).toBeLessThan(slugs.indexOf("later-supabase-import"))
+  })
+
   it("does not hardcode Supabase browse results to eight templates", () => {
     seedSupabase(
       Array.from({ length: 21 }, (_, index) => ({

@@ -1595,6 +1595,8 @@ export function getTemplates(
     source = [...aiTemplates, ...localTemplates]
   }
 
+  const sourceOrder = new Map(source.map((template, index) => [template.slug, index]))
+
   return source.filter((template) => {
     if (!resolveCustomerCardImage(template)) return false
     const templateLanguage = template.language ?? "en"
@@ -1621,7 +1623,7 @@ export function getTemplates(
       .toLowerCase()
     const matchesSearch = !query || haystack.includes(query)
     return matchesLanguage && matchesCategory && matchesCampaign && matchesProduct && matchesQuick && matchesSearch
-  })
+  }).sort((a, b) => a.sort_order - b.sort_order || (sourceOrder.get(a.slug) ?? 0) - (sourceOrder.get(b.slug) ?? 0))
 }
 
 export function getTemplateBySlug(slug: string): TemplateDefinition | undefined {

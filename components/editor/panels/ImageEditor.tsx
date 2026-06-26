@@ -10,6 +10,7 @@ import { LogoPositionControl, nearestLegacyLogoPosition } from "@/components/edi
 import { PanelAccentLabel } from "@/components/editor/controls/PanelAccentLabel"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
+
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { readHeroFileDimensions } from "@/lib/hero-image/read-hero-file-dimensions"
@@ -34,6 +35,7 @@ function safeHeroFit(heroMode: string | undefined, explicitFit: HeroFitMode | un
 export function ImageEditor() {
   const [removeBg, setRemoveBg] = useState(true)
   const [heroAssetValidation, setHeroAssetValidation] = useState<HeroAssetValidationResult | null>(null)
+  
   const library = useLocalImages()
   const profile = useStoreProfile()
   const zones = useEditorStore((state) => state.zones)
@@ -122,7 +124,7 @@ export function ImageEditor() {
     if (!file) return
 
     try {
-      const imageUrl = await saveLocalImage(file, "library-upload")
+      const imageUrl = await saveLocalImage(file, "library-upload", false)
       saveStoreProfile({ logo_url: imageUrl })
       toast.success("Logo updated")
     } finally {
@@ -137,11 +139,14 @@ export function ImageEditor() {
 
   async function uploadSelectedProduct(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
+    if (!file) return
+    event.target.value = ""
+
     const productId = selectedElement.type === "image" ? selectedElement.elementId : selectedElement.type === "product" ? selectedElement.productId : null
-    if (!file || !productId) return
+    if (!productId) return
 
     try {
-      const imageUrl = await saveLocalImage(file, "editor-upload")
+      const imageUrl = await saveLocalImage(file, "editor-upload", false)
       updateProductState(productId, (state) => applyProductImageOverride(state, imageUrl))
       // Remember the new product image (plus any price already on it) to store
       // inventory so it carries over to the next flyer. Best-effort.
@@ -151,8 +156,8 @@ export function ImageEditor() {
         store.productStates.find((item) => item.productId === productId)
       )
       toast.success("Product image updated")
-    } finally {
-      event.target.value = ""
+    } catch {
+      toast.error("Failed to upload image")
     }
   }
 

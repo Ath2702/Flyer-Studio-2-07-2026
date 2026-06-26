@@ -11,6 +11,7 @@ function gridPanelZones() {
   const zones = JSON.parse(JSON.stringify(sampleTemplates[0].defaultZones))
   zones.productGrid.productIds = sampleProducts.slice(0, 15).map((product) => product.id)
   zones.productGrid.productCount = 15
+  zones.productGrid.grid_layout = getQuickGridLayout("uniform-grid", 15)
   return zones
 }
 

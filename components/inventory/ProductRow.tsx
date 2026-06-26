@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { TableCell, TableRow } from "@/components/ui/table"
+
 import { formatMoney } from "@/lib/currency"
 import { saveLocalImage } from "@/lib/image-storage"
 import { resolveProductImage } from "@/lib/resolve-product-image"
@@ -34,9 +35,11 @@ export function ProductRow({ product, onChange, onDelete, onSwapImage }: Product
       return
     }
     try {
-      const imageUrl = await saveLocalImage(file, "inventory-upload")
+      const imageUrl = await saveLocalImage(file, "inventory-upload", false)
       onChange({ ...product, image_url: imageUrl, image_source: "custom-upload", is_custom_image: true })
       toast.success("Custom image attached")
+    } catch {
+      toast.error("Failed to upload image")
     } finally {
       event.target.value = ""
     }
@@ -112,6 +115,7 @@ export function ProductRow({ product, onChange, onDelete, onSwapImage }: Product
           <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={(event) => void uploadImage(event)} />
         </div>
       </TableCell>
+
     </TableRow>
   )
 }

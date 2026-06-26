@@ -1,12 +1,13 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ImagePlus, Upload } from "lucide-react"
+import { ImagePlus, Upload, Loader2 } from "lucide-react"
 import dynamic from "next/dynamic"
 
 import { ProductCard } from "@/components/editor/canvas/ProductCard"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
+import { toast } from "sonner"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -161,6 +162,9 @@ export function EditProductModal({
 }: EditProductModalProps) {
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false)
   const [lookupOpen, setLookupOpen] = useState(false)
+  const [isRemovingBg, setIsRemovingBg] = useState(false)
+  const [bgProgress, setBgProgress] = useState<number | null>(null)
+  const [isProcessingUpload, setIsProcessingUpload] = useState(false)
   const uploadInputRef = useRef<HTMLInputElement>(null)
 
   const initialDraft = useMemo(() => {
@@ -240,8 +244,55 @@ export function EditProductModal({
   async function handleUpload(files: FileList | null) {
     const file = files?.[0]
     if (!file || !file.type.startsWith("image/")) return
-    const dataUrl = await saveLocalImage(file, "editor-upload")
-    commitImage((current) => applyProductImageOverride(current, dataUrl))
+    
+    setIsProcessingUpload(true)
+    try {
+      const dataUrl = await saveLocalImage(file, "editor-upload", false)
+      commitImage((current) => applyProductImageOverride(current, dataUrl))
+    } catch {
+      toast.error("Failed to upload image")
+    } finally {
+      setIsProcessingUpload(false)
+    }
+  }
+
+  async function handleRemoveBackground() {
+    const currentImageUrl = activeDraft.override?.custom_image_url || activeDraft.custom_image_url
+    if (!currentImageUrl) return
+
+    setIsRemovingBg(true)
+    setBgProgress(0)
+
+    const interval = setInterval(() => {
+      setBgProgress((prev) => {
+        if (prev === null) return 0
+        if (prev < 10) return 10
+        if (prev < 25) return 25
+        if (prev < 50) return 50
+        if (prev < 80) return 80
+        return 80 // Hold at 80 until actual completion
+      })
+    }, 800)
+
+    try {
+      const response = await fetch(currentImageUrl)
+      const blob = await response.blob()
+      const file = new File([blob], "image.png", { type: blob.type })
+      
+      const dataUrl = await saveLocalImage(file, "editor-upload", true)
+      
+      setBgProgress(100)
+      commitImage((current) => applyProductImageOverride(current, dataUrl))
+    } catch (err) {
+      console.error("Background Removal Error:", err)
+      toast.error("Failed to remove background")
+    } finally {
+      clearInterval(interval)
+      setTimeout(() => {
+        setIsRemovingBg(false)
+        setBgProgress(null)
+      }, 400)
+    }
   }
 
   const previewName = activeDraft.override.name ?? activeProduct.name
@@ -344,7 +395,7 @@ export function EditProductModal({
                 <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => setLookupOpen(true)}>
                   <ImagePlus /> Change Image
                 </Button>
-                <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => uploadInputRef.current?.click()}>
+                <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => uploadInputRef.current?.click()} disabled={isProcessingUpload}>
                   <Upload /> Upload
                 </Button>
                 <input
@@ -358,6 +409,22 @@ export function EditProductModal({
                   }}
                 />
               </div>
+              {(activeDraft.override?.custom_image_url || activeDraft.custom_image_url) ? (
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={() => void handleRemoveBackground()} 
+                  disabled={isRemovingBg}
+                >
+                  {isRemovingBg ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      {bgProgress !== null ? `Removing Background (${bgProgress}%)...` : "Removing Background..."}
+                    </>
+                  ) : "Remove Background"}
+                </Button>
+              ) : null}
               <Button type="button" variant="ghost" size="sm" onClick={() => commitImage(resetProductImageOverride)}>
                 Reset to inventory image
               </Button>
@@ -663,6 +730,8 @@ export function EditProductModal({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+
     </>
   )
 }

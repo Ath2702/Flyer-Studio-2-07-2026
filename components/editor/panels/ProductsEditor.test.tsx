@@ -135,9 +135,12 @@ describe("ProductsEditor", () => {
     const productId = sampleProducts[0].id
     const productOverride = useEditorStore.getState().productStates.find((state) => state.productId === productId)
     expect(productOverride?.use_global_pricing).toBe(false)
-    expect(screen.getByRole("switch", { name: "Product show price" })).toBeInTheDocument()
-    expect(screen.getByRole("switch", { name: "Product show MRP" })).toBeInTheDocument()
-    expect(screen.getByRole("switch", { name: "Product show offer badge" })).toBeInTheDocument()
+    const priceSwitches = screen.getAllByRole("switch", { name: "Show price" })
+    const mrpSwitches = screen.getAllByRole("switch", { name: "Show MRP" })
+    const badgeSwitches = screen.getAllByRole("switch", { name: "Show offer badge" })
+    expect(priceSwitches.length).toBeGreaterThan(1)
+    expect(mrpSwitches.length).toBeGreaterThan(1)
+    expect(badgeSwitches.length).toBeGreaterThan(1)
     expect(screen.getByTestId("product-row-badge-type-percentage")).toBeInTheDocument()
   }, 15000)
 

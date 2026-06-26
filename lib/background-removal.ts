@@ -2,7 +2,7 @@ export async function removeImageBackground(image: File | Blob, onProgress?: (pr
   const { removeBackground } = await import("@imgly/background-removal")
   let maxProgress = 0
   return removeBackground(image, {
-    publicPath: "https://staticimgly.com/@imgly/background-removal-data/1.7.0/dist/",
+    publicPath: typeof window !== "undefined" ? `${window.location.origin}/imgly/` : "/imgly/",
     progress: (key, current, total) => {
       if (onProgress && total > 0) {
         const percent = Math.round((current / total) * 100)

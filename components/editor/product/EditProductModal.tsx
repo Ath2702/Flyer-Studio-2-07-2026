@@ -289,7 +289,8 @@ export function EditProductModal({
       
       setBgProgress(100)
       commitImage((current) => applyProductImageOverride(current, dataUrl))
-    } catch {
+    } catch (err) {
+      console.error("Background Removal Error:", err)
       toast.error("Failed to remove background")
     } finally {
       clearInterval(interval)

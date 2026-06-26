@@ -52,6 +52,19 @@ const nextConfig = {
         fullySpecified: false,
       },
     });
+    config.module.rules.push({
+      test: /onnxruntime-web/,
+      use: [
+        {
+          loader: "string-replace-loader",
+          options: {
+            search: "import.meta.url",
+            replace: "window.location.href",
+            flags: "g",
+          },
+        },
+      ],
+    });
     config.ignoreWarnings = [
       ...(config.ignoreWarnings || []),
       { message: /Critical dependency: require function is used in a way in which dependencies cannot be statically extracted/ },

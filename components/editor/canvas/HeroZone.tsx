@@ -376,7 +376,7 @@ export function HeroZone() {
           {offerDate}
         </button>
       ) : null}
-      <SelectionOutline label="Hero" active={selectedElement.type === "hero"} hovered={hovered} />
+      <SelectionOutline label="Hero" active={selectedElement.type === "hero"} hovered={hovered} className="border-b-0" />
       {selectedElement.type === "text" && selectedElement.elementId.startsWith("hero") ? <SelectionOutline label="Text" active className="inset-6" /> : null}
       <Dialog open={dateModalOpen} onOpenChange={setDateModalOpen}>
         <DialogContent data-testid="edit-date-modal" className="sm:max-w-md">

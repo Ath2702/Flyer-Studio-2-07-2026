@@ -236,6 +236,14 @@ describe("HeroZone", () => {
     expect(selectedChip).toHaveClass("editor-chrome")
   })
 
+  it("does not draw selected hero chrome over the product-grid seam", () => {
+    render(createElement(HeroZone))
+
+    fireEvent.click(screen.getByTestId("zone-hero"))
+
+    expect(screen.getByTestId("selection-outline")).toHaveClass("border-b-0")
+  })
+
   it("renders the date badge from the resolved saved flyer palette", () => {
     localStorage.setItem(
       AI_TEMPLATES_KEY,

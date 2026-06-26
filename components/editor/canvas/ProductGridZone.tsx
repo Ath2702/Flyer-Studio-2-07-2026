@@ -350,7 +350,7 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
     background: gridBackground,
     borderColor: gridBorder,
     borderTopStyle: "solid",
-    borderTopWidth: 4,
+    borderTopWidth: 0,
     padding: outerPadding,
   } as CSSProperties
   // Mixed layouts (mosaic/hero) render via a span-based CSS grid and take

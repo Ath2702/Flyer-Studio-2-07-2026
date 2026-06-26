@@ -194,6 +194,7 @@ describe("ProductGridZone", () => {
     expect(screen.getByTestId("zone-grid")).toHaveStyle({
       background: "#821414",
       borderColor: "#FFB300",
+      borderTopWidth: "0px",
       "--flyer-grid-bg": "#821414",
       "--flyer-grid-gutter": "#821414",
       "--flyer-grid-border": "#FFB300",

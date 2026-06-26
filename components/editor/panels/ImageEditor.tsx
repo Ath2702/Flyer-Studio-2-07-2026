@@ -9,7 +9,7 @@ import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
 import { LogoPositionControl, nearestLegacyLogoPosition } from "@/components/editor/controls/LogoPositionControl"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
-import { BackgroundRemovalPrompt } from "@/components/ui/background-removal-prompt"
+
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { readHeroFileDimensions } from "@/lib/hero-image/read-hero-file-dimensions"
@@ -34,7 +34,6 @@ export function ImageEditor() {
   const [removeBg, setRemoveBg] = useState(true)
   const [heroAssetValidation, setHeroAssetValidation] = useState<HeroAssetValidationResult | null>(null)
   
-  const [pendingUpload, setPendingUpload] = useState<File | null>(null)
   const [isProcessingUpload, setIsProcessingUpload] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   
@@ -135,28 +134,22 @@ export function ImageEditor() {
   async function uploadSelectedProduct(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
-    setPendingUpload(file)
     event.target.value = ""
-  }
 
-  async function handleUploadConfirm(shouldRemoveBg: boolean) {
-    if (!pendingUpload) return
     const productId = selectedElement.type === "image" ? selectedElement.elementId : selectedElement.type === "product" ? selectedElement.productId : null
-    if (!productId) {
-      setPendingUpload(null)
-      return
-    }
+    if (!productId) return
 
     setIsProcessingUpload(true)
     setUploadProgress(0)
     try {
-      const imageUrl = await saveLocalImage(pendingUpload, "editor-upload", shouldRemoveBg, setUploadProgress)
+      const imageUrl = await saveLocalImage(file, "editor-upload", false, setUploadProgress)
       updateProductState(productId, (state) => applyProductImageOverride(state, imageUrl))
       toast.success("Product image updated")
+    } catch (err) {
+      toast.error("Failed to upload image")
     } finally {
       setIsProcessingUpload(false)
       setUploadProgress(null)
-      setPendingUpload(null)
     }
   }
 
@@ -370,15 +363,7 @@ export function ImageEditor() {
         ) : null}
       </Card>
 
-      {pendingUpload ? (
-        <BackgroundRemovalPrompt
-          open={true}
-          isProcessing={isProcessingUpload}
-          progress={uploadProgress}
-          onOpenChange={(open) => !open && setPendingUpload(null)}
-          onConfirm={handleUploadConfirm}
-        />
-      ) : null}
+
     </div>
   )
 }

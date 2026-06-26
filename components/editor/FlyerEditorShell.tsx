@@ -249,6 +249,13 @@ function normalizeZones(flyerId: string, ignoreLocalStorage = false): { title: s
   return { title: flyer.title, zones, products: productsFromZones(zones, inventoryProducts, productStates), productStates }
 }
 
+// Templates / demo (non-UUID ids) are starting points, not documents — they
+// always open fresh from the template. Only real saved flyers (UUIDs in "My
+// Flyers") resume a persisted local draft.
+function shouldOpenTemplateFresh(flyerId: string, forceRefresh: boolean) {
+  return forceRefresh || !looksLikeFlyerUuid(flyerId)
+}
+
 export const __flyerEditorShellTestUtils = {
   reconcileTemplateHeroImage,
   readCachedSupabaseTemplateHeroUrl,
@@ -257,6 +264,8 @@ export const __flyerEditorShellTestUtils = {
   readAILabStudioPayload,
   hasStoredLocalDraft,
   isCurrentFlyerStorageEvent,
+  shouldOpenTemplateFresh,
+  normalizeZones,
 }
 
 export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
@@ -317,7 +326,11 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
         return
       }
 
-      const next = normalizeZones(flyerId, forceRefresh)
+      // Templates / demo open fresh; only real saved flyers resume a draft. This
+      // stops a template from re-opening a previous editing session's edits (e.g.
+      // after a browser/laptop restart) when the create-flyer call fell back to
+      // the slug route.
+      const next = normalizeZones(flyerId, shouldOpenTemplateFresh(flyerId, forceRefresh))
       setTitle(next.title)
       init(flyerId, next.zones, next.productStates, next.title)
       setProducts(next.products)

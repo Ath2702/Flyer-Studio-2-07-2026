@@ -6,6 +6,10 @@ Last updated: 2026-06-25
 
 `ProductCard` only. The modern-chevron price badge read a touch small vs. reference flyers and had a thin gap above it. Scaled the chevron up 1.15x and added a 2px top-left translate so it sits tight in the corner (no top gap). Scoped to `modern_chevron` only (transform on the inner price-strip; the `price-block` container stays at top:0/left:0 so positioning logic/tests are unchanged). +test. tsc clean; build success; ProductCard tests 15/15.
 
+## Fix: templates open fresh, not a previous editing session - 2026-06-25
+
+`FlyerEditorShell` only. Bug: opening a template re-opened a previous session's edits (e.g. after a laptop restart). Cause: clicking a template normally creates a real flyer (UUID) via `/api/flyers/create`, but when that call fails (offline/dev) it falls back to `/studio/<template-slug>`, and `normalizeZones` then loaded the persisted localStorage draft stored under that slug. Fix: only resume a persisted draft for real saved flyers (UUIDs, which live in "My Flyers"); templates / demo (non-UUID ids) always open fresh from the template. Extracted `shouldOpenTemplateFresh(flyerId, forceRefresh)` and used it in `hydrate`. +tests (shouldOpenTemplateFresh logic; normalizeZones ignores a stale slug draft on fresh open but still resumes it on the non-fresh path). tsc clean; full suite 925 passed; build success.
+
 ## Quick palette bar: grid-edit toggle + collapsible colour section - 2026-06-25
 
 `QuickPaletteBar` only. Added a **Grid editing on/off** toggle at the top of the floating bar (drives the store's `isGridEditing`, highlights blue when active) so users can move/resize products without opening the Grid panel. Made the **COLOR** section collapsible — clicking the COLOR label opens/closes the grid+footer swatches (the grid-edit toggle stays available when collapsed). +tests. tsc clean; build success; QuickPaletteBar tests 6/6.

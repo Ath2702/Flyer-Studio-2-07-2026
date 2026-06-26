@@ -275,6 +275,37 @@ describe("strategic flyer editor rebuild", () => {
     expect(__flyerEditorShellTestUtils.hasStoredLocalDraft("test-flyer")).toBe(true)
   })
 
+  it("opens templates fresh but resumes saved (UUID) flyers", () => {
+    const { shouldOpenTemplateFresh } = __flyerEditorShellTestUtils
+    const templateSlug = sampleTemplates[0].slug
+    const flyerUuid = "11111111-1111-4111-8111-111111111111"
+
+    // Templates / demo are starting points → always fresh.
+    expect(shouldOpenTemplateFresh(templateSlug, false)).toBe(true)
+    expect(shouldOpenTemplateFresh("demo-flyer", false)).toBe(true)
+    // Real saved flyers resume their draft (unless an explicit refresh is forced).
+    expect(shouldOpenTemplateFresh(flyerUuid, false)).toBe(false)
+    expect(shouldOpenTemplateFresh(flyerUuid, true)).toBe(true)
+  })
+
+  it("ignores a stale localStorage draft when a template is opened fresh", () => {
+    const { normalizeZones } = __flyerEditorShellTestUtils
+    const templateSlug = sampleTemplates[0].slug
+    const editedHeadline = "PREVIOUS SESSION EDIT"
+    const edited = freshZones()
+    edited.hero.headline = editedHeadline
+    localStorage.setItem(`shelfsnap_flyer_zones_v1:${templateSlug}`, JSON.stringify(edited))
+
+    // Fresh open (ignoreLocalStorage) → template default headline, not the edit.
+    const fresh = normalizeZones(templateSlug, true)
+    expect(fresh.zones.hero.headline).not.toBe(editedHeadline)
+    expect(fresh.zones.hero.headline).toBe(sampleTemplates[0].defaultZones.hero.headline)
+
+    // Resume path (ignoreLocalStorage = false) still honours a stored draft.
+    const resumed = normalizeZones(templateSlug, false)
+    expect(resumed.zones.hero.headline).toBe(editedHeadline)
+  })
+
   it("does not let local draft detection or template refetch block saved flyer-id hydration", () => {
     const shell = source("components", "editor", "FlyerEditorShell.tsx")
 

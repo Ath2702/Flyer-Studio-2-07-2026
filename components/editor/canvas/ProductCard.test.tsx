@@ -192,6 +192,13 @@ describe("ProductCard pricing display", () => {
     expect(screen.getByTestId("product-card")).toHaveStyle({ background: "#60A5FA" })
     expect(screen.getByTestId("product-name").parentElement).toHaveStyle({ background: "transparent" })
   })
+
+  it("does not draw a divider line above the product name strip", () => {
+    render(<ProductCard {...baseProps} testId="product-card" />)
+
+    const nameStrip = screen.getByTestId("product-name").parentElement
+    expect(nameStrip?.style.borderTop).toBe("")
+  })
 })
 
 describe("ProductCard product image position", () => {

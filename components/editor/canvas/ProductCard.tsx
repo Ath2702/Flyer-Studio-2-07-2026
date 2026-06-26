@@ -390,7 +390,7 @@ function ProductCardComponent({
       {showNameStrip ? (
         <div
           className="absolute inset-x-0 bottom-0 z-20 grid place-items-center px-1.5 py-1 text-center"
-          style={{ borderTop: "1px solid rgba(0,0,0,0.08)", minHeight: NAME_STRIP_HEIGHT, background: nameStripBg }}
+          style={{ minHeight: NAME_STRIP_HEIGHT, background: nameStripBg }}
         >
           <div
             data-testid="product-name"

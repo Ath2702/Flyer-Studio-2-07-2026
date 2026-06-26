@@ -135,7 +135,6 @@ function ProductCardComponent({
   const hasMrp = showMRP && hasVisibleMrp && !isBogoBadge
 
   // Offer badge content — two lines for the circular retail badge.
-  const isPercentageBadge = offerBadgeType === "percentage"
   const offerBadgeLabel = showDiscount
     ? getOfferBadgeLabel({
         sale_price,

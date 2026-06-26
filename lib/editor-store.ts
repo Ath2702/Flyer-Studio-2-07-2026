@@ -49,6 +49,7 @@ interface EditorState {
   currentLanguage: Lang
   paperSize: PaperSize
   isGridEditing: boolean
+  isColorEditing: boolean
   activeTool: ActiveTool
   selectedElement: SelectedElement
   products: Product[]
@@ -62,6 +63,7 @@ interface EditorState {
   setLanguage: (lang: Lang) => void
   setPaperSize: (paperSize: PaperSize) => void
   setGridEditing: (isGridEditing: boolean) => void
+  setColorEditing: (isColorEditing: boolean) => void
   setActiveTool: (tool: ActiveTool) => void
   selectElement: (sel: SelectedElement) => void
   setProducts: (products: Product[]) => void
@@ -234,6 +236,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   currentLanguage: "en",
   paperSize: "A4",
   isGridEditing: false,
+  isColorEditing: false,
   activeTool: "products",
   selectedElement: { type: "none" },
   products: [],
@@ -253,6 +256,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       currentLanguage: normalizedZones.language,
       paperSize: "A4",
       isGridEditing: false,
+      isColorEditing: false,
       productStates,
       isDirty: false,
       saveStatus: "saved",
@@ -274,13 +278,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     markServerDirty(set, get, { paperSize })
   },
 
-  setGridEditing: (isGridEditing) => set({ isGridEditing }),
+  setGridEditing: (isGridEditing) => set(isGridEditing ? { isGridEditing, isColorEditing: false } : { isGridEditing }),
 
-  setActiveTool: (tool) => set({ activeTool: tool }),
+  setColorEditing: (isColorEditing) => set(isColorEditing ? { isColorEditing, isGridEditing: false } : { isColorEditing }),
+
+  setActiveTool: (tool) => set(tool === "colors" ? { activeTool: tool } : { activeTool: tool, isColorEditing: false }),
 
   selectElement: (sel) => {
+    const current = get()
     const tool: ActiveTool =
-      sel.type === "hero"
+      current.isColorEditing && current.activeTool === "colors"
+        ? "colors"
+        : sel.type === "hero"
         ? "images"
         : sel.type === "product"
           ? "products"
@@ -292,7 +301,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
                 ? "text"
                 : sel.type === "image"
                   ? "images"
-                  : get().activeTool
+                  : current.activeTool
 
     set({ selectedElement: sel, activeTool: tool })
   },

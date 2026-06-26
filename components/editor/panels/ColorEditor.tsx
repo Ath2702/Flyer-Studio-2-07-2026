@@ -1,13 +1,14 @@
 "use client"
 
 import { useState } from "react"
-import { Palette, Paintbrush, RotateCcw, Sparkles, Tag, Type as TypeIcon } from "lucide-react"
+import { MousePointerClick, Palette, Paintbrush, RotateCcw, Sparkles, Tag, Type as TypeIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { ColorField } from "@/components/editor/controls/ColorField"
 import { PanelAccentLabel } from "@/components/editor/controls/PanelAccentLabel"
+import { Toggle } from "@/components/editor/controls/Toggle"
 import { normalizePricingSettings } from "@/lib/discount"
 import { DEFAULT_PROFILE } from "@/lib/store-profile"
 import { DEFAULT_PRICE_BADGE_COLOR } from "@/lib/price-badge"
@@ -64,8 +65,10 @@ function PaletteChip({
 export function ColorEditor() {
   const zones = useEditorStore((state) => state.zones)
   const selectedElement = useEditorStore((state) => state.selectedElement)
+  const isColorEditing = useEditorStore((state) => state.isColorEditing)
   const products = useEditorStore((state) => state.products)
   const productStates = useEditorStore((state) => state.productStates)
+  const setColorEditing = useEditorStore((state) => state.setColorEditing)
   const setProductStates = useEditorStore((state) => state.setProductStates)
   const updateZones = useEditorStore((state) => state.updateZones)
   const updateZonesPreview = useEditorStore((state) => state.updateZonesPreview)
@@ -352,41 +355,33 @@ export function ColorEditor() {
     )
   }
 
-  // ---- Section 4: Selected Product Colors (only when a product is selected) ----
-  if (selectedElement.type === "product") {
-    return (
-      <div data-editor-panel="colors" data-testid="panel-colors" className="grid gap-4 p-4">
-        <header>
-          <PanelAccentLabel icon={Palette} testId="colors-panel-title">Colors</PanelAccentLabel>
-          <h2 className="mt-1 text-lg font-bold">Selected product colors</h2>
-        </header>
-        <Card data-testid="selected-product-colors" className="gap-4 rounded-lg p-4">
-          <ColorField label="Price background" value={zones?.pricing_settings?.price_badge_color ?? zones?.productGrid.priceBadgeColor ?? DEFAULT_PRICE_BADGE_COLOR} onPreview={(value) => previewPricingColors({ price_badge_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ price_badge_color: normalizeColorValue(value) })} />
-          <ColorField label="Sale price text color" value={zones?.pricing_settings?.price_text_color ?? surfacePalette?.priceBadgeText ?? "#ffffff"} onPreview={(value) => previewPricingColors({ price_text_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ price_text_color: normalizeColorValue(value) })} />
-          <ColorField label="MRP background" value={zones?.pricing_settings?.mrp_badge_color ?? "#F97316"} onPreview={(value) => previewPricingColors({ mrp_badge_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ mrp_badge_color: normalizeColorValue(value) })} />
-          <ColorField label="Discount badge color" value={zones?.pricing_settings?.offer_badge_color ?? zones?.productGrid.discountBadgeBg ?? "#15803D"} onPreview={(value) => previewPricingColors({ offer_badge_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ offer_badge_color: normalizeColorValue(value) })} />
-          <ColorField
-            label="Product card background color"
-            value={zones?.productGrid.globalCardBackground ?? zones?.productGrid.cardBackground ?? "#ffffff"}
-            description="Changes the full background of every product card."
-            onPreview={previewCardBackground}
-            onChange={updateCardBackground}
-          />
-          <ColorField
-            label="Product name background color"
-            value={zones?.productGrid.productNameBackground ?? "#ffffff"}
-            description={hasLoadedProducts ? "Changes only the background behind product names." : "Load a basket to preview product name background."}
-            disabled={!hasLoadedProducts}
-            onPreview={previewProductNameBackground}
-            onChange={updateProductNameBackground}
-          />
-          <Button type="button" variant="outline" size="sm" data-testid="reset-selected-product-colors" onClick={resetSelectedProductColors}>
-            Reset selected product colors
-          </Button>
-        </Card>
-      </div>
-    )
-  }
+  const selectedProductColorsSection = selectedElement.type === "product" ? (
+    <Card data-testid="selected-product-colors" className="gap-4 rounded-lg p-4">
+      <PanelAccentLabel icon={Palette} testId="selected-product-colors-title">Selected product colors</PanelAccentLabel>
+      <ColorField label="Price background" value={zones?.pricing_settings?.price_badge_color ?? zones?.productGrid.priceBadgeColor ?? DEFAULT_PRICE_BADGE_COLOR} onPreview={(value) => previewPricingColors({ price_badge_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ price_badge_color: normalizeColorValue(value) })} />
+      <ColorField label="Sale price text color" value={zones?.pricing_settings?.price_text_color ?? surfacePalette?.priceBadgeText ?? "#ffffff"} onPreview={(value) => previewPricingColors({ price_text_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ price_text_color: normalizeColorValue(value) })} />
+      <ColorField label="MRP background" value={zones?.pricing_settings?.mrp_badge_color ?? "#F97316"} onPreview={(value) => previewPricingColors({ mrp_badge_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ mrp_badge_color: normalizeColorValue(value) })} />
+      <ColorField label="Discount badge color" value={zones?.pricing_settings?.offer_badge_color ?? zones?.productGrid.discountBadgeBg ?? "#15803D"} onPreview={(value) => previewPricingColors({ offer_badge_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ offer_badge_color: normalizeColorValue(value) })} />
+      <ColorField
+        label="Product card background color"
+        value={zones?.productGrid.globalCardBackground ?? zones?.productGrid.cardBackground ?? "#ffffff"}
+        description="Changes the full background of every product card."
+        onPreview={previewCardBackground}
+        onChange={updateCardBackground}
+      />
+      <ColorField
+        label="Product name background color"
+        value={zones?.productGrid.productNameBackground ?? "#ffffff"}
+        description={hasLoadedProducts ? "Changes only the background behind product names." : "Load a basket to preview product name background."}
+        disabled={!hasLoadedProducts}
+        onPreview={previewProductNameBackground}
+        onChange={updateProductNameBackground}
+      />
+      <Button type="button" variant="outline" size="sm" data-testid="reset-selected-product-colors" onClick={resetSelectedProductColors}>
+        Reset selected product colors
+      </Button>
+    </Card>
+  ) : null
 
   return (
     <div data-editor-panel="colors" data-testid="panel-colors" className="grid gap-4 p-4">
@@ -394,6 +389,16 @@ export function ColorEditor() {
         <PanelAccentLabel icon={Palette} testId="colors-panel-title">Colors</PanelAccentLabel>
         <h2 className="mt-1 text-lg font-bold">Flyer color system</h2>
       </header>
+      <Card data-testid="color-edit-mode-section" className="gap-3 rounded-lg p-4">
+        <PanelAccentLabel icon={MousePointerClick} testId="color-edit-mode-title">Color editor</PanelAccentLabel>
+        <Toggle
+          label="Color editor"
+          description="Turn on, then click flyer parts on the canvas while this Colors panel stays open."
+          checked={isColorEditing}
+          onChange={setColorEditing}
+        />
+      </Card>
+      {selectedProductColorsSection}
       <Card data-testid="auto-palette-panel" className="gap-3 rounded-lg p-4">
         <PanelAccentLabel icon={Sparkles} testId="auto-palette-title" uppercase={false} className="text-sm">
           Auto Palette

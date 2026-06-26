@@ -101,11 +101,13 @@ describe("ColorEditor", () => {
 
     // Section ownership: all global color controls live in the Colors module.
     expect(screen.getByTestId("colors-panel-title")).toHaveClass("text-emerald-600")
+    expect(screen.getByTestId("color-edit-mode-title")).toHaveClass("text-emerald-600")
     expect(screen.getByTestId("auto-palette-title")).toHaveClass("text-emerald-600")
     expect(screen.getByTestId("flyer-palette-title")).toHaveClass("text-emerald-600")
     expect(screen.getByTestId("product-text-colors-title")).toHaveClass("text-emerald-600")
     expect(screen.getByTestId("price-badge-colors-title")).toHaveClass("text-emerald-600")
     expect(screen.getByTestId("color-reset-title")).toHaveClass("text-emerald-600")
+    expect(screen.getByTestId("color-edit-mode-section")).toBeInTheDocument()
     expect(screen.getByTestId("flyer-palette-section")).toBeInTheDocument()
     expect(screen.getByTestId("product-text-colors-section")).toBeInTheDocument()
     expect(screen.getByTestId("price-badge-colors-section")).toBeInTheDocument()
@@ -124,6 +126,42 @@ describe("ColorEditor", () => {
     expect(screen.getByLabelText("Discount badge color swatch")).toBeInTheDocument()
     // The Card role gets its own palette chip.
     expect(screen.getByTestId("palette-chip-card")).toBeInTheDocument()
+  })
+
+  it("keeps the full flyer color system visible when a product is selected", () => {
+    useEditorStore.getState().setProducts(sampleProducts.slice(0, 2))
+    useEditorStore.getState().selectElement({ type: "product", productId: "prod-fresh-tomato" })
+
+    render(<ColorEditor />)
+
+    expect(screen.getByText("Flyer color system")).toBeInTheDocument()
+    expect(screen.getByTestId("selected-product-colors")).toBeInTheDocument()
+    expect(screen.getByTestId("flyer-palette-section")).toBeInTheDocument()
+    expect(screen.getByTestId("product-text-colors-section")).toBeInTheDocument()
+    expect(screen.getByTestId("price-badge-colors-section")).toBeInTheDocument()
+  })
+
+  it("keeps Colors active for direct canvas selection when color editor mode is enabled", () => {
+    useEditorStore.getState().setActiveTool("colors")
+    render(<ColorEditor />)
+
+    const modeSwitch = screen.getByRole("switch", { name: "Color editor" })
+    expect(modeSwitch).toHaveAttribute("aria-checked", "false")
+    expect((useEditorStore.getState() as { isColorEditing?: boolean }).isColorEditing).toBe(false)
+
+    fireEvent.click(modeSwitch)
+
+    expect(modeSwitch).toHaveAttribute("aria-checked", "true")
+    expect((useEditorStore.getState() as { isColorEditing?: boolean }).isColorEditing).toBe(true)
+
+    useEditorStore.getState().selectElement({ type: "hero" })
+    expect(useEditorStore.getState().activeTool).toBe("colors")
+
+    useEditorStore.getState().selectElement({ type: "footer" })
+    expect(useEditorStore.getState().activeTool).toBe("colors")
+
+    useEditorStore.getState().selectElement({ type: "product", productId: "prod-fresh-tomato" })
+    expect(useEditorStore.getState().activeTool).toBe("colors")
   })
 
   it("disables product name background editing when no basket is loaded", () => {

@@ -59,6 +59,11 @@ const MRP_BADGE_BG = "#FFE600"
 const MRP_BADGE_TEXT = "#111827"
 const MODERN_CHEVRON_PRICE_BG = "#2563EB"
 const MODERN_CHEVRON_MRP_BG = "#F12A1D"
+// The modern chevron badge reads a touch small vs. reference flyers, so scale it
+// up slightly and pull it tight into the top-left corner (the small translate
+// removes the thin gap between the card's top edge and the badge).
+const MODERN_CHEVRON_SIZE = 1.15
+const MODERN_CHEVRON_CORNER_NUDGE = 2 // px
 const SAVE_BADGE_DEFAULT = "#15803D"
 const PERCENT_BADGE_DEFAULT = "#4B1D83"
 
@@ -234,7 +239,7 @@ function ProductCardComponent({
           data-testid="price-strip"
           data-price-style="modern_chevron"
           className="inline-flex flex-row items-stretch leading-none"
-          style={{ transform: `scale(${priceScale})`, transformOrigin: "left top" }}
+          style={{ transform: `translate(-${MODERN_CHEVRON_CORNER_NUDGE}px, -${MODERN_CHEVRON_CORNER_NUDGE}px) scale(${priceScale * MODERN_CHEVRON_SIZE})`, transformOrigin: "left top" }}
         >
           {hasMrp ? (
             <div

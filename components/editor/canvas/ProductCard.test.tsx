@@ -138,6 +138,9 @@ describe("ProductCard pricing display", () => {
 
     expect(screen.getByTestId("price-block")).toHaveStyle({ left: "0px", top: "0px" })
     expect(screen.getByTestId("price-strip")).toHaveAttribute("data-price-style", "modern_chevron")
+    // Chevron is scaled up (1.15x base) and nudged into the corner (no top gap).
+    expect(screen.getByTestId("price-strip").style.transform).toContain("scale(1.15")
+    expect(screen.getByTestId("price-strip").style.transform).toContain("translate(-2px, -2px)")
     expect(screen.getByTestId("modern-chevron-mrp")).toHaveStyle({ background: "#F12A1D" })
     expect(screen.getByTestId("modern-chevron-mrp")).toHaveTextContent("MRP")
     expect(screen.getByTestId("modern-chevron-mrp")).toHaveTextContent("350")

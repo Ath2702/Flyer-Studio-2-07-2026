@@ -129,7 +129,10 @@ function ProductCardComponent({
 }: ProductCardProps) {
   const hasSalePrice = typeof sale_price === "number" && Number.isFinite(sale_price) && sale_price > 0
   const hasVisibleMrp = Number.isFinite(regular_price) && Number(regular_price) > 0
-  const hasMrp = showMRP && hasVisibleMrp
+  // Buy-1-Get-1 is a standalone offer — MRP/discount are not shown alongside it
+  // (standard retail practice), so suppress the MRP strike when BOGO is active.
+  const isBogoBadge = offerBadgeType === "bogo"
+  const hasMrp = showMRP && hasVisibleMrp && !isBogoBadge
 
   // Offer badge content — two lines for the circular retail badge.
   const isPercentageBadge = offerBadgeType === "percentage"
@@ -152,13 +155,13 @@ function ProductCardComponent({
     const [top, ...rest] = offerBadgeLabel.split(" ")
     return { top, bottom: rest.join(" ") }
   })()
-  // Default badge color by type unless the user picked a non-default custom color.
+  // Offer badges default to purple (SAVE, % OFF and BOGO alike) unless the user
+  // picked a non-default colour. SAVE_BADGE_DEFAULT (green) is kept only as the
+  // "untouched" sentinel so a user's explicit colour is still honoured.
   const offerBadgeBg =
     discountBadgeBg && discountBadgeBg !== SAVE_BADGE_DEFAULT
       ? discountBadgeBg
-      : isPercentageBadge
-        ? PERCENT_BADGE_DEFAULT
-        : SAVE_BADGE_DEFAULT
+      : PERCENT_BADGE_DEFAULT
   const resolvedStyle = pricingContainerStyle === "global"
     ? "clean"
     : pricingContainerStyle === "retail_split"
@@ -318,8 +321,31 @@ function ProductCardComponent({
 
   function renderOfferBadge() {
     if (!showDiscount) return null
+    // Buy-1-Get-1 renders as a bold purple pill (FlyerWorks style), not the round
+    // savings badge — it carries fixed multi-word text and needs a wider shape.
+    if (isBogoBadge) {
+      return (
+        <div
+          data-testid="offer-badge"
+          data-offer-badge="bogo"
+          className="absolute right-2 top-2 z-30 flex max-w-[60%] flex-col items-center justify-center rounded-[14px] border-2 border-white px-2 py-1 text-center font-black uppercase leading-[0.95] text-white"
+          style={{
+            right: 6,
+            top: 6,
+            background: offerBadgeBg,
+            boxShadow: "0 2px 6px rgba(0,0,0,0.28)",
+            transform: `scale(${badgeScale})`,
+            transformOrigin: "top right",
+          }}
+        >
+          <span className="text-[9px] tracking-tight">BUY 1 GET 1</span>
+          <span className="text-[8px] tracking-tight">FREE</span>
+        </div>
+      )
+    }
     const tightModernBadge = isModernChevron && (sizeVariant === "small" || sizeVariant === "tall")
-    const dim = tightModernBadge ? 30 : isModernChevron ? 34 : compact ? 28 : 32
+    // Plain SAVE / % OFF badge a touch larger + bolder to read like reference flyers.
+    const dim = tightModernBadge ? 30 : isModernChevron ? 34 : compact ? 30 : 36
     const badgeInset = tightModernBadge ? 2 : isModernChevron ? 4 : 8
     const badge = offerBadge
     if (!badge) return null
@@ -341,11 +367,11 @@ function ProductCardComponent({
         }}
       >
         {badge.single ? (
-          <span className="px-1 text-[8px]">{badge.single}</span>
+          <span className="px-1 text-[9px]">{badge.single}</span>
         ) : (
           <>
-            <span className="text-[9px]">{badge.top}</span>
-            <span className="text-[7px]">{badge.bottom}</span>
+            <span className="text-[10px]">{badge.top}</span>
+            <span className="text-[8px]">{badge.bottom}</span>
           </>
         )}
       </div>

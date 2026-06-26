@@ -15,7 +15,9 @@ export interface TemplateCopyBlock {
 
 export type HeroRenderMode = "designed_image" | "editable_overlay"
 
-export type OfferBadgeType = "percentage" | "save" | "custom" | "none"
+// "bogo" = Buy 1 Get 1 Free (a fixed-label offer badge that needs no MRP).
+// "custom" is retained for back-compat with older saved flyers.
+export type OfferBadgeType = "percentage" | "save" | "custom" | "none" | "bogo"
 
 export type PriceTagStyle = "retail_split" | "classic_red" | "minimal" | "mrp_sale_save" | "clean" | "modern_chevron"
 

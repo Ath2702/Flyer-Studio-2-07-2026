@@ -262,7 +262,7 @@ export function EditProductModal({
   const productNameLength = previewName?.length ?? 0
   const currentImageScale = activeDraft.image_scale ?? 100
   const badgeType = (activeDraft.offer_badge_type ?? "save") as OfferBadgeType
-  const needsMrpHint = !priceValues.hasValidMrp && previewPricing.show_offer_badge && badgeType !== "custom" && badgeType !== "none"
+  const needsMrpHint = !priceValues.hasValidMrp && previewPricing.show_offer_badge && badgeType !== "custom" && badgeType !== "none" && badgeType !== "bogo"
 
   return (
     <>
@@ -453,7 +453,7 @@ export function EditProductModal({
                   options={[
                     { label: "SAVE", value: "save" },
                     { label: "% OFF", value: "percentage" },
-                    { label: "Custom", value: "custom" },
+                    { label: "Buy 1 Get 1", value: "bogo" },
                     { label: "None", value: "none" },
                   ]}
                   testIdPrefix="product-badge-type"

@@ -397,7 +397,7 @@ export function GridEditor() {
           options={[
             { label: "SAVE \u20b9", value: "save" },
             { label: "% OFF", value: "percentage" },
-            { label: "Custom", value: "custom" },
+            { label: "Buy 1 Get 1", value: "bogo" },
             { label: "None", value: "none" },
           ]}
           testIdPrefix="offer-badge-type"

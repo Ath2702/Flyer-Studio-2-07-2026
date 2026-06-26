@@ -26,11 +26,6 @@ import { resolveProductImage } from "@/lib/resolve-product-image"
 import { sampleProducts } from "@/lib/sample-data"
 import type { OfferBadgeType, PriceTagStyle, PricingSettings, Product, ProductState } from "@/lib/types"
 
-// Quick-fill presets for the custom offer badge — covers the common Indian
-// supermarket offers (BOGO / combo / free gift) without re-typing. These set the
-// existing `custom` badge text; no new badge type or rendering logic.
-const OFFER_TEXT_PRESETS = ["BUY 1 GET 1", "BUY 2 GET 1", "COMBO OFFER", "FREE GIFT"] as const
-
 function numberValue(value: string) {
   if (value.trim() === "") return null
   const parsed = Number(value)
@@ -260,7 +255,7 @@ export function ProductsEditor() {
           options={[
             { label: "SAVE", value: "save" },
             { label: "% OFF", value: "percentage" },
-            { label: "Custom", value: "custom" },
+            { label: "Buy 1 Get 1", value: "bogo" },
             { label: "None", value: "none" },
           ]}
           testIdPrefix="global-badge-type"
@@ -290,21 +285,8 @@ export function ProductsEditor() {
               onChange={(event) => applyGlobalPricing({ custom_offer_text: event.target.value })}
             />
             <span className="text-[11px] font-normal text-muted-foreground">
-              Shown on the offer badge. Example: BUY 1 GET 1
+              Shown on the offer badge.
             </span>
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {OFFER_TEXT_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  data-testid={`offer-preset-${preset.toLowerCase().replace(/\s+/g, "-")}`}
-                  className="rounded-full border border-[#ED1648]/40 bg-[#ED1648]/5 px-2.5 py-1 text-[11px] font-semibold text-[#ED1648] transition hover:bg-[#ED1648]/10"
-                  onClick={() => applyGlobalPricing({ custom_offer_text: preset })}
-                >
-                  {preset}
-                </button>
-              ))}
-            </div>
           </Label>
         ) : null}
 
@@ -579,7 +561,7 @@ export function ProductsEditor() {
                               options={[
                                 { label: "SAVE", value: "save" },
                                 { label: "% OFF", value: "percentage" },
-                                { label: "Custom", value: "custom" },
+                                { label: "Buy 1 Get 1", value: "bogo" },
                                 { label: "None", value: "none" },
                               ]}
                               testIdPrefix="product-row-badge-type"
@@ -599,18 +581,6 @@ export function ProductsEditor() {
                                   placeholder="OFFER"
                                   onChange={(event) => updateProductPricing(product.id, { custom_offer_text: event.target.value })}
                                 />
-                                <div className="flex flex-wrap gap-1.5 pt-1">
-                                  {OFFER_TEXT_PRESETS.map((preset) => (
-                                    <button
-                                      key={preset}
-                                      type="button"
-                                      className="rounded-full border border-[#ED1648]/40 bg-[#ED1648]/5 px-2 py-0.5 text-[10px] font-semibold text-[#ED1648] transition hover:bg-[#ED1648]/10"
-                                      onClick={() => updateProductPricing(product.id, { custom_offer_text: preset })}
-                                    >
-                                      {preset}
-                                    </button>
-                                  ))}
-                                </div>
                               </Label>
                             ) : null}
                           </div>

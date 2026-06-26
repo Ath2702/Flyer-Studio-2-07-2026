@@ -2,6 +2,10 @@ import { formatMoney } from "@/lib/currency"
 import { DEFAULT_PRICE_BADGE_COLOR } from "@/lib/price-badge"
 import type { OfferBadgeType, PriceTagStyle, PricingSettings, Product, ProductState } from "@/lib/types"
 
+// Fixed label for the Buy-1-Get-1 offer badge. BOGO is a standalone offer that
+// needs no MRP/discount maths (standard retail practice).
+export const BOGO_BADGE_LABEL = "BUY 1 GET 1 FREE"
+
 export const DEFAULT_PRICING_SETTINGS: PricingSettings = {
   show_price: true,
   show_mrp: true,
@@ -108,6 +112,7 @@ export function getOfferBadgeLabel({
   currency?: string
 }) {
   if (badge_type === "none") return null
+  if (badge_type === "bogo") return BOGO_BADGE_LABEL
   if (badge_type === "custom") return custom_offer_text?.trim() || "OFFER"
 
   const sale = validPrice(sale_price)
@@ -133,7 +138,7 @@ export function isInvalidDiscountPricing({
   regular_price?: number | null
   badge_type: OfferBadgeType
 }) {
-  if (badge_type === "custom" || badge_type === "none") return false
+  if (badge_type === "custom" || badge_type === "none" || badge_type === "bogo") return false
 
   const sale = validPrice(sale_price)
   const regular = validPrice(regular_price)
@@ -149,7 +154,7 @@ export function calculateDiscount(regularPrice?: number | null, salePrice?: numb
 }
 
 export function formatOfferBadge(
-  type: "percentage" | "save" | "custom" | "none",
+  type: OfferBadgeType,
   regularPrice?: number | null,
   salePrice?: number | null,
   currency = "INR",
@@ -242,6 +247,8 @@ export function getOfferBadgeText(
 ) {
   const settings = resolveProductPricingSettings(pricingSettings, productState)
   if (!settings.show_offer_badge || settings.offer_badge_type === "none") return null
+
+  if (settings.offer_badge_type === "bogo") return BOGO_BADGE_LABEL
 
   if (settings.offer_badge_type === "custom") {
     // Custom text is user-authored, so it can render without MRP — but never

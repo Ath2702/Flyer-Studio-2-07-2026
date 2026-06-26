@@ -93,17 +93,15 @@ describe("ProductsEditor", () => {
     expect(remembered?.category).toBe(sampleProducts[0].category)
   }, 15000)
 
-  it("offers BOGO/Combo quick presets that fill the custom offer badge text", () => {
+  it("offers a Buy 1 Get 1 offer badge type", () => {
     render(<ProductsEditor />)
 
-    // Switch the global offer badge to Custom to reveal the preset chips.
-    fireEvent.click(screen.getByTestId("global-badge-type-custom"))
-    fireEvent.click(screen.getByTestId("offer-preset-buy-1-get-1"))
+    fireEvent.click(screen.getByTestId("global-badge-type-bogo"))
 
-    expect(useEditorStore.getState().zones?.pricing_settings?.custom_offer_text).toBe("BUY 1 GET 1")
-
-    fireEvent.click(screen.getByTestId("offer-preset-combo-offer"))
-    expect(useEditorStore.getState().zones?.pricing_settings?.custom_offer_text).toBe("COMBO OFFER")
+    expect(useEditorStore.getState().zones?.pricing_settings?.offer_badge_type).toBe("bogo")
+    expect(useEditorStore.getState().zones?.pricing_settings?.show_offer_badge).toBe(true)
+    // The old free-text "Custom" option is no longer offered in the badge picker.
+    expect(screen.queryByTestId("global-badge-type-custom")).toBeNull()
   }, 15000)
 
   it("keeps global price controls central while product rows can opt out", () => {

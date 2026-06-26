@@ -172,11 +172,19 @@ export function createDefaultZones(input: {
       gridBorderColor: style.grid_border_color,
       priceBadgeSize: 0,
       productAreaBackground: style.grid_bg,
+      // Card background is explicitly seeded from the template's card_bg (white /
+      // off-white for every bundled template) on BOTH the legacy and the
+      // "applies to all" field. Seeding globalCardBackground here makes a freshly
+      // selected template deterministic — it never inherits a previous flyer's
+      // card colour and never falls through to a resolver-derived tint.
       cardBackground: style.card_bg,
-      cardSpacing: 6,
+      globalCardBackground: style.card_bg,
+      productNameTextColor: style.product_name_text_color ?? "#111827",
+      cardSpacing: 4,
       cardRadius: 4,
       cardHeightScale: 1,
       imageScale: 1.15,
+      product_image_position: { x: 0, y: 0 },
       showProductName: true,
       showMRP: true,
       showDiscount: true,
@@ -1096,7 +1104,47 @@ function nonEmptyString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value : undefined
 }
 
-export function readCachedSupabaseTemplateHeroUrl(templateSlug: string): string | null {
+const PRIVATE_TEMPLATE_IMAGE_HINTS = ["owner", "owners", "private", "store", "stores", "upload", "uploads", "user", "users"]
+const TEMPLATE_LONG_CACHE_PUBLIC_BUCKETS = new Set(["template-previews"])
+const TEMPLATE_DISPLAY_PUBLIC_BUCKETS = new Set([
+  "header-images",
+  "header-images-en",
+  "header-images-hi",
+  "header-images-mr",
+  "template-previews",
+])
+
+function parseTemplateUrl(url: string): URL | null {
+  try {
+    if (url.startsWith("/")) return new URL(url, "http://localhost")
+    return new URL(url)
+  } catch {
+    return null
+  }
+}
+
+function storageBucketAndPath(url: string): { bucket: string; path: string; mode: "public" | "sign" | "authenticated" } | null {
+  const parsed = parseTemplateUrl(url)
+  if (!parsed) return null
+  const match = parsed.pathname.match(/\/storage\/v1\/object\/(public|sign|authenticated)\/([^/]+)\/?(.*)$/)
+  if (!match) return null
+  return {
+    mode: match[1] as "public" | "sign" | "authenticated",
+    bucket: decodeURIComponent(match[2] ?? "").toLowerCase(),
+    path: decodeURIComponent(match[3] ?? ""),
+  }
+}
+
+function hasPrivateTemplateImageHint(value: string) {
+  const lower = value.toLowerCase()
+  return PRIVATE_TEMPLATE_IMAGE_HINTS.some((hint) => lower.split(/[/?#._-]+/).includes(hint) || lower.includes(`/${hint}/`))
+}
+
+function isVersionedTemplatePreviewPath(path: string) {
+  return /-[a-f0-9]{8,}\.(?:avif|webp|png|jpe?g)$/i.test(path)
+}
+
+function readCachedSupabaseTemplateRow(templateSlug: string): Record<string, unknown> | null {
   if (typeof window === "undefined") return null
   try {
     const raw = window.localStorage.getItem(SUPABASE_TEMPLATES_CACHE_KEY)
@@ -1104,10 +1152,22 @@ export function readCachedSupabaseTemplateHeroUrl(templateSlug: string): string 
     if (!Array.isArray(parsed)) return null
     const row = parsed.find((item) => item && typeof item === "object" && item.slug === templateSlug) as Record<string, unknown> | undefined
     if (!row || row.is_active === false || row.is_published === false) return null
-    return nonEmptyString(row.hero_image_url) ?? nonEmptyString(row.preview_image_url) ?? null
+    return row
   } catch {
     return null
   }
+}
+
+export function readCachedSupabaseTemplatePreviewUrl(templateSlug: string): string | null {
+  const row = readCachedSupabaseTemplateRow(templateSlug)
+  if (!row) return null
+  return nonEmptyString(row.preview_image_url) ?? nonEmptyString(row.hero_image_url) ?? null
+}
+
+export function readCachedSupabaseTemplateHeroUrl(templateSlug: string): string | null {
+  const row = readCachedSupabaseTemplateRow(templateSlug)
+  if (!row) return null
+  return nonEmptyString(row.hero_image_url) ?? nonEmptyString(row.preview_image_url) ?? null
 }
 
 function stringArray(value: unknown): string[] | undefined {
@@ -1272,11 +1332,42 @@ export function getSupabaseTemplates(): TemplateDefinition[] {
  * - a remote http(s) URL that is NOT a Pollinations generation URL.
  * Pollinations URLs are excluded because they frequently fail to load → blank cards.
  */
+export function isSafeTemplatePreviewImageUrl(url: string | undefined | null): boolean {
+  if (!url || url.includes("image.pollinations.ai")) return false
+
+  if (url.startsWith("/templates/hero/") || url.startsWith("/templates/previews/")) return true
+  if (url.startsWith("/") && !url.startsWith("//")) return false
+
+  const storage = storageBucketAndPath(url)
+  if (storage) {
+    if (storage.mode !== "public") return false
+    if (!TEMPLATE_DISPLAY_PUBLIC_BUCKETS.has(storage.bucket)) return false
+    return !hasPrivateTemplateImageHint(storage.bucket) && !hasPrivateTemplateImageHint(storage.path)
+  }
+
+  const parsed = parseTemplateUrl(url)
+  if (!parsed || !/^https?:$/i.test(parsed.protocol)) return false
+  if (["token", "signature", "expires"].some((param) => parsed.searchParams.has(param))) return false
+  return !hasPrivateTemplateImageHint(parsed.pathname)
+}
+
+export function isLongCacheSafeTemplatePreviewUrl(url: string | undefined | null): boolean {
+  if (!isSafeTemplatePreviewImageUrl(url)) return false
+  const normalized = url ?? ""
+  if (normalized.startsWith("/templates/previews/")) return isVersionedTemplatePreviewPath(normalized)
+  if (normalized.startsWith("/templates/hero/")) return false
+
+  const storage = storageBucketAndPath(normalized)
+  return Boolean(
+    storage &&
+      storage.mode === "public" &&
+      TEMPLATE_LONG_CACHE_PUBLIC_BUCKETS.has(storage.bucket) &&
+      isVersionedTemplatePreviewPath(storage.path)
+  )
+}
+
 export function isKnownGoodCardImage(url: string | undefined | null): boolean {
-  if (!url) return false
-  if (url.startsWith("/templates/hero/")) return true
-  if (/^https?:\/\//i.test(url)) return !url.includes("image.pollinations.ai")
-  return false
+  return isSafeTemplatePreviewImageUrl(url)
 }
 
 /** Ordered image sources for the customer template browser. */

@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card"
 import { ColorField } from "@/components/editor/controls/ColorField"
 import { normalizePricingSettings } from "@/lib/discount"
 import { DEFAULT_PROFILE } from "@/lib/store-profile"
+import { DEFAULT_PRICE_BADGE_COLOR } from "@/lib/price-badge"
 import { getTemplateBySlug, sampleTemplates } from "@/lib/sample-templates"
 import { useEditorStore } from "@/lib/editor-store"
 import { applyPaletteToZones } from "@/lib/palette/apply-to-zones"
@@ -18,14 +19,19 @@ import { normalizeTemplatePalette } from "@/lib/template-palette"
 import { resolveFlyerSurfacePalette, type FlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
 import type { FlyerZones, PricingSettings, TemplateStyle } from "@/lib/types"
 
+type PricingColorPatch = Partial<Pick<PricingSettings, "price_badge_color" | "price_text_color" | "offer_badge_color" | "mrp_badge_color">>
+
 function paletteFromZones(zones: FlyerZones | null): TemplateStyle {
+  const surfacePalette = zones ? resolveFlyerSurfacePalette(zones) : null
   return normalizeTemplatePalette({
     accent_color: zones?.footer.accentColor,
     price_badge_color: zones?.pricing_settings?.price_badge_color ?? zones?.productGrid.priceBadgeColor,
     discount_badge_bg: zones?.pricing_settings?.offer_badge_color ?? zones?.productGrid.discountBadgeBg,
-    grid_border_color: zones?.productGrid.gridBorderColor,
+    grid_border_color: surfacePalette?.gridBorder,
     grid_bg: zones?.productGrid.productAreaBackground,
     card_bg: zones?.productGrid.globalCardBackground ?? zones?.productGrid.cardBackground,
+    product_name_background_color: zones?.productGrid.productNameBackground,
+    product_name_text_color: zones?.productGrid.productNameTextColor,
     footer_bg: zones?.footer.backgroundColor,
     footer_text_color: zones?.footer.textColor,
     footer_accent_color: zones?.footer.accentColor,
@@ -56,10 +62,15 @@ function PaletteChip({
 export function ColorEditor() {
   const zones = useEditorStore((state) => state.zones)
   const selectedElement = useEditorStore((state) => state.selectedElement)
+  const products = useEditorStore((state) => state.products)
+  const productStates = useEditorStore((state) => state.productStates)
+  const setProductStates = useEditorStore((state) => state.setProductStates)
   const updateZones = useEditorStore((state) => state.updateZones)
+  const updateZonesPreview = useEditorStore((state) => state.updateZonesPreview)
   const templateZones = zones?.templateSlug ? getTemplateBySlug(zones.templateSlug)?.defaultZones ?? sampleTemplates[0].defaultZones : sampleTemplates[0].defaultZones
   const surfacePalette: FlyerSurfacePalette | null = zones ? resolveFlyerSurfacePalette(zones) : null
-  const updatePricingColors = (patch: Partial<Pick<PricingSettings, "price_badge_color" | "offer_badge_color" | "mrp_badge_color">>) => {
+  const hasLoadedProducts = Boolean(products.length && zones?.productGrid.productIds.some(Boolean))
+  const updatePricingColors = (patch: PricingColorPatch) => {
     updateZones((oldZones) => {
       const pricing = normalizePricingSettings({
         ...oldZones.pricing_settings,
@@ -76,17 +87,64 @@ export function ColorEditor() {
       }
     })
   }
-  const updateCardBackground = (value: string) => {
+  const previewPricingColors = (patch: PricingColorPatch) => {
+    updateZonesPreview((oldZones) => {
+      const pricing = normalizePricingSettings({
+        ...oldZones.pricing_settings,
+        ...patch,
+      }, oldZones.productGrid)
+      return {
+        ...oldZones,
+        pricing_settings: pricing,
+        productGrid: {
+          ...oldZones.productGrid,
+          priceBadgeColor: pricing.price_badge_color,
+          discountBadgeBg: pricing.offer_badge_color,
+        },
+      }
+    })
+  }
+  const applyCardBackground = (value: string) => {
     const color = normalizeColorValue(value)
-    updateZones((oldZones) => ({
+    return (oldZones: FlyerZones) => ({
       ...oldZones,
       productGrid: {
         ...oldZones.productGrid,
         cardBackground: color,
         globalCardBackground: color,
       },
-    }))
+    })
   }
+  const updateCardBackground = (value: string) => updateZones(applyCardBackground(value))
+  const previewCardBackground = (value: string) => updateZonesPreview(applyCardBackground(value))
+  const applyProductNameBackground = (value: string) => {
+    const color = normalizeColorValue(value)
+    return (oldZones: FlyerZones) => ({
+      ...oldZones,
+      productGrid: {
+        ...oldZones.productGrid,
+        productNameBackground: color,
+      },
+    })
+  }
+  const updateProductNameBackground = (value: string) => updateZones(applyProductNameBackground(value))
+  const previewProductNameBackground = (value: string) => updateZonesPreview(applyProductNameBackground(value))
+  const updateProductNameTextColor = (value: string) =>
+    updateZones((oldZones) => ({
+      ...oldZones,
+      productGrid: {
+        ...oldZones.productGrid,
+        productNameTextColor: normalizeColorValue(value),
+      },
+    }))
+  const previewProductNameTextColor = (value: string) =>
+    updateZonesPreview((oldZones) => ({
+      ...oldZones,
+      productGrid: {
+        ...oldZones.productGrid,
+        productNameTextColor: normalizeColorValue(value),
+      },
+    }))
 
   const [paletteBusy, setPaletteBusy] = useState(false)
   const [paletteWrapper, setPaletteWrapper] = useState<PaletteWrapper | null>(null)
@@ -178,6 +236,105 @@ export function ColorEditor() {
     }
   }
 
+  // ---- Section 5 reset actions (deterministic, never silently tint) ----
+  const resetProductAreaBackgroundToPalette = () =>
+    updateZones((oldZones) => {
+      const baselineZones: FlyerZones = {
+        ...oldZones,
+        productGrid: {
+          ...oldZones.productGrid,
+          productAreaBackground: templateZones.productGrid.productAreaBackground,
+          gridBorderColor: templateZones.productGrid.gridBorderColor,
+        },
+      }
+      const palette = resolveFlyerSurfacePalette(baselineZones)
+      return {
+        ...oldZones,
+        productGrid: {
+          ...oldZones.productGrid,
+          productAreaBackground: palette.gridBackground,
+          gridBorderColor: palette.gridBorder,
+        },
+      }
+    })
+
+  const resetCardBackgroundsToWhite = () => {
+    updateZones((oldZones) => ({
+      ...oldZones,
+      productGrid: { ...oldZones.productGrid, cardBackground: "#FFFFFF", globalCardBackground: "#FFFFFF" },
+    }))
+    if (productStates.some((state) => state.card_background_color != null || state.card_background_color_override)) {
+      setProductStates(
+        productStates.map((state) => ({ ...state, card_background_color: undefined, card_background_color_override: false }))
+      )
+    }
+  }
+
+  const resetProductNameBackgrounds = () =>
+    updateZones((oldZones) => ({
+      ...oldZones,
+      productGrid: { ...oldZones.productGrid, productNameBackground: undefined },
+    }))
+
+  const resetAllColorOverrides = () => {
+    updateZones((oldZones) => ({
+      ...templateZones,
+      language: oldZones.language,
+      copyOverrides: oldZones.copyOverrides,
+      templateSlug: oldZones.templateSlug,
+      style_json: undefined,
+      productGrid: {
+        ...templateZones.productGrid,
+        productIds: oldZones.productGrid.productIds,
+        productCount: oldZones.productGrid.productCount,
+        cardBackground: "#FFFFFF",
+        globalCardBackground: "#FFFFFF",
+        productNameBackground: undefined,
+        productNameTextColor: "#111827",
+      },
+    }))
+    setPaletteWrapper(null)
+    if (
+      productStates.some(
+        (state) =>
+          state.card_background_color != null ||
+          state.card_background_color_override ||
+          state.use_global_pricing === false ||
+          state.per_product_colors
+      )
+    ) {
+      setProductStates(
+        productStates.map((state) => ({
+          ...state,
+          card_background_color: undefined,
+          card_background_color_override: false,
+          per_product_colors: undefined,
+          use_global_pricing: undefined,
+        }))
+      )
+    }
+  }
+
+  const resetSelectedProductColors = () => {
+    if (selectedElement.type !== "product") return
+    const productId = selectedElement.productId
+    setProductStates(
+      productStates.map((state) =>
+        state.productId === productId
+          ? {
+              ...state,
+              card_background_color: undefined,
+              card_background_color_override: false,
+              card_transparent: undefined,
+              per_product_colors: undefined,
+              use_global_pricing: undefined,
+            }
+          : state
+      )
+    )
+  }
+
+  // ---- Section 4: Selected Product Colors (only when a product is selected) ----
   if (selectedElement.type === "product") {
     return (
       <div data-editor-panel="colors" data-testid="panel-colors" className="grid gap-4 p-4">
@@ -185,16 +342,29 @@ export function ColorEditor() {
           <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Colors</div>
           <h2 className="mt-1 text-lg font-bold">Selected product colors</h2>
         </header>
-        <Card className="gap-4 rounded-lg p-4">
-          <ColorField label="Price background" value={zones?.pricing_settings?.price_badge_color ?? zones?.productGrid.priceBadgeColor ?? "#dc2626"} onChange={(value) => updatePricingColors({ price_badge_color: normalizeColorValue(value) })} />
-          <ColorField label="MRP background" value={zones?.pricing_settings?.mrp_badge_color ?? "#F97316"} onChange={(value) => updatePricingColors({ mrp_badge_color: normalizeColorValue(value) })} />
-          <ColorField label="Badge color" value={zones?.hero.dateBadgeColor ?? "#facc15"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, dateBadgeColor: normalizeColorValue(value) } }))} />
-          <ColorField label="Discount badge color" value={zones?.pricing_settings?.offer_badge_color ?? zones?.productGrid.discountBadgeBg ?? "#15803D"} onChange={(value) => updatePricingColors({ offer_badge_color: normalizeColorValue(value) })} />
+        <Card data-testid="selected-product-colors" className="gap-4 rounded-lg p-4">
+          <ColorField label="Price background" value={zones?.pricing_settings?.price_badge_color ?? zones?.productGrid.priceBadgeColor ?? DEFAULT_PRICE_BADGE_COLOR} onPreview={(value) => previewPricingColors({ price_badge_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ price_badge_color: normalizeColorValue(value) })} />
+          <ColorField label="Sale price text color" value={zones?.pricing_settings?.price_text_color ?? surfacePalette?.priceBadgeText ?? "#ffffff"} onPreview={(value) => previewPricingColors({ price_text_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ price_text_color: normalizeColorValue(value) })} />
+          <ColorField label="MRP background" value={zones?.pricing_settings?.mrp_badge_color ?? "#F97316"} onPreview={(value) => previewPricingColors({ mrp_badge_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ mrp_badge_color: normalizeColorValue(value) })} />
+          <ColorField label="Discount badge color" value={zones?.pricing_settings?.offer_badge_color ?? zones?.productGrid.discountBadgeBg ?? "#15803D"} onPreview={(value) => previewPricingColors({ offer_badge_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ offer_badge_color: normalizeColorValue(value) })} />
           <ColorField
-            label="Card background (applies to all)"
+            label="Product card background color"
             value={zones?.productGrid.globalCardBackground ?? zones?.productGrid.cardBackground ?? "#ffffff"}
+            description="Changes the full background of every product card."
+            onPreview={previewCardBackground}
             onChange={updateCardBackground}
           />
+          <ColorField
+            label="Product name background color"
+            value={zones?.productGrid.productNameBackground ?? "#ffffff"}
+            description={hasLoadedProducts ? "Changes only the background behind product names." : "Load a basket to preview product name background."}
+            disabled={!hasLoadedProducts}
+            onPreview={previewProductNameBackground}
+            onChange={updateProductNameBackground}
+          />
+          <Button type="button" variant="outline" size="sm" data-testid="reset-selected-product-colors" onClick={resetSelectedProductColors}>
+            Reset selected product colors
+          </Button>
         </Card>
       </div>
     )
@@ -202,7 +372,7 @@ export function ColorEditor() {
 
   return (
     <div data-editor-panel="colors" data-testid="panel-colors" className="grid gap-4 p-4">
-      <header>
+       <header>
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Colors</div>
         <h2 className="mt-1 text-lg font-bold">Flyer color system</h2>
       </header>
@@ -211,12 +381,15 @@ export function ColorEditor() {
         <p className="text-xs text-muted-foreground -mt-1">
           Build a flyer palette from your hero image, then fine-tune below.
         </p>
-        <div className="grid grid-cols-2 gap-2">
+        {/* Wrapping button grid: min-w-0 + whitespace-normal keep the long labels from
+            overlapping or overflowing on a 360–420px right panel. */}
+        <div data-testid="auto-palette-actions" className="grid grid-cols-2 gap-2">
           <Button
             type="button"
             data-testid="palette-generate"
             disabled={paletteBusy}
             onClick={() => void generateFromHero(0)}
+            className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs leading-tight"
           >
             Generate palette from hero
           </Button>
@@ -226,6 +399,7 @@ export function ColorEditor() {
             data-testid="palette-regenerate"
             disabled={paletteBusy}
             onClick={() => void generateFromHero(paletteVariant + 1)}
+            className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs leading-tight"
           >
             Regenerate
           </Button>
@@ -235,6 +409,7 @@ export function ColorEditor() {
             data-testid="palette-safe-contrast"
             disabled={paletteBusy}
             onClick={useSafeContrast}
+            className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs leading-tight"
           >
             Use safe contrast
           </Button>
@@ -244,6 +419,7 @@ export function ColorEditor() {
             data-testid="palette-save-default"
             disabled={paletteBusy}
             onClick={() => void saveAsTemplateDefault()}
+            className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs leading-tight"
           >
             Save as template default
           </Button>
@@ -254,6 +430,7 @@ export function ColorEditor() {
             <PaletteChip testId="palette-chip-footer" label="Footer" color={surfacePalette.footerBackground} />
             <PaletteChip testId="palette-chip-price-badge" label="Price badge" color={surfacePalette.priceBadgeBackground} />
             <PaletteChip testId="palette-chip-date-badge" label="Date badge" color={surfacePalette.dateBadgeBackground} />
+            <PaletteChip testId="palette-chip-card" label="Card" color={surfacePalette.cardBackground} />
           </div>
         ) : null}
         {paletteWrapper ? (
@@ -265,64 +442,83 @@ export function ColorEditor() {
           </div>
         ) : null}
       </Card>
-      <Card className="gap-4 rounded-lg p-4">
-        <ColorField label="Global text color" value={zones?.hero.textColor ?? "#ffffff"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, textColor: normalizeColorValue(value) } }))} />
-        <ColorField label="Header background color" value={zones?.hero.dateBadgeColor ?? "#facc15"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, dateBadgeColor: normalizeColorValue(value) } }))} />
-        <ColorField label="Product area background color" value={zones?.productGrid.productAreaBackground ?? "#f8fafc"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, productAreaBackground: normalizeColorValue(value) } }))} />
-        <ColorField label="Product card background color" value={zones?.productGrid.globalCardBackground ?? zones?.productGrid.cardBackground ?? "#ffffff"} onChange={updateCardBackground} />
+      {/* Section 2: Flyer Palette — global flyer / template surface colors */}
+      <Card data-testid="flyer-palette-section" className="gap-4 rounded-lg p-4">
+        <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Flyer palette</div>
+        <ColorField label="Product area background color" value={zones?.productGrid.productAreaBackground ?? "#f8fafc"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, productAreaBackground: normalizeColorValue(value) } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, productAreaBackground: normalizeColorValue(value) } }))} />
+        <ColorField label="Product card background color" value={zones?.productGrid.globalCardBackground ?? zones?.productGrid.cardBackground ?? "#ffffff"} description="Changes the full background of every product card." onPreview={previewCardBackground} onChange={updateCardBackground} />
+        <ColorField label="Footer background color" value={zones?.footer.backgroundColor ?? "#111827"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, backgroundColor: normalizeColorValue(value) } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, backgroundColor: normalizeColorValue(value) } }))} />
+        <ColorField label="Footer text color" value={zones?.footer.textColor ?? "#ffffff"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, textColor: normalizeColorValue(value) } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, textColor: normalizeColorValue(value) } }))} />
+        <ColorField label="Footer accent color" value={zones?.footer.accentColor ?? "#FFD700"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, accentColor: normalizeColorValue(value) } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, accentColor: normalizeColorValue(value) } }))} />
+        <ColorField label="Date badge color" value={zones?.hero.dateBadgeColor ?? "#facc15"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, dateBadgeColor: normalizeColorValue(value) } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, dateBadgeColor: normalizeColorValue(value) } }))} />
+        <ColorField label="Global text color" value={zones?.hero.textColor ?? "#ffffff"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, textColor: normalizeColorValue(value) } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, textColor: normalizeColorValue(value) } }))} />
+      </Card>
+
+      {/* Section 3: Product Text Colors */}
+      <Card data-testid="product-text-colors-section" className="gap-4 rounded-lg p-4">
+        <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Product text colors</div>
         <ColorField
-          label="Card background (applies to all)"
-          value={zones?.productGrid.globalCardBackground ?? zones?.productGrid.cardBackground ?? "#ffffff"}
-          onChange={updateCardBackground}
+          label="Product name text color"
+          value={zones?.productGrid.productNameTextColor ?? surfacePalette?.productNameTextColor ?? "#111827"}
+          disabled={!hasLoadedProducts}
+          description={hasLoadedProducts ? undefined : "Load a basket to preview product name text color."}
+          onPreview={previewProductNameTextColor}
+          onChange={updateProductNameTextColor}
         />
-        <ColorField label="Grid border color" value={zones?.productGrid.gridBorderColor ?? "#EAB308"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, gridBorderColor: normalizeColorValue(value) } }))} />
-        <ColorField label="Price badge color" value={zones?.pricing_settings?.price_badge_color ?? zones?.productGrid.priceBadgeColor ?? "#dc2626"} onChange={(value) => updatePricingColors({ price_badge_color: normalizeColorValue(value) })} />
-        <ColorField label="Discount badge color" value={zones?.pricing_settings?.offer_badge_color ?? zones?.productGrid.discountBadgeBg ?? "#15803D"} onChange={(value) => updatePricingColors({ offer_badge_color: normalizeColorValue(value) })} />
-        <ColorField label="MRP badge color" value={zones?.pricing_settings?.mrp_badge_color ?? "#F97316"} onChange={(value) => updatePricingColors({ mrp_badge_color: normalizeColorValue(value) })} />
-        <ColorField label="Date badge color" value={zones?.hero.dateBadgeColor ?? "#facc15"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, dateBadgeColor: normalizeColorValue(value) } }))} />
-        <ColorField label="Footer background color" value={zones?.footer.backgroundColor ?? "#111827"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, backgroundColor: normalizeColorValue(value) } }))} />
-        <ColorField label="Footer text color" value={zones?.footer.textColor ?? "#ffffff"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, textColor: normalizeColorValue(value) } }))} />
-        <ColorField label="Footer accent color" value={zones?.footer.accentColor ?? "#FFD700"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, accentColor: normalizeColorValue(value) } }))} />
-        <ColorField label="Terms section background color" value={zones?.footer.backgroundColor ?? "#111827"} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, backgroundColor: normalizeColorValue(value) } }))} />
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => updateZones((oldZones) => {
-              const pricing = normalizePricingSettings({
-                ...oldZones.pricing_settings,
-                price_badge_color: normalizeColorValue(DEFAULT_PROFILE.primary_color),
-              }, oldZones.productGrid)
-              return {
-                ...oldZones,
-                pricing_settings: pricing,
-                hero: { ...oldZones.hero, dateBadgeColor: normalizeColorValue(DEFAULT_PROFILE.accent_color) },
-                productGrid: { ...oldZones.productGrid, priceBadgeColor: pricing.price_badge_color, discountBadgeBg: pricing.offer_badge_color },
-              }
-            })}
-          >
-            Apply brand colors
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() =>
-              updateZones((oldZones) => ({
-                ...templateZones,
-                language: oldZones.language,
-                copyOverrides: oldZones.copyOverrides,
-                templateSlug: oldZones.templateSlug,
-                productGrid: {
-                  ...templateZones.productGrid,
-                  productIds: oldZones.productGrid.productIds,
-                  productCount: oldZones.productGrid.productCount,
-                },
-              }))
+        <ColorField
+          label="Product name background color"
+          value={zones?.productGrid.productNameBackground ?? surfacePalette?.productNameBackground ?? "#ffffff"}
+          disabled={!hasLoadedProducts}
+          description={hasLoadedProducts ? "Changes only the background behind product names." : "Load a basket to preview product name background."}
+          onPreview={previewProductNameBackground}
+          onChange={updateProductNameBackground}
+        />
+      </Card>
+
+      {/* Section 4: Price & Badge Colors */}
+      <Card data-testid="price-badge-colors-section" className="gap-4 rounded-lg p-4">
+        <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Price &amp; badge colors</div>
+        <ColorField label="Price badge color" value={zones?.pricing_settings?.price_badge_color ?? zones?.productGrid.priceBadgeColor ?? DEFAULT_PRICE_BADGE_COLOR} onPreview={(value) => previewPricingColors({ price_badge_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ price_badge_color: normalizeColorValue(value) })} />
+        <ColorField label="Sale price text color" value={zones?.pricing_settings?.price_text_color ?? surfacePalette?.priceBadgeText ?? "#ffffff"} onPreview={(value) => previewPricingColors({ price_text_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ price_text_color: normalizeColorValue(value) })} />
+        <ColorField label="MRP badge color" value={zones?.pricing_settings?.mrp_badge_color ?? "#F97316"} onPreview={(value) => previewPricingColors({ mrp_badge_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ mrp_badge_color: normalizeColorValue(value) })} />
+        <ColorField label="Discount badge color" value={zones?.pricing_settings?.offer_badge_color ?? zones?.productGrid.discountBadgeBg ?? "#15803D"} onPreview={(value) => previewPricingColors({ offer_badge_color: normalizeColorValue(value) })} onChange={(value) => updatePricingColors({ offer_badge_color: normalizeColorValue(value) })} />
+      </Card>
+
+      {/* Section 5: Reset Actions */}
+      <Card data-testid="color-reset-section" className="gap-2 rounded-lg p-4">
+        <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Reset</div>
+        <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal py-2 text-xs leading-tight" data-testid="reset-product-area-background" onClick={resetProductAreaBackgroundToPalette}>
+          Reset product area background to palette
+        </Button>
+        <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal py-2 text-xs leading-tight" data-testid="reset-card-backgrounds-white" onClick={resetCardBackgroundsToWhite}>
+          Reset card backgrounds to white
+        </Button>
+        <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal py-2 text-xs leading-tight" data-testid="reset-product-name-backgrounds" onClick={resetProductNameBackgrounds}>
+          Reset product name backgrounds
+        </Button>
+        <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal py-2 text-xs leading-tight" data-testid="reset-all-color-overrides" onClick={resetAllColorOverrides}>
+          Reset all user color overrides
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-auto min-h-9 w-full min-w-0 whitespace-normal py-2 text-xs leading-tight"
+          data-testid="apply-brand-colors"
+          onClick={() => updateZones((oldZones) => {
+            const pricing = normalizePricingSettings({
+              ...oldZones.pricing_settings,
+              price_badge_color: normalizeColorValue(DEFAULT_PROFILE.primary_color),
+            }, oldZones.productGrid)
+            return {
+              ...oldZones,
+              pricing_settings: pricing,
+              hero: { ...oldZones.hero, dateBadgeColor: normalizeColorValue(DEFAULT_PROFILE.accent_color) },
+              productGrid: { ...oldZones.productGrid, priceBadgeColor: pricing.price_badge_color, discountBadgeBg: pricing.offer_badge_color },
             }
-          >
-            Reset colors
-          </Button>
-        </div>
+          })}
+        >
+          Apply brand colors
+        </Button>
       </Card>
     </div>
   )

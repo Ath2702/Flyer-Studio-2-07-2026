@@ -1,10 +1,11 @@
 import { unwrapPalette, type PaletteWrapper } from "@/lib/palette/wrapper"
+import { DEFAULT_PRICE_BADGE_COLOR } from "@/lib/price-badge"
 import type { TemplateStyle } from "@/lib/types"
 
 export const DEFAULT_RETAIL_PALETTE: TemplateStyle = {
   primary_color: "#ED1648",
   accent_color: "#FFD700",
-  price_badge_color: "#ED1648",
+  price_badge_color: DEFAULT_PRICE_BADGE_COLOR,
   discount_badge_bg: "#15803D",
   grid_border_color: "#EAB308",
   grid_bg: "#FFF8E1",

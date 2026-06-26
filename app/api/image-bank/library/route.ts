@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server"
 
+import { withNoStore } from "@/lib/server/cache-control"
 import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 // Returns image_bank items the current user has previously used in any basket.
-export async function GET(request: Request) {
+// Derived from the caller's own baskets — user-owned, never cache.
+async function getUserImageLibrary(request: Request) {
   const supabase = await getServerSupabase()
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
@@ -57,7 +59,7 @@ export async function GET(request: Request) {
 
   const { data: results, error: bankError } = await supabase
     .from("image_bank")
-    .select("id, canonical_name, display_name, brand, category, image_url, variants")
+    .select("id, canonical_name, display_name, brand, category, image_url, thumb_url, variants")
     .in("id", uniqueIds)
 
   if (bankError) {
@@ -69,3 +71,5 @@ export async function GET(request: Request) {
     count: results?.length ?? 0,
   })
 }
+
+export const GET = withNoStore(getUserImageLibrary)

@@ -1,0 +1,90 @@
+"use client"
+
+import { useEffect, useRef } from "react"
+
+import { shouldRegenerateHeroPalette } from "@/lib/flyer/palette-extraction"
+import { looksLikeFlyerUuid } from "@/lib/flyer-db"
+import { applyPaletteToZones } from "@/lib/palette/apply-to-zones"
+import { readHeroPixels } from "@/lib/palette/hero-pixels"
+import type { PaletteWrapper } from "@/lib/palette/wrapper"
+import { useEditorStore } from "@/lib/editor-store"
+
+// Hero Palette Engine v2 — auto-application.
+//
+// When a *fresh* template is opened (no saved draft, no user edits, no palette
+// wrapper yet) we extract the actual hero image colours and apply the engine's
+// palette, so the grid/footer match the hero (e.g. a purple Flash-Sale hero gets
+// a purple footer) instead of an unrelated template-family default.
+//
+// Strict guards keep this safe — it never runs for a saved flyer, a dirty flyer,
+// an AI Lab flyer, or any flyer that already carries a palette (curated, user, or
+// previously hero-extracted). Failures (CORS-tainted hero, offline) are silent and
+// simply leave the existing family/curated palette in place.
+
+function hasStoredLocalDraft(flyerId: string): boolean {
+  if (typeof window === "undefined") return false
+  try {
+    return Boolean(
+      localStorage.getItem(`shelfsnap_flyer_zones_v1:${flyerId}`) ||
+        localStorage.getItem(`shelfsnap_flyer_product_states_v1:${flyerId}`)
+    )
+  } catch {
+    return false
+  }
+}
+
+export function HeroPaletteAutoSync({ flyerId }: { flyerId: string }) {
+  const heroSrc = useEditorStore((state) => state.zones?.hero.backgroundImage ?? null)
+  const styleJson = useEditorStore((state) => state.zones?.style_json)
+  const updateZones = useEditorStore((state) => state.updateZones)
+  const processedHeroRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    // Never auto-touch saved remote flyers or AI Lab flyers — they own their palette.
+    if (looksLikeFlyerUuid(flyerId) || flyerId.startsWith("ai-")) return
+    if (hasStoredLocalDraft(flyerId)) return
+
+    const store = useEditorStore.getState()
+    const zones = store.zones
+    if (!zones || store.isDirty) return
+    if (!heroSrc) return
+    if (!shouldRegenerateHeroPalette(zones)) return
+    if (processedHeroRef.current === heroSrc) return
+    processedHeroRef.current = heroSrc
+
+    let cancelled = false
+    void (async () => {
+      const pixels = await readHeroPixels(heroSrc)
+      if (cancelled || !pixels) return
+      try {
+        const response = await fetch("/api/templates/palette-from-hero", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pixels }),
+        })
+        if (!response.ok) return
+        const data = (await response.json()) as { wrapper?: PaletteWrapper }
+        const wrapper = data.wrapper
+        if (cancelled || !wrapper) return
+
+        // Re-check guards after the async gap: the user may have started editing.
+        const live = useEditorStore.getState()
+        if (live.isDirty || !shouldRegenerateHeroPalette(live.zones)) return
+
+        updateZones((oldZones) => ({
+          ...applyPaletteToZones(oldZones, wrapper.palette),
+          style_json: wrapper,
+        }))
+      } catch {
+        // Best-effort enhancement only; family/curated palette stays in place.
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [flyerId, heroSrc, styleJson, updateZones])
+
+  return null
+}

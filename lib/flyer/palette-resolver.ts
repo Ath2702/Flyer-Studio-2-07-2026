@@ -29,6 +29,8 @@ export interface ResolvedFlyerPalette {
   dateBadgeBackground: string
   dateBadgeText: string
   cardBackground: string
+  productNameBackground?: string
+  productNameTextColor: string
   cardBorder: string
   accent: string
 }
@@ -63,6 +65,8 @@ type PaletteSeed = {
   dateBadgeBackground?: string
   dateBadgeText?: string
   cardBackground?: string
+  productNameBackground?: string
+  productNameTextColor?: string
   cardBorder?: string
 }
 
@@ -249,7 +253,18 @@ function customPaletteFromStyleJson(styleJson: unknown): PaletteSeed {
     footerAccent: firstColor(custom.footerAccent, custom.footer_accent, custom.footer_accent_color),
     dateBadgeBackground: firstColor(custom.dateBadgeBackground, custom.date_badge_background, custom.date_badge_color),
     dateBadgeText: firstColor(custom.dateBadgeText, custom.date_badge_text),
-    cardBackground: firstColor(custom.cardBackground, custom.card_background, custom.card_bg),
+    cardBackground: firstColor(custom.globalCardBackground, custom.global_card_background, custom.productCardBackground, custom.product_card_background, custom.product_card_background_color),
+    productNameBackground: firstColor(
+      custom.productNameBackground,
+      custom.product_name_background,
+      custom.product_name_background_color,
+      custom.nameBackground,
+      custom.name_background,
+      custom.cardBackground,
+      custom.card_background,
+      custom.card_bg
+    ),
+    productNameTextColor: firstColor(custom.productNameTextColor, custom.product_name_text_color, custom.product_name_text),
     cardBorder: firstColor(custom.cardBorder, custom.card_border),
   }
 }
@@ -400,22 +415,14 @@ function styleSecondary(style: TemplateStyle, family: PaletteFamily, custom: Pal
   return familyPalette.secondary ?? darken(primary, 0.55)
 }
 
-function stylePrice(style: TemplateStyle, family: PaletteFamily, custom: PaletteSeed, primary: string): string {
-  const familyPalette = FAMILY_PALETTES[family]
+function stylePrice(style: TemplateStyle, custom: PaletteSeed): string {
   if (custom.price) return custom.price
-  if (!isDefaultRetailRole(style.price_badge_color, "price_badge_color") && family === "red-sale") return colorOr(style.price_badge_color, primary)
-  if (!isDefaultRetailRole(style.price_badge_color, "price_badge_color") && !sameColor(style.price_badge_color, DEFAULT_RETAIL_PALETTE.primary_color)) {
-    return colorOr(style.price_badge_color, primary)
-  }
-  return sameColor(primary, DEFAULT_RETAIL_PALETTE.primary_color) ? familyPalette.price : primary
+  if (!isDefaultRetailRole(style.price_badge_color, "price_badge_color")) return colorOr(style.price_badge_color, DEFAULT_RETAIL_PALETTE.price_badge_color)
+  return DEFAULT_RETAIL_PALETTE.price_badge_color
 }
 
 function templateDefaultGridBackground(template: TemplateDefinition | undefined, style: TemplateStyle): string {
   return colorOr(template?.defaultZones.productGrid.productAreaBackground, style.product_area_background_color ?? style.grid_bg)
-}
-
-function templateDefaultGridBorder(template: TemplateDefinition | undefined, style: TemplateStyle): string {
-  return colorOr(template?.defaultZones.productGrid.gridBorderColor, style.grid_border_color)
 }
 
 function templateDefaultFooterBackground(template: TemplateDefinition | undefined, style: TemplateStyle): string {
@@ -475,10 +482,7 @@ export function resolveFlyerSurfacePalette(
   const gridBackground = hasCustomGridBackground ? currentGridBackground : deriveGridBackground(surfacePrimary, style, family, custom)
   const gridGutter = hasCustomGridBackground ? gridBackground : custom.gridGutter ?? gridBackground
 
-  const currentGridBorder = colorOr(zones.productGrid.gridBorderColor, style.grid_border_color)
-  const defaultGridBorder = templateDefaultGridBorder(template, style)
-  const hasCustomGridBorder = hasCustomColor(currentGridBorder, defaultGridBorder, style.grid_border_color)
-  const gridBorderBase = hasCustomGridBorder ? currentGridBorder : custom.gridBorder ?? templateAccent
+  const gridBorderBase = custom.gridBorder ?? templateAccent
   const gridBorder = ensureAccentContrast(gridBorderBase, gridBackground, templateAccent, MIN_GRID_BORDER_CONTRAST)
 
   const currentFooterBackground = colorOr(zones.footer.backgroundColor, style.footer_bg)
@@ -497,7 +501,7 @@ export function resolveFlyerSurfacePalette(
   const currentPriceBackground = zones.pricing_settings?.price_badge_color ?? zones.productGrid.priceBadgeColor
   const defaultPriceBackground = templateDefaultPriceBackground(template, style)
   const hasCustomPriceBackground = hasCustomColor(currentPriceBackground, defaultPriceBackground, style.price_badge_color)
-  const priceBadgeBackground = hasCustomPriceBackground ? colorOr(currentPriceBackground, heroDominant) : stylePrice(style, family, custom, surfacePrimary)
+  const priceBadgeBackground = hasCustomPriceBackground ? colorOr(currentPriceBackground, heroDominant) : stylePrice(style, custom)
   const priceBadgeText = ensureReadableText(custom.priceText ?? bestTextColor(priceBadgeBackground), priceBadgeBackground)
 
   const currentDateBackground = firstColor(zones.hero.date_container?.background_color, zones.hero.dateBadgeColor)
@@ -510,6 +514,8 @@ export function resolveFlyerSurfacePalette(
   const defaultCardBackground = templateDefaultCardBackground(template, style)
   const hasCustomCardBackground = hasCustomColor(currentCardBackground, defaultCardBackground, style.card_bg)
   const cardBackground = hasCustomCardBackground ? colorOr(currentCardBackground, style.card_bg) : custom.cardBackground ?? colorOr(style.card_bg, "#FFFFFF")
+  const productNameBackground = firstColor(zones.productGrid.productNameBackground, style.product_name_background_color, custom.productNameBackground)
+  const productNameTextColor = colorOr(zones.productGrid.productNameTextColor ?? style.product_name_text_color ?? custom.productNameTextColor, DEFAULT_DARK_TEXT)
   const cardBorder = deriveCardBorder(gridBackground, cardBackground, gridBorder, custom)
 
   // Opt-in palette diagnostics (set NEXT_PUBLIC_DEBUG_PALETTE=1). Logs the per-
@@ -549,6 +555,8 @@ export function resolveFlyerSurfacePalette(
     dateBadgeBackground,
     dateBadgeText,
     cardBackground,
+    productNameBackground,
+    productNameTextColor,
     cardBorder,
     accent: footerAccent,
   }

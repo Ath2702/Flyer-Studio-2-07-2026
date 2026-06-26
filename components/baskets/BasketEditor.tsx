@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { clearBasketDraft, readBasketDraft, writeBasketDraft, type BasketDraft } from "@/lib/basket-draft"
 import { MAX_ITEMS_PER_BASKET } from "@/lib/baskets"
-import { rememberRecentBasket } from "@/lib/basket-storage"
+import { dispatchBasketsChanged, rememberRecentBasket } from "@/lib/basket-storage"
 import { lookupPriceFromInventory, rememberPriceToInventory } from "@/lib/inventory-price-memory"
 import { cn } from "@/lib/utils"
 import type { BasketItem } from "@/lib/baskets"
@@ -27,6 +27,7 @@ type DraftItem = {
   mrp: string
   unit: string
   image_url: string | null
+  thumb_url: string | null
   image_bank_id: string | null
 }
 
@@ -37,7 +38,7 @@ const BASKET_LEAVE_TITLE = "Save basket before leaving?"
 const BASKET_LEAVE_DESCRIPTION = "You have unsaved basket changes. Save now so your products are not lost."
 
 function emptyItem(): DraftItem {
-  return { product_name: "", price: "", mrp: "", unit: "", image_url: null, image_bank_id: null }
+  return { product_name: "", price: "", mrp: "", unit: "", image_url: null, thumb_url: null, image_bank_id: null }
 }
 
 function toDraft(item: BasketItem): DraftItem {
@@ -47,6 +48,7 @@ function toDraft(item: BasketItem): DraftItem {
     mrp: item.mrp != null ? String(item.mrp) : "",
     unit: item.unit ?? "",
     image_url: item.image_url,
+    thumb_url: item.thumb_url ?? null,
     image_bank_id: item.image_bank_id,
   }
 }
@@ -58,6 +60,7 @@ function draftToItems(draft: BasketDraft): DraftItem[] {
     mrp: item.mrp,
     unit: item.unit,
     image_url: item.image_url,
+    thumb_url: item.thumb_url ?? null,
     image_bank_id: item.image_bank_id,
   }))
 }
@@ -80,6 +83,7 @@ function toPayload(items: DraftItem[]) {
         mrp: Number.isFinite(mrp as number) ? mrp : null,
         unit: item.unit.trim() || null,
         image_url: item.image_url,
+        thumb_url: item.thumb_url,
         image_bank_id: item.image_bank_id,
       }
     })
@@ -237,6 +241,7 @@ export function BasketEditor({
           mrp: pick.mrp != null ? String(pick.mrp) : "",
           unit: "",
           image_url: pick.image_url,
+          thumb_url: pick.thumb_url ?? null,
           image_bank_id: pick.id,
         })
       )
@@ -340,6 +345,7 @@ export function BasketEditor({
       lastSavedSerializedRef.current = JSON.stringify(stateRef.current)
       // Persist any valid prices to store inventory so future baskets reuse them.
       syncAllPricesToInventory()
+      dispatchBasketsChanged()
       if (!silent) toast.success(mode === "new" ? "Basket created" : "Basket saved")
       return true
     } finally {
@@ -557,7 +563,7 @@ export function BasketEditor({
           nameError ? "border-[#ED1648]" : "border-border"
         )}
       >
-        <Label htmlFor="basket-name" className="text-sm font-bold">
+        <Label htmlFor="basket-name" className="text-sm font-bold text-foreground">
           Basket Name <span className="text-[#ED1648]">*</span>
         </Label>
         <p className="mt-0.5 text-xs text-muted-foreground">Name this product list so you can reuse it later.</p>
@@ -610,7 +616,7 @@ export function BasketEditor({
               >
                 {hasImage ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.image_url ?? ""} alt={item.product_name || "Product"} className="h-full w-full object-contain" />
+                  <img src={item.thumb_url || item.image_url || ""} alt={item.product_name || "Product"} loading="lazy" decoding="async" className="h-full w-full object-contain" />
                 ) : (
                   <span className="flex flex-col items-center gap-0.5">
                     <Camera className="size-4" aria-hidden />
@@ -630,6 +636,7 @@ export function BasketEditor({
                     withInventoryPrice({
                       product_name: fill.display_name,
                       image_url: fill.image_url,
+                      thumb_url: fill.thumb_url ?? null,
                       image_bank_id: fill.image_bank_id || null,
                       price: fill.price != null ? String(fill.price) : "",
                       mrp: fill.mrp != null ? String(fill.mrp) : "",
@@ -714,6 +721,7 @@ export function BasketEditor({
             withInventoryPrice({
               product_name: pick.display_name,
               image_url: pick.image_url,
+              thumb_url: pick.thumb_url ?? null,
               image_bank_id: pick.id,
               price: pick.price != null ? String(pick.price) : "",
               mrp: pick.mrp != null ? String(pick.mrp) : "",

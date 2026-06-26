@@ -14,6 +14,7 @@ interface AutocompleteRow {
   display_name: string
   brand: string | null
   image_url: string
+  thumb_url?: string | null
   bank?: ImageBankRow
   library?: LocalImage
 }
@@ -57,6 +58,7 @@ function extractUnit(displayName: string): string {
 export interface ProductNameAutocompleteFill {
   display_name: string
   image_url: string
+  thumb_url?: string | null
   price: number | null
   mrp: number | null
   unit: string
@@ -113,6 +115,7 @@ export function ProductNameAutocomplete({
           display_name: row.display_name,
           brand: row.brand,
           image_url: row.image_url,
+          thumb_url: row.thumb_url ?? null,
           bank: row,
         }))
         // Library matches surface first so user's own uploads outrank catalog noise.
@@ -143,6 +146,7 @@ export function ProductNameAutocomplete({
       fill = {
         display_name: pick.display_name,
         image_url: pick.image_url,
+        thumb_url: pick.thumb_url ?? null,
         price: pick.price,
         mrp: pick.mrp,
         unit: extractUnit(pick.display_name),
@@ -226,7 +230,7 @@ export function ProductNameAutocomplete({
                 <div className="grid size-7 shrink-0 place-items-center overflow-hidden rounded-[6px] bg-muted">
                   {row.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={row.image_url} alt="" className="h-full w-full object-contain" />
+                    <img src={row.thumb_url || row.image_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
                   ) : (
                     <Package className="size-3.5 text-muted-foreground" aria-hidden />
                   )}

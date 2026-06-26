@@ -6,7 +6,6 @@ import { toast } from "sonner"
 
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { useLocalEntitlements } from "@/lib/billing/entitlements"
 import { exportFlyerAsJpg, exportFlyerAsPdf, exportFlyerAsPng, exportPreparingMessage, shareFlyerToWhatsApp } from "@/lib/canvas-export"
 import { useEditorStore } from "@/lib/editor-store"
@@ -111,39 +110,39 @@ export function ExportPanel() {
         : "Clean export enabled."
 
   return (
-    <div data-editor-panel="export" data-testid="panel-export" className="grid gap-4 p-4">
+    <div data-editor-panel="export" data-testid="panel-export" className="grid gap-6 p-5">
       <header>
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Export</div>
-        <h2 className="mt-1 text-lg font-bold">Export flyer</h2>
-        <p className="mt-1 text-xs font-semibold text-muted-foreground">{planNote}</p>
+        <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Export</div>
+        <h2 className="mt-1 text-xl font-bold tracking-tight text-zinc-900 dark:text-white">Export flyer</h2>
+        <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">{planNote}</p>
       </header>
-      <Card className="gap-3 rounded-lg p-4">
-        <Button type="button" data-testid="export-whatsapp-png" className="bg-green-600 hover:bg-green-700" onClick={exportPng} disabled={Boolean(exporting)}>
-          {exporting === "png" ? <Loader2 className="animate-spin" /> : <Download />}
+      <div className="grid gap-4 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
+        <Button type="button" data-testid="export-whatsapp-png" className="rounded-lg border border-green-900/50 bg-[#0d1f14] font-medium text-green-400 shadow-[inset_0_1px_0_rgba(74,222,128,0.05)] transition-all hover:bg-[#122e1d] hover:text-green-300" onClick={exportPng} disabled={Boolean(exporting)}>
+          {exporting === "png" ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <Download className="mr-1.5 size-4" />}
           {exporting === "png" ? exportPreparingMessage("png") : "Download PNG"}
         </Button>
-        <Button type="button" data-testid="export-whatsapp-jpg" variant="outline" onClick={exportJpg} disabled={Boolean(exporting)}>
-          {exporting === "jpg" ? <Loader2 className="animate-spin" /> : <Download />}
+        <Button type="button" data-testid="export-whatsapp-jpg" variant="ghost" className="rounded-lg border border-zinc-200/60 bg-white font-medium text-zinc-700 transition-all hover:bg-zinc-100 hover:text-zinc-900 dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-white" onClick={exportJpg} disabled={Boolean(exporting)}>
+          {exporting === "jpg" ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <Download className="mr-1.5 size-4" />}
           {exporting === "jpg" ? exportPreparingMessage("jpg") : "Download JPG"}
         </Button>
-        <Button type="button" data-testid="export-print-pdf" className="bg-black hover:bg-black/85" onClick={exportPdf} disabled={Boolean(exporting)}>
-          {exporting === "pdf" ? <Loader2 className="animate-spin" /> : <Download />}
+        <Button type="button" data-testid="export-print-pdf" className="rounded-lg border border-zinc-300 bg-zinc-800 font-medium text-zinc-100 shadow-sm transition-all hover:bg-zinc-700 hover:text-white dark:border-white/[0.08] dark:bg-[#18181b] dark:text-zinc-300 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] dark:hover:bg-[#27272a] dark:hover:text-white" onClick={exportPdf} disabled={Boolean(exporting)}>
+          {exporting === "pdf" ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <Download className="mr-1.5 size-4" />}
           {exporting === "pdf" ? exportPreparingMessage("pdf") : "Download PDF"}
         </Button>
-        <Button type="button" data-testid="export-whatsapp-share" variant="outline" onClick={() => void shareToWhatsApp()} disabled={Boolean(exporting)}>
-          {exporting === "share" ? <Loader2 className="animate-spin" /> : <Share2 />}
+        <Button type="button" data-testid="export-whatsapp-share" className="rounded-lg border border-green-900/50 bg-[#0d1f14] font-medium text-green-400 shadow-[inset_0_1px_0_rgba(74,222,128,0.05)] transition-all hover:bg-[#122e1d] hover:text-green-300" onClick={() => void shareToWhatsApp()} disabled={Boolean(exporting)}>
+          {exporting === "share" ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <Share2 className="mr-1.5 size-4" />}
           {exporting === "share" ? exportPreparingMessage("share") : "Share on WhatsApp"}
         </Button>
-      </Card>
-      <Card className="gap-4 rounded-lg p-4">
+      </div>
+      <div className="grid gap-5 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
         <LabeledSlider label="Export quality" min={1} max={3} step={1} value={pixelRatio} testId="slider-export-quality" onChange={setPixelRatio} />
-        <Button type="button" variant="outline" onClick={preview}>
-          <Eye /> Preview before export
+        <Button type="button" variant="ghost" className="rounded-lg border border-slate-200/60 bg-white font-medium text-slate-600 transition-all hover:bg-slate-50 hover:text-slate-900 shadow-sm hover:shadow-md dark:border-0 dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white" onClick={preview}>
+          <Eye className="mr-1.5 size-4" /> Preview before export
         </Button>
-        <div className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
-          Demo plan: <span className="font-bold uppercase text-foreground">{state.plan}</span>. Payment is not connected in this MVP.
+        <div className="rounded-lg border border-dashed border-zinc-300 bg-white p-4 text-[11px] leading-relaxed text-zinc-500 dark:border-white/10 dark:bg-white/[0.01] dark:text-zinc-400">
+          Demo plan: <span className="font-bold uppercase text-zinc-900 dark:text-white">{state.plan}</span>. Payment is not connected in this MVP.
         </div>
-      </Card>
+      </div>
     </div>
   )
 }

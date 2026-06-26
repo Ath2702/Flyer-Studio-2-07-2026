@@ -4,6 +4,13 @@
 import type { BasketSummary, BasketWithItems } from "./baskets"
 
 const RECENT_BASKETS_KEY = "shelfsnap_recent_basket_v1"
+export const BASKETS_CHANGED_EVENT = "basket-changed"
+
+export function dispatchBasketsChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(BASKETS_CHANGED_EVENT))
+  }
+}
 
 export function rememberRecentBasket(basket: BasketSummary | BasketWithItems) {
   try {
@@ -13,6 +20,8 @@ export function rememberRecentBasket(basket: BasketSummary | BasketWithItems) {
     )
   } catch {
     // ignore
+  } finally {
+    dispatchBasketsChanged()
   }
 }
 

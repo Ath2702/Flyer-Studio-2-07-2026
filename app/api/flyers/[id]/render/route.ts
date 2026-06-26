@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { withNoStore } from "@/lib/server/cache-control"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 const MAX_PNG_BASE64_LENGTH = 8_000_000
@@ -61,7 +62,8 @@ async function authorizeFlyer(flyerId: string) {
   return { rateKey: user.id }
 }
 
-export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+// User-owned flyer render/export — never cache.
+async function renderFlyer(request: Request, props: { params: Promise<{ id: string }> }) {
   const { id } = await props.params
   const auth = await authorizeFlyer(id)
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
@@ -79,3 +81,5 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
     pdf_url: null
   })
 }
+
+export const POST = withNoStore(renderFlyer)

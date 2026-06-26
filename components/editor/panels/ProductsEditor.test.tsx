@@ -230,4 +230,59 @@ describe("ProductsEditor", () => {
     expect(updatedState?.override.sale_price).toBe(sampleProducts[0].sale_price)
     expect(updatedState?.override.regular_price).toBe(sampleProducts[0].regular_price)
   }, 15000)
+
+  it("renders the Product image position control in the products/image section", () => {
+    render(<ProductsEditor />)
+
+    expect(screen.getByText("Product image position")).toBeInTheDocument()
+    expect(screen.getByText("Moves product images inside cards. Price and badges stay fixed.")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Reset product position" })).toBeInTheDocument()
+    expect(screen.getByTestId("product-position-pad")).toBeInTheDocument()
+  })
+
+  it("changes the product image position (not the grid card layout)", () => {
+    render(<ProductsEditor />)
+
+    const beforeGridLayout = useEditorStore.getState().zones?.productGrid.grid_layout
+    const beforePricePosition = useEditorStore.getState().zones?.pricing_settings?.price_block_position
+
+    const pad = screen.getByTestId("product-position-pad")
+    Object.defineProperty(pad, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({ left: 10, top: 20, width: 200, height: 100, right: 210, bottom: 120 }),
+    })
+    // Drop the dot at the bottom-right of the pad → moves the image down + right.
+    fireEvent.pointerDown(pad, { clientX: 210, clientY: 120, pointerId: 1 })
+
+    expect(useEditorStore.getState().zones?.productGrid.product_image_position).toEqual({ x: 20, y: 20 })
+    expect(useEditorStore.getState().zones?.pricing_settings?.price_block_position).toEqual(beforePricePosition)
+    expect(useEditorStore.getState().zones?.productGrid.grid_layout).toEqual(beforeGridLayout)
+    expect(useEditorStore.getState().productStates.some((state) => Boolean(state.layout))).toBe(false)
+  })
+
+  it("resets product image position to the safe default", () => {
+    const zones = productPanelZones()
+    zones.productGrid.product_image_position = { x: 12, y: -6 }
+    useEditorStore.getState().init("products-panel-product-position-reset-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductsEditor />)
+
+    expect(screen.getByTestId("product-position-pad")).toHaveAttribute("aria-valuetext", "12 percent right, -6 percent down")
+    fireEvent.click(screen.getByRole("button", { name: "Reset product position" }))
+
+    expect(useEditorStore.getState().zones?.productGrid.product_image_position).toEqual({ x: 0, y: 0 })
+    expect(screen.getByTestId("product-position-pad")).toHaveAttribute("aria-valuetext", "0 percent right, 0 percent down")
+  })
+
+  it("uses a safe default when old flyers have no product image position", () => {
+    const zones = productPanelZones()
+    delete zones.productGrid.product_image_position
+    useEditorStore.getState().init("products-panel-old-flyer-product-position-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductsEditor />)
+
+    expect(screen.getByTestId("product-position-pad")).toHaveAttribute("aria-valuetext", "0 percent right, 0 percent down")
+  })
 })

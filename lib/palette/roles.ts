@@ -1,17 +1,34 @@
-// Deterministic mapping from extracted swatches to the flyer's TemplateStyle
-// roles. Retail conventions are baked in (white product cards, a sale-red price
-// badge, a green discount badge) while brand-driven roles (primary/accent/grid/
-// footer) come from the hero image. No randomness — same swatches => same roles.
+// Hero Palette Engine v2 — deterministic mapping from extracted swatches to the
+// flyer's TemplateStyle roles. Retail conventions are baked in (white product
+// cards, a sale-red price-badge fallback, a green offer badge) while the brand-
+// driven surfaces (footer / grid / border / accent) are chosen from the *actual*
+// hero colours. No randomness — the same swatches always produce the same roles.
+//
+// Role intent (see the task spec):
+//   footer_bg     = the strongest dark/saturated support colour from the hero.
+//   grid_border   = a strong support/primary colour (not always red).
+//   grid_bg       = a *very light tint* of that support colour, not a saturated fill.
+//   footer_accent = the brightest bright accent that stays legible on the footer.
+//   price_badge   = a hero red when present, else the #C61515 fallback only.
+//   offer_badge   = a hero green when present, else the green default.
+//   card_bg       = always #FFFFFF here (card colour is owned by the Colors module).
 
+import { DEFAULT_PRICE_BADGE_COLOR } from "@/lib/price-badge"
 import { DEFAULT_RETAIL_PALETTE } from "@/lib/template-palette"
 import type { TemplateStyle } from "@/lib/types"
 import type { Swatch } from "./extract"
 import { contrastRatio, darken, ensureContrast, lighten, type Rgb } from "./contrast"
 
+const DEFAULT_OFFER_BADGE_COLOR = "#15803D"
+
 export interface RoleResult {
   palette: TemplateStyle
   warnings: string[]
   confidence_score: number
+}
+
+export interface RoleSelection extends RoleResult {
+  report: PaletteRoleReport
 }
 
 export interface RoleOptions {
@@ -20,10 +37,37 @@ export interface RoleOptions {
   variant?: number
 }
 
+export interface RoleDecision {
+  hex: string
+  reason: string
+}
+
+// Dev/debug + test-only report: what was extracted, what won each role, and why.
+export interface PaletteRoleReport {
+  extracted: string[]
+  vivid: string[]
+  roles: {
+    primary: RoleDecision
+    support: RoleDecision
+    accent: RoleDecision
+    footer_bg: RoleDecision
+    footer_text: RoleDecision
+    footer_accent: RoleDecision
+    grid_border: RoleDecision
+    grid_bg: RoleDecision
+    price_badge: RoleDecision
+    offer_badge: RoleDecision
+    date_badge: RoleDecision
+    card_bg: RoleDecision
+  }
+}
+
 const MIN_VIVID_SATURATION = 0.18
 const MIN_VIVID_LUMINANCE = 0.03
 const MAX_VIVID_LUMINANCE = 0.9
 const MIN_ACCENT_HUE_DELTA = 35
+const MIN_GRID_BORDER_CONTRAST = 1.6
+const MIN_GRID_BG_LUMINANCE = 0.7
 
 function isVivid(s: Swatch): boolean {
   return (
@@ -39,6 +83,13 @@ function backgroundScore(s: Swatch): number {
 
 function accentScore(s: Swatch): number {
   return s.population * (0.25 + 0.75 * s.saturation)
+}
+
+// A support colour reads as a deep, saturated surface: weight saturation and
+// darkness (low luminance) so a dominant dark-violet/maroon outranks a bright tint.
+function supportScore(s: Swatch): number {
+  const darkness = 1 - Math.min(1, s.luminance)
+  return (s.population * 0.3 + (s.backgroundPopulation ?? s.population) * 0.4) * (0.3 + 0.7 * s.saturation) * (0.5 + 0.5 * darkness)
 }
 
 function hueDelta(a: number, b: number): number {
@@ -122,54 +173,116 @@ function richSurface(hex: string): string {
   return `#${toHex(hueToRgb(p, q, h + 1 / 3))}${toHex(hueToRgb(p, q, h))}${toHex(hueToRgb(p, q, h - 1 / 3))}`.toUpperCase()
 }
 
-export function mapSwatchesToPalette(swatches: Swatch[], options: RoleOptions = {}): RoleResult {
+// A very light, low-saturation tint of a brand hue — used for the grid surface so
+// it reads as a faint wash behind white cards, never a saturated colour fill.
+function lightTint(hex: string): string {
+  let out = lighten(hex, 0.9)
+  // Guarantee it is genuinely light (passes as a near-white surface).
+  for (let i = 0; i < 4 && relativeLuminanceHex(out) < MIN_GRID_BG_LUMINANCE; i += 1) {
+    out = lighten(out, 0.4)
+  }
+  return out
+}
+
+function ensureBorderVisible(candidate: string, gridBg: string, fallback: string): string {
+  if (contrastRatio(candidate, gridBg) >= MIN_GRID_BORDER_CONTRAST) return candidate
+  const adjusted = ensureContrast(candidate, gridBg, MIN_GRID_BORDER_CONTRAST)
+  if (contrastRatio(adjusted, gridBg) >= MIN_GRID_BORDER_CONTRAST) return adjusted
+  return fallback
+}
+
+function ensureAccentContrast(candidate: string, background: string, fallback: string, minRatio: number): string {
+  if (contrastRatio(candidate, background) >= minRatio) return candidate
+  const adjusted = ensureContrast(candidate, background, minRatio)
+  if (contrastRatio(adjusted, background) >= minRatio) return adjusted
+  return contrastRatio(fallback, background) >= minRatio ? fallback : readableText(background)
+}
+
+/**
+ * Engine v2 role selection with a full decision report. `mapSwatchesToPalette`
+ * is the thin back-compat wrapper that drops the report.
+ */
+export function selectPaletteRoles(swatches: Swatch[], options: RoleOptions = {}): RoleSelection {
   const warnings: string[] = []
   const variant = Math.max(0, Math.floor(options.variant ?? 0))
   const vivid = swatches.filter(isVivid)
+  const extracted = swatches.map((s) => s.hex)
 
   if (swatches.length === 0) {
+    const palette = { ...DEFAULT_RETAIL_PALETTE }
     return {
-      palette: { ...DEFAULT_RETAIL_PALETTE },
+      palette,
       warnings: ["no-pixels-extracted"],
       confidence_score: 0,
+      report: emptyReport(palette),
     }
   }
 
-  // primary: the strongest large-area/edge vivid colour, else the most
-  // prominent colour. This intentionally favours hero background zones over
-  // tiny centered product-label colors.
+  // primary: the strongest large-area/edge vivid colour, else the most prominent
+  // colour. Favours hero background zones over tiny centered product labels.
   let primary: Swatch | undefined = [...vivid].sort((a, b) => backgroundScore(b) - backgroundScore(a))[0]
+  let primaryReason = "strongest saturated background colour"
   if (!primary) {
     primary = swatches[0]
+    primaryReason = "no vivid colour — fell back to the most prominent swatch"
     warnings.push("low-saturation-hero")
   }
   const primaryHex = primary.hex
 
-  // accent: next vivid colour whose hue is clearly different from primary.
+  // support: the secondary distinct deep colour. Kept for the report and used as
+  // an alternative border colour — but the SURFACES (footer/grid/border) are
+  // driven by the dominant `primary` so a purple hero yields purple surfaces, not
+  // a surface tinted by a small red basket/product accent.
+  const supportCandidates = vivid
+    .filter((s) => s.hex !== primaryHex)
+    .sort((a, b) => supportScore(b) - supportScore(a))
+  const support = supportCandidates[0] ?? primary
+  const supportHex = support.hex
+  const supportReason = supportCandidates[0]
+    ? "strongest deep/saturated colour after primary"
+    : "single dominant hue — support mirrors primary"
+
+  // accent: a vivid colour with a clearly different hue from primary (bright pop).
   const accentCandidates = vivid
     .filter((s) => s.hex !== primaryHex && hueDelta(s.hue, primary!.hue) >= MIN_ACCENT_HUE_DELTA)
     .sort((a, b) => accentScore(b) - accentScore(a))
   let accentHex: string
+  let accentReason: string
   if (accentCandidates.length > 0) {
     accentHex = accentCandidates[variant % accentCandidates.length].hex
+    accentReason = `brightest off-hue accent (variant ${variant % accentCandidates.length})`
   } else {
-    // Derive a lightened accent from primary so the palette still belongs to
-    // the hero instead of falling back to app-wide red/yellow.
     accentHex = lighten(primaryHex, 0.55)
+    accentReason = "no distinct accent — lightened primary"
     warnings.push("accent-derived")
   }
 
-  // Badge colours come from the hero where possible. Red is allowed when the
-  // hero actually contains a red sale family, but is no longer universal.
+  // Badge colours: a real hero red/green wins; otherwise the retail fallbacks.
   const redFamily = vivid.find((s) => inHueRange(s, 340, 18) && s.saturation >= 0.4)
   const greenFamily = vivid.find((s) => inHueRange(s, 95, 160) && s.saturation >= 0.3)
-  const price_badge_color = redFamily?.hex ?? (contrastRatio(readableText(accentHex), accentHex) >= 4.5 ? accentHex : primaryHex)
-  const discount_badge_bg = greenFamily?.hex ?? primaryHex
+  const price_badge_color = redFamily?.hex ?? DEFAULT_PRICE_BADGE_COLOR
+  const discount_badge_bg = greenFamily?.hex ?? DEFAULT_OFFER_BADGE_COLOR
+  const priceReason = redFamily ? "hero red sale colour" : "no hero red — #C61515 price fallback"
+  const offerReason = greenFamily ? "hero green colour" : "no hero green — green offer default"
 
-  const surfaceHex = richSurface(primaryHex)
-  const footer_bg = ensureDarkEnough(surfaceHex)
+  // footer_bg: the dominant hero colour, darkened until it reads as a strong brand
+  // surface. This is what makes a purple/violet hero get a purple footer instead
+  // of an unrelated family red.
+  const footer_bg = ensureDarkEnough(richSurface(primaryHex))
+  const footerReason = "darkened dominant hero colour"
   const footer_text_color = ensureContrast("#FFFFFF", footer_bg, 4.5)
-  const grid_bg = surfaceHex
+
+  // grid_bg: a very light tint of the dominant hue (a faint wash, not a fill).
+  const grid_bg = lightTint(primaryHex)
+
+  // grid_border: the dominant colour kept visible on the light grid; falls back to
+  // the secondary support colour, then the accent, if contrast is insufficient.
+  const grid_border_color = ensureBorderVisible(primaryHex, grid_bg, ensureBorderVisible(supportHex, grid_bg, accentHex))
+  const borderReason = grid_border_color === primaryHex ? "dominant primary colour" : "primary adjusted/replaced for grid contrast"
+
+  // footer_accent: the brightest accent, made legible against the footer.
+  const footer_accent_color = ensureAccentContrast(accentHex, footer_bg, footer_text_color, 3)
+
   const card_bg = "#FFFFFF"
 
   const palette: TemplateStyle = {
@@ -178,13 +291,13 @@ export function mapSwatchesToPalette(swatches: Swatch[], options: RoleOptions = 
     price_badge_color,
     discount_badge_bg,
     date_badge_color: accentHex,
-    grid_border_color: accentHex,
+    grid_border_color,
     grid_bg,
     product_area_background_color: grid_bg,
     card_bg,
     footer_bg,
     footer_text_color,
-    footer_accent_color: accentHex,
+    footer_accent_color,
   }
 
   // Confidence: distinct vivid colours + how much of the image the top swatches
@@ -197,5 +310,51 @@ export function mapSwatchesToPalette(swatches: Swatch[], options: RoleOptions = 
   if (vivid.length <= 1) warnings.push("low-color-variety")
   confidence = Math.max(0, Math.min(1, Number(confidence.toFixed(3))))
 
-  return { palette, warnings, confidence_score: confidence }
+  const report: PaletteRoleReport = {
+    extracted,
+    vivid: vivid.map((s) => s.hex),
+    roles: {
+      primary: { hex: primaryHex, reason: primaryReason },
+      support: { hex: supportHex, reason: supportReason },
+      accent: { hex: accentHex, reason: accentReason },
+      footer_bg: { hex: footer_bg, reason: footerReason },
+      footer_text: { hex: footer_text_color, reason: "auto-contrast against footer_bg (>=4.5)" },
+      footer_accent: { hex: footer_accent_color, reason: "brightest accent, contrast-safe on footer" },
+      grid_border: { hex: grid_border_color, reason: borderReason },
+      grid_bg: { hex: grid_bg, reason: "very light tint of the support hue" },
+      price_badge: { hex: price_badge_color, reason: priceReason },
+      offer_badge: { hex: discount_badge_bg, reason: offerReason },
+      date_badge: { hex: accentHex, reason: "accent/highlight colour" },
+      card_bg: { hex: card_bg, reason: "always white unless explicitly overridden" },
+    },
+  }
+
+  return { palette, warnings, confidence_score: confidence, report }
+}
+
+function emptyReport(palette: TemplateStyle): PaletteRoleReport {
+  const decision = (hex: string, reason: string): RoleDecision => ({ hex, reason })
+  return {
+    extracted: [],
+    vivid: [],
+    roles: {
+      primary: decision(palette.primary_color, "no pixels — retail default"),
+      support: decision(palette.footer_bg, "no pixels — retail default"),
+      accent: decision(palette.accent_color, "no pixels — retail default"),
+      footer_bg: decision(palette.footer_bg, "no pixels — retail default"),
+      footer_text: decision(palette.footer_text_color, "no pixels — retail default"),
+      footer_accent: decision(palette.footer_accent_color, "no pixels — retail default"),
+      grid_border: decision(palette.grid_border_color, "no pixels — retail default"),
+      grid_bg: decision(palette.grid_bg, "no pixels — retail default"),
+      price_badge: decision(palette.price_badge_color, "no pixels — #C61515 fallback"),
+      offer_badge: decision(palette.discount_badge_bg, "no pixels — green default"),
+      date_badge: decision(palette.accent_color, "no pixels — retail default"),
+      card_bg: decision(palette.card_bg, "always white"),
+    },
+  }
+}
+
+export function mapSwatchesToPalette(swatches: Swatch[], options: RoleOptions = {}): RoleResult {
+  const { palette, warnings, confidence_score } = selectPaletteRoles(swatches, options)
+  return { palette, warnings, confidence_score }
 }

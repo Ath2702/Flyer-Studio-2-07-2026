@@ -20,6 +20,19 @@ const nextConfig = {
     "localhost",
     "127.0.0.1"
   ],
+  async headers() {
+    return [
+      {
+        source: "/templates/hero/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

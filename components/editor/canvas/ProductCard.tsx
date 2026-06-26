@@ -24,6 +24,8 @@ interface ProductCardProps {
   discountBadgeBg?: string
   borderColor?: string
   cardBackground: string
+  productNameBackground?: string | null
+  productNameTextColor?: string
   cardTransparent?: boolean
   cardRadius: number
   imageScale: number
@@ -93,6 +95,8 @@ function ProductCardComponent({
   discountBadgeBg = "#15803D",
   borderColor = "rgba(4, 120, 87, 0.2)",
   cardBackground,
+  productNameBackground,
+  productNameTextColor = "#111827",
   cardTransparent = false,
   cardRadius,
   imageScale,
@@ -161,9 +165,16 @@ function ProductCardComponent({
   const badgeScale = (1 + offerBadgeSize / 100) * variant.badge
   const nameFontSize = Math.max(10, 12 * (1 + productNameFontSize / 100) * variant.name)
   const effectiveImageScale = Number.isFinite(imageScale) && imageScale > 0 ? imageScale : 1
-  const imageTransform = `translate(${imageOffsetX}%, ${imageOffsetY}%) scale(${effectiveImageScale})`
+  // Pan the product image with object-position (not translate): with object-contain
+  // this slides the image within the card and never clips it down to nothing, so
+  // moving it "down" stays visible instead of being cropped by the overflow box.
+  // Zoom stays on transform: scale. Offsets are percentages (0 = centred).
+  const clampOffset = (value: number) => Math.min(50, Math.max(-50, Number.isFinite(value) ? value : 0))
+  const imageObjectPosition = `${50 + clampOffset(imageOffsetX)}% ${50 + clampOffset(imageOffsetY)}%`
+  const imageTransform = `scale(${effectiveImageScale})`
   const compact = resolvedStyle === "minimal"
   const cardBg = cardTransparent ? "transparent" : cardBackground
+  const nameStripBg = productNameBackground?.trim() ? productNameBackground : "transparent"
   const NAME_STRIP_HEIGHT = 44 // px; reserved at bottom of card so image area never shrinks when price toggles
   const priceStackTop = PRICE_STACK_TOP_BY_VARIANT[sizeVariant] ?? PRICE_STACK_TOP_BY_VARIANT.medium
   const showNameStrip = showName && Boolean(name)
@@ -307,7 +318,7 @@ function ProductCardComponent({
           alt={name}
           fallbackName={name}
           className="h-full max-h-full w-full max-w-full object-contain transition-transform"
-          style={{ transform: imageTransform }}
+          style={{ transform: imageTransform, objectPosition: imageObjectPosition }}
         />
       </div>
 
@@ -322,12 +333,12 @@ function ProductCardComponent({
       {showNameStrip ? (
         <div
           className="absolute inset-x-0 bottom-0 z-20 grid place-items-center px-1.5 py-1 text-center"
-          style={{ borderTop: "1px solid rgba(0,0,0,0.08)", minHeight: NAME_STRIP_HEIGHT, background: cardBg }}
+          style={{ borderTop: "1px solid rgba(0,0,0,0.08)", minHeight: NAME_STRIP_HEIGHT, background: nameStripBg }}
         >
           <div
             data-testid="product-name"
             className="line-clamp-2 font-extrabold"
-            style={{ fontSize: nameFontSize, lineHeight: 1.1, maxHeight: 36, overflow: "hidden" }}
+            style={{ fontSize: nameFontSize, lineHeight: 1.1, maxHeight: 36, overflow: "hidden", color: productNameTextColor }}
           >
             {name}
           </div>
@@ -353,6 +364,8 @@ function areProductCardPropsEqual(prev: ProductCardProps, next: ProductCardProps
     prev.discountBadgeBg === next.discountBadgeBg &&
     prev.borderColor === next.borderColor &&
     prev.cardBackground === next.cardBackground &&
+    prev.productNameBackground === next.productNameBackground &&
+    prev.productNameTextColor === next.productNameTextColor &&
     prev.cardTransparent === next.cardTransparent &&
     prev.cardRadius === next.cardRadius &&
     prev.imageScale === next.imageScale &&

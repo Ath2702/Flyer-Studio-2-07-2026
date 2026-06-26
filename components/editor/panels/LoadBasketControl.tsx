@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { getRecentBasket, rememberRecentBasket } from "@/lib/basket-storage"
+import { buildQueryCacheKey, cachedQuery } from "@/lib/client/query-cache"
 import type { BasketItem, BasketSummary, BasketWithItems } from "@/lib/baskets"
 import { useEditorStore } from "@/lib/editor-store"
 import { makeDefaultProductState } from "@/lib/flyer"
@@ -56,28 +57,28 @@ export function LoadBasketControl() {
   useEffect(() => {
     if (!open || baskets.length > 0) return
     setLoading(true)
-    fetch("/api/baskets")
-      .then(async (response) => {
-        if (!response.ok) {
-          setBaskets([])
-          return
-        }
-        const data = await response.json()
-        setBaskets(data.baskets ?? [])
-      })
+    cachedQuery(buildQueryCacheKey({ route: "/api/baskets", storeId: "current" }), async () => {
+      const response = await fetch("/api/baskets")
+      if (!response.ok) return []
+      const data = await response.json()
+      return (data.baskets ?? []) as BasketSummary[]
+    })
+      .then(setBaskets)
       .finally(() => setLoading(false))
   }, [open, baskets.length])
 
   async function loadBasket(summary: BasketSummary) {
     setLoadingId(summary.id)
     try {
-      const response = await fetch(`/api/baskets/${summary.id}`)
-      if (!response.ok) {
-        toast.error("Could not load basket")
-        return
-      }
-      const data = await response.json()
-      const basket = data.basket as BasketWithItems
+      const basket = await cachedQuery(
+        buildQueryCacheKey({ route: `/api/baskets/${summary.id}`, storeId: "current" }),
+        async () => {
+          const response = await fetch(`/api/baskets/${summary.id}`)
+          if (!response.ok) throw new Error("Could not load basket")
+          const data = await response.json()
+          return data.basket as BasketWithItems
+        }
+      )
       const items = basket.items ?? []
       if (items.length === 0) {
         toast.error("Basket is empty")
@@ -101,6 +102,8 @@ export function LoadBasketControl() {
       rememberRecentBasket(basket)
       toast.success(`Loaded ${products.length} products from "${summary.name}"`)
       setOpen(false)
+    } catch {
+      toast.error("Could not load basket")
     } finally {
       setLoadingId(null)
     }

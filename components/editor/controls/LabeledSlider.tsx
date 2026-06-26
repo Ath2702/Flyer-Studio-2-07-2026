@@ -18,6 +18,10 @@ interface LabeledSliderProps {
   resetTestId?: string
   onReset?: () => void
   onChange: (value: number) => void
+  // Optional live-preview channel for buttery dragging. When provided, dragging
+  // streams values through onPreview (no undo history) and onChange is called once
+  // on release to commit a single clean history entry.
+  onPreview?: (value: number) => void
 }
 
 function firstValue(value: number | readonly number[]) {
@@ -42,21 +46,41 @@ export function LabeledSlider({
   resetTestId,
   onReset,
   onChange,
+  onPreview,
 }: LabeledSliderProps) {
   const [displayValue, setDisplayValue] = useState(value)
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const rafRef = useRef<number | null>(null)
+  const latestRef = useRef(value)
+  const interactingRef = useRef(false)
 
   useEffect(() => {
-    setDisplayValue(value)
+    if (!interactingRef.current) setDisplayValue(value)
+    latestRef.current = value
   }, [value])
 
   useEffect(() => () => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
   }, [])
 
+  // Drag path: when an onPreview channel exists, stream rAF-coalesced previews
+  // (no history) and defer the committed onChange to onValueCommitted/keyboard.
   function handleChange(nextValue: number) {
     if (disabled) return
     setDisplayValue(nextValue)
+    latestRef.current = nextValue
+
+    if (onPreview) {
+      interactingRef.current = true
+      if (rafRef.current !== null) return
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null
+        onPreview(latestRef.current)
+      })
+      return
+    }
+
     if (deferMs <= 0) {
       onChange(nextValue)
       return
@@ -69,12 +93,29 @@ export function LabeledSlider({
     }, deferMs)
   }
 
+  function commit(nextValue: number) {
+    if (disabled) return
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+    }
+    interactingRef.current = false
+    setDisplayValue(nextValue)
+    latestRef.current = nextValue
+    onChange(nextValue)
+  }
+
   function handleReset() {
     if (disabled || !onReset) return
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current)
       timeoutRef.current = null
     }
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+    }
+    interactingRef.current = false
     setDisplayValue(resetValue)
     onReset()
   }
@@ -84,16 +125,16 @@ export function LabeledSlider({
     const stepValue = step || 1
     if (event.key === "ArrowRight" || event.key === "ArrowUp") {
       event.preventDefault()
-      handleChange(clamp(displayValue + stepValue, min, max))
+      commit(clamp(displayValue + stepValue, min, max))
     } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
       event.preventDefault()
-      handleChange(clamp(displayValue - stepValue, min, max))
+      commit(clamp(displayValue - stepValue, min, max))
     } else if (event.key === "Home") {
       event.preventDefault()
-      handleChange(min)
+      commit(min)
     } else if (event.key === "End") {
       event.preventDefault()
-      handleChange(max)
+      commit(max)
     }
   }
 
@@ -130,8 +171,10 @@ export function LabeledSlider({
         value={[displayValue]}
         disabled={disabled}
         tabIndex={disabled ? -1 : 0}
+        centerMarkPercent={min < resetValue && resetValue < max ? ((resetValue - min) / (max - min)) * 100 : undefined}
         onKeyDown={handleKeyDown}
         onValueChange={(next) => handleChange(firstValue(next))}
+        onValueCommitted={onPreview ? (next) => commit(firstValue(next)) : undefined}
       />
     </label>
   )

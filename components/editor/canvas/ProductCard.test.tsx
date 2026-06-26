@@ -121,4 +121,58 @@ describe("ProductCard pricing display", () => {
     expect(screen.getByTestId("price").parentElement).toHaveStyle({ background: "#EA580C" })
     expect(screen.getByTestId("offer-badge")).toHaveStyle({ background: "#166534" })
   })
+
+  it("uses a separate product name background without changing the card surface", () => {
+    render(
+      <ProductCard
+        {...baseProps}
+        cardBackground="#F8FAFC"
+        productNameBackground="#FEF3C7"
+        productNameTextColor="#123456"
+        testId="product-card"
+      />
+    )
+
+    expect(screen.getByTestId("product-card")).toHaveStyle({ background: "#F8FAFC" })
+    expect(screen.getByTestId("product-name").parentElement).toHaveStyle({ background: "#FEF3C7" })
+    expect(screen.getByTestId("product-name")).toHaveStyle({ color: "#123456" })
+    expect(screen.getByTestId("price").parentElement).not.toHaveStyle({ background: "#FEF3C7" })
+  })
+
+  it("keeps the name strip transparent when only the card background changes", () => {
+    render(<ProductCard {...baseProps} cardBackground="#60A5FA" testId="product-card" />)
+
+    expect(screen.getByTestId("product-card")).toHaveStyle({ background: "#60A5FA" })
+    expect(screen.getByTestId("product-name").parentElement).toHaveStyle({ background: "transparent" })
+  })
+})
+
+describe("ProductCard product image position", () => {
+  it("pans the image with object-position (down) instead of a clipping translate", () => {
+    render(<ProductCard {...baseProps} imageOffsetX={0} imageOffsetY={20} imageScale={1} />)
+
+    const img = screen.getByAltText("Tata Tea") as HTMLImageElement
+    // Down = larger Y object-position (50% + 20%), not a transform translate that clips.
+    expect(img.style.objectPosition).toBe("50% 70%")
+    expect(img.style.transform).toBe("scale(1)")
+    expect(img.style.transform).not.toContain("translate")
+  })
+
+  it("moves left/up with negative offsets and clamps within bounds", () => {
+    render(<ProductCard {...baseProps} imageOffsetX={-20} imageOffsetY={-999} imageScale={1} />)
+
+    const img = screen.getByAltText("Tata Tea") as HTMLImageElement
+    // -999 clamps to -50 → 0% (top); -20 → 30% (left of centre).
+    expect(img.style.objectPosition).toBe("30% 0%")
+  })
+
+  it("keeps price, MRP, save badge and name unaffected by image position", () => {
+    render(<ProductCard {...baseProps} imageOffsetX={20} imageOffsetY={20} />)
+
+    expect(screen.getByText("MRP")).toBeInTheDocument()
+    expect(screen.getByText("₹123")).toBeInTheDocument()
+    expect(screen.getByText("₹113")).toBeInTheDocument()
+    expect(screen.getByText("SAVE")).toBeInTheDocument()
+    expect(screen.getByTestId("product-name")).toHaveTextContent("Tata Tea")
+  })
 })

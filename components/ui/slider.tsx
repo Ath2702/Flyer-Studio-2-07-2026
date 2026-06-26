@@ -8,8 +8,9 @@ function Slider({
   value,
   min = 0,
   max = 100,
+  centerMarkPercent,
   ...props
-}: SliderPrimitive.Root.Props) {
+}: SliderPrimitive.Root.Props & { centerMarkPercent?: number }) {
   const _values = Array.isArray(value)
     ? value
     : Array.isArray(defaultValue)
@@ -41,6 +42,12 @@ function Slider({
             data-slot="slider-range"
             className="absolute inset-y-0 left-0 h-full rounded-full bg-primary select-none"
           />
+          {typeof centerMarkPercent === "number" ? (
+            <div
+              className="absolute inset-y-0 w-0.5 bg-slate-400 dark:bg-slate-500 z-10"
+              style={{ left: `${centerMarkPercent}%`, transform: "translateX(-50%)" }}
+            />
+          ) : null}
         </SliderPrimitive.Track>
         {Array.from({ length: _values.length }, (_, index) => (
           <SliderPrimitive.Thumb

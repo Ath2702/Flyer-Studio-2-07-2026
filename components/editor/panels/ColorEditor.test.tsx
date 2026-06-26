@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react"
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ColorEditor } from "@/components/editor/panels/ColorEditor"
 import { useEditorStore } from "@/lib/editor-store"
 import { normalizePricingSettings } from "@/lib/discount"
+import { sampleProducts } from "@/lib/sample-data"
 import { sampleTemplates } from "@/lib/sample-templates"
 import type { FlyerZones } from "@/lib/types"
 
@@ -15,20 +16,50 @@ function cloneZones(): FlyerZones {
   return zones
 }
 
+function commitSwatch(label: string, value: string) {
+  const swatch = screen.getByLabelText(`${label} swatch`)
+  fireEvent.pointerDown(swatch)
+  fireEvent.change(swatch, { target: { value } })
+  fireEvent.pointerUp(swatch)
+}
+
+function mockAnimationFrame() {
+  const callbacks: FrameRequestCallback[] = []
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    callbacks.push(callback)
+    return callbacks.length
+  })
+  vi.stubGlobal("cancelAnimationFrame", vi.fn())
+
+  return () => {
+    const pending = callbacks.splice(0)
+    pending.forEach((callback) => callback(0))
+  }
+}
+
 describe("ColorEditor", () => {
   beforeEach(() => {
+    localStorage.clear()
     useEditorStore.getState().init("color-editor-test", cloneZones())
+    useEditorStore.getState().setProducts([])
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it("updates pricing settings and legacy grid aliases for badge colors", () => {
     render(<ColorEditor />)
 
-    fireEvent.change(screen.getByLabelText("Price badge color swatch"), { target: { value: "#123456" } })
-    fireEvent.change(screen.getByLabelText("Discount badge color swatch"), { target: { value: "#234567" } })
-    fireEvent.change(screen.getByLabelText("MRP badge color swatch"), { target: { value: "#345678" } })
+    commitSwatch("Price badge color", "#123456")
+    commitSwatch("Sale price text color", "#FAFAFA")
+    commitSwatch("Discount badge color", "#234567")
+    commitSwatch("MRP badge color", "#345678")
 
     const zones = useEditorStore.getState().zones
     expect(zones?.pricing_settings?.price_badge_color).toBe("#123456")
+    expect(zones?.pricing_settings?.price_text_color).toBe("#FAFAFA")
     expect(zones?.pricing_settings?.offer_badge_color).toBe("#234567")
     expect(zones?.pricing_settings?.mrp_badge_color).toBe("#345678")
     expect(zones?.productGrid.priceBadgeColor).toBe("#123456")
@@ -36,19 +67,122 @@ describe("ColorEditor", () => {
     expect(zones?.productGrid.cardBackground).not.toBe("#345678")
   })
 
-  it("updates product area, all-card, grid border, and footer colors", () => {
+  it("updates product area, all-card, and footer colors without exposing divider controls", () => {
     render(<ColorEditor />)
 
-    fireEvent.change(screen.getByLabelText("Product area background color swatch"), { target: { value: "#ECFDF5" } })
-    fireEvent.change(screen.getByLabelText("Card background (applies to all) swatch"), { target: { value: "#FFF7ED" } })
-    fireEvent.change(screen.getByLabelText("Grid border color swatch"), { target: { value: "#5EEAD4" } })
-    fireEvent.change(screen.getByLabelText("Footer background color swatch"), { target: { value: "#134E4A" } })
+    commitSwatch("Product area background color", "#ECFDF5")
+    commitSwatch("Product card background color", "#FFF7ED")
+    commitSwatch("Footer background color", "#134E4A")
 
     const zones = useEditorStore.getState().zones
     expect(zones?.productGrid.productAreaBackground).toBe("#ECFDF5")
     expect(zones?.productGrid.globalCardBackground).toBe("#FFF7ED")
-    expect(zones?.productGrid.gridBorderColor).toBe("#5EEAD4")
     expect(zones?.footer.backgroundColor).toBe("#134E4A")
+    expect(screen.queryByLabelText("Product card border/divider color swatch")).toBeNull()
+  })
+
+  it("updates product card and product name backgrounds independently", () => {
+    useEditorStore.getState().setProducts(sampleProducts.slice(0, 2))
+    render(<ColorEditor />)
+
+    commitSwatch("Product card background color", "#FFF7ED")
+    commitSwatch("Product name background color", "#FEF3C7")
+
+    const zones = useEditorStore.getState().zones
+    expect(zones?.productGrid.globalCardBackground).toBe("#FFF7ED")
+    expect(zones?.productGrid.cardBackground).toBe("#FFF7ED")
+    expect(zones?.productGrid.productNameBackground).toBe("#FEF3C7")
+  })
+
+  it("organizes color editing into Flyer Palette, Product Text, Price & Badge, and Reset sections", () => {
+    useEditorStore.getState().setProducts(sampleProducts.slice(0, 2))
+    render(<ColorEditor />)
+
+    // Section ownership: all global color controls live in the Colors module.
+    expect(screen.getByTestId("flyer-palette-section")).toBeInTheDocument()
+    expect(screen.getByTestId("product-text-colors-section")).toBeInTheDocument()
+    expect(screen.getByTestId("price-badge-colors-section")).toBeInTheDocument()
+    expect(screen.getByTestId("color-reset-section")).toBeInTheDocument()
+    // Grid background, card background, footer + price/badge controls are all present.
+    expect(screen.getByLabelText("Product area background color swatch")).toBeInTheDocument()
+    expect(screen.getByLabelText("Product card background color swatch")).toBeInTheDocument()
+    expect(screen.getByText("Changes the full background of every product card.")).toBeInTheDocument()
+    expect(screen.getByLabelText("Footer background color swatch")).toBeInTheDocument()
+    expect(screen.queryByLabelText("Product card border/divider color swatch")).toBeNull()
+    expect(screen.getByLabelText("Product name text color swatch")).toBeInTheDocument()
+    expect(screen.getByLabelText("Product name background color swatch")).toBeInTheDocument()
+    expect(screen.getByText("Changes only the background behind product names.")).toBeInTheDocument()
+    expect(screen.getByLabelText("Price badge color swatch")).toBeInTheDocument()
+    expect(screen.getByLabelText("Sale price text color swatch")).toBeInTheDocument()
+    expect(screen.getByLabelText("Discount badge color swatch")).toBeInTheDocument()
+    // The Card role gets its own palette chip.
+    expect(screen.getByTestId("palette-chip-card")).toBeInTheDocument()
+  })
+
+  it("disables product name background editing when no basket is loaded", () => {
+    const emptyZones = cloneZones()
+    emptyZones.productGrid.productIds = []
+    emptyZones.productGrid.productCount = 0
+    useEditorStore.getState().init("color-editor-empty-basket-test", emptyZones)
+    useEditorStore.getState().setProducts([])
+
+    render(<ColorEditor />)
+
+    expect(screen.getByText("Load a basket to preview product name background.")).toBeInTheDocument()
+    expect(screen.getByLabelText("Product name background color swatch")).toBeDisabled()
+    expect(screen.getByLabelText("Product name background color hex")).toBeDisabled()
+  })
+
+  it("resets product area background to the resolved palette background", () => {
+    const tinted = cloneZones()
+    tinted.style_json = {
+      palette_custom: {
+        gridBackground: "#452ACB",
+      },
+    }
+    tinted.productGrid.productAreaBackground = "#ECFDF5"
+    useEditorStore.getState().init("color-editor-reset-product-area-test", tinted)
+
+    render(<ColorEditor />)
+    fireEvent.click(screen.getByTestId("reset-product-area-background"))
+
+    expect(useEditorStore.getState().zones?.productGrid.productAreaBackground).toBe("#452ACB")
+  })
+
+  it("resets card backgrounds to white without touching other colors", () => {
+    const tinted = cloneZones()
+    tinted.productGrid.cardBackground = "#D1FAE5"
+    tinted.productGrid.globalCardBackground = "#D1FAE5"
+    tinted.productGrid.productNameBackground = "#FEF3C7"
+    tinted.footer.backgroundColor = "#134E4A"
+    useEditorStore.getState().init("color-editor-reset-card-test", tinted)
+
+    render(<ColorEditor />)
+    fireEvent.click(screen.getByTestId("reset-card-backgrounds-white"))
+
+    const zones = useEditorStore.getState().zones
+    expect(zones?.productGrid.globalCardBackground).toBe("#FFFFFF")
+    expect(zones?.productGrid.cardBackground).toBe("#FFFFFF")
+    expect(zones?.productGrid.productNameBackground).toBe("#FEF3C7")
+    // Untouched: footer keeps its explicit color.
+    expect(zones?.footer.backgroundColor).toBe("#134E4A")
+  })
+
+  it("resets product name backgrounds without touching card backgrounds", () => {
+    const tinted = cloneZones()
+    tinted.productGrid.cardBackground = "#D1FAE5"
+    tinted.productGrid.globalCardBackground = "#D1FAE5"
+    tinted.productGrid.productNameBackground = "#FEF3C7"
+    useEditorStore.getState().init("color-editor-reset-name-background-test", tinted)
+    useEditorStore.getState().setProducts(sampleProducts.slice(0, 2))
+
+    render(<ColorEditor />)
+    fireEvent.click(screen.getByTestId("reset-product-name-backgrounds"))
+
+    const zones = useEditorStore.getState().zones
+    expect(zones?.productGrid.productNameBackground).toBeUndefined()
+    expect(zones?.productGrid.globalCardBackground).toBe("#D1FAE5")
+    expect(zones?.productGrid.cardBackground).toBe("#D1FAE5")
   })
 
   it("updates the visible global card background when editing AI flyer product card color", () => {
@@ -60,7 +194,7 @@ describe("ColorEditor", () => {
 
     render(<ColorEditor />)
 
-    fireEvent.change(screen.getByLabelText("Product card background color swatch"), { target: { value: "#ECFDF5" } })
+    commitSwatch("Product card background color", "#ECFDF5")
 
     const zones = useEditorStore.getState().zones
     expect(zones?.productGrid.cardBackground).toBe("#ECFDF5")
@@ -74,5 +208,29 @@ describe("ColorEditor", () => {
     expect(screen.getByTestId("palette-chip-footer")).toBeInTheDocument()
     expect(screen.getByTestId("palette-chip-price-badge")).toBeInTheDocument()
     expect(screen.getByTestId("palette-chip-date-badge")).toBeInTheDocument()
+  })
+
+  it("previews fast swatch input without committing every drag tick", () => {
+    const flushAnimationFrame = mockAnimationFrame()
+    const storageSpy = vi.spyOn(Storage.prototype, "setItem")
+    render(<ColorEditor />)
+
+    const swatch = screen.getByLabelText("Price badge color swatch")
+    fireEvent.pointerDown(swatch)
+    fireEvent.change(swatch, { target: { value: "#111111" } })
+    fireEvent.change(swatch, { target: { value: "#222222" } })
+    fireEvent.change(swatch, { target: { value: "#333333" } })
+
+    const zoneWritesBeforeRelease = storageSpy.mock.calls.filter(([key]) => key === "shelfsnap_flyer_zones_v1:color-editor-test")
+    expect(zoneWritesBeforeRelease).toHaveLength(0)
+
+    flushAnimationFrame()
+    expect(useEditorStore.getState().zones?.pricing_settings?.price_badge_color).toBe("#333333")
+    expect(useEditorStore.getState().zones?.productGrid.priceBadgeColor).toBe("#333333")
+
+    fireEvent.pointerUp(swatch)
+
+    const zoneWritesAfterRelease = storageSpy.mock.calls.filter(([key]) => key === "shelfsnap_flyer_zones_v1:color-editor-test")
+    expect(zoneWritesAfterRelease).toHaveLength(1)
   })
 })

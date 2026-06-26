@@ -30,6 +30,7 @@ export interface PricingSettings {
   mrp_position: "inside_price_strip" | "above_price" | "left_block"
   offer_badge_position: "top-right" | "beside_price" | "bottom-right"
   price_badge_color: string
+  price_text_color?: string
   mrp_badge_color: string
   offer_badge_color: string
   lock_price_positions: boolean
@@ -83,6 +84,8 @@ export interface TemplateStyle {
   card_bg: string
   product_card_background_color?: string
   card_background_color?: string
+  product_name_background_color?: string
+  product_name_text_color?: string
   footer_bg: string
   footer_background_color?: string
   footer_text_color: string
@@ -191,10 +194,16 @@ export interface FlyerZones {
     productAreaBackground: string
     cardBackground: string
     globalCardBackground?: string
+    productNameBackground?: string
+    productNameTextColor?: string
     cardSpacing: number
     cardRadius: number
     cardHeightScale?: number
     imageScale: number
+    product_image_position?: {
+      x: number
+      y: number
+    }
     showProductName: boolean
     showMRP: boolean
     showDiscount: boolean

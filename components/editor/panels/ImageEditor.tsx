@@ -11,7 +11,6 @@ import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
 
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { readHeroFileDimensions } from "@/lib/hero-image/read-hero-file-dimensions"
 import { validateHeroAsset, type HeroAssetValidationResult } from "@/lib/hero-image/validate-hero-asset"
 import { saveLocalImage, useLocalImages } from "@/lib/image-storage"
@@ -167,22 +166,22 @@ export function ImageEditor() {
   }
 
   return (
-    <div data-editor-panel="images" data-testid="panel-images" className="grid gap-4 p-4">
+    <div data-editor-panel="images" data-testid="panel-images" className="grid gap-6 p-5">
       <header>
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Images</div>
-        <h2 className="mt-1 text-lg font-bold">{selectedElement.type === "hero" ? "Hero background" : "Image assets"}</h2>
+        <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Images</div>
+        <h2 className="mt-1 text-xl font-bold tracking-tight text-zinc-900 dark:text-white">{selectedElement.type === "hero" ? "Hero background" : "Image assets"}</h2>
       </header>
-      <Card className="gap-4 rounded-lg p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Your Store Logo</div>
+      <div className="grid gap-5 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
+        <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Your Store Logo</div>
         <div className="flex items-center gap-3">
           <LogoBadge logo_url={profile.logo_url} variant="footer" size="small" show_placeholder />
-          <div className="grid min-w-0 flex-1 gap-2">
-            <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90">
+          <div className="grid min-w-0 flex-1 gap-2.5">
+            <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg bg-white px-4 text-[13px] font-bold text-slate-900 shadow-sm ring-1 ring-slate-200 transition-all hover:bg-slate-50 hover:shadow-md dark:bg-zinc-100 dark:shadow-[0_0_15px_rgba(255,255,255,0.1)] dark:ring-0 dark:hover:bg-white dark:hover:shadow-[0_0_20px_rgba(255,255,255,0.2)]">
               <Upload className="size-4" /> Upload/Replace Logo
               <input type="file" accept="image/*" className="hidden" onChange={(event) => void uploadLogo(event)} />
             </label>
-            <Button type="button" variant="outline" size="sm" onClick={removeLogo} disabled={!profile.logo_url}>
-              <Trash2 /> Remove Logo
+            <Button type="button" variant="ghost" size="sm" className="rounded-lg border border-zinc-200/60 bg-white text-[13px] text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:border-0 dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white" onClick={removeLogo} disabled={!profile.logo_url}>
+              <Trash2 className="mr-1.5 size-4" /> Remove Logo
             </Button>
           </div>
         </div>
@@ -224,16 +223,16 @@ export function ImageEditor() {
           ]}
           onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, logo_size: value, logoSize: value } }))}
         />
-      </Card>
-      <Card className="gap-4 rounded-lg p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hero Background</div>
-        <p className="text-xs text-muted-foreground">Adjust how the hero image sits inside the flyer header.</p>
+      </div>
+      <div className="grid gap-5 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
+        <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Hero Background</div>
+        <p className="-mt-2 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">Adjust how the hero image sits inside the flyer header.</p>
         <label className="grid gap-2 text-sm font-medium">
           Replace image
           <input
             type="file"
             accept="image/*"
-            className="text-xs"
+            className="text-xs text-zinc-400 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-red-50 file:px-4 file:py-1.5 file:text-[11px] file:font-bold file:uppercase file:tracking-wider file:text-red-600 file:transition-all hover:file:bg-red-100 dark:file:bg-red-500/10 dark:file:text-red-400 dark:hover:file:bg-red-500/20"
             onChange={(event) => {
               const input = event.currentTarget
               void uploadHero(input.files?.[0]).finally(() => {
@@ -248,10 +247,10 @@ export function ImageEditor() {
             data-testid="hero-asset-validation"
             className={
               heroAssetValidation.severity === "error"
-                ? "rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800"
+                ? "rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-600 shadow-sm dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400 dark:shadow-[inset_0_1px_0_rgba(239,68,68,0.1)]"
                 : heroAssetValidation.severity === "warning"
-                  ? "rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
-                  : "rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900"
+                  ? "rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-600 shadow-sm dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400 dark:shadow-[inset_0_1px_0_rgba(245,158,11,0.1)]"
+                  : "rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-600 shadow-sm dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400 dark:shadow-[inset_0_1px_0_rgba(16,185,129,0.1)]"
             }
           >
             <div className="font-semibold">{heroAssetValidation.message}</div>
@@ -312,7 +311,8 @@ export function ImageEditor() {
         <LabeledSlider label="Overlay darkness" min={0} max={1} step={0.05} value={zones?.hero.overlayDarkness ?? 0} testId="slider-overlay-darkness" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, overlayDarkness: value } }))} />
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
+          className="rounded-lg border border-slate-200/60 bg-white font-medium text-slate-600 transition-all hover:bg-slate-50 hover:text-slate-900 shadow-sm hover:shadow-md dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-white"
           data-testid="hero-reset-position"
           onClick={() =>
             updateZones((oldZones) => ({
@@ -329,41 +329,39 @@ export function ImageEditor() {
         >
           Reset Image Position
         </Button>
-        <Button type="button" variant="outline" onClick={() => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, backgroundImage: null } }))}>
-          <Trash2 /> Remove hero image
+        <Button type="button" variant="ghost" className="rounded-lg border border-zinc-200/60 bg-white font-medium text-zinc-600 transition-all hover:bg-red-50 hover:text-red-600 dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-red-400" onClick={() => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, backgroundImage: null } }))}>
+          <Trash2 className="mr-1.5 size-4" /> Remove hero image
         </Button>
-      </Card>
+      </div>
       {selectedElement.type === "image" || selectedElement.type === "product" ? (
-        <Card className="gap-4 rounded-lg p-4">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Selected product image</div>
+        <div className="grid gap-4 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
+          <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Selected product image</div>
           <label className="grid gap-2 text-sm font-medium">
             Upload product override
-            <input type="file" accept="image/*" className="text-xs" onChange={(event) => void uploadSelectedProduct(event)} />
+            <input type="file" accept="image/*" className="text-xs text-zinc-400 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-red-50 file:px-4 file:py-1.5 file:text-[11px] file:font-bold file:uppercase file:tracking-wider file:text-red-600 file:transition-all hover:file:bg-red-100 dark:file:bg-red-500/10 dark:file:text-red-400 dark:hover:file:bg-red-500/20" onChange={(event) => void uploadSelectedProduct(event)} />
           </label>
-        </Card>
+        </div>
       ) : null}
-      <Card className="gap-4 rounded-lg p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Uploads</div>
-        <Button type="button" variant="outline">
-          <ImageIcon /> Upload seasonal badge
+      <div className="grid gap-4 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
+        <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Uploads</div>
+        <Button type="button" variant="ghost" className="rounded-lg border border-dashed border-slate-300 bg-white font-medium text-slate-600 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] transition-all hover:bg-slate-50 hover:text-slate-900 dark:border-white/10 dark:bg-white/[0.01] dark:text-zinc-300 dark:shadow-none dark:hover:bg-white/[0.05] dark:hover:text-white">
+          <ImageIcon className="mr-1.5 size-4" /> Upload seasonal badge
         </Button>
-        <Button type="button" variant="outline">
-          <Upload /> Bulk upload product images
+        <Button type="button" variant="ghost" className="rounded-lg border border-dashed border-slate-300 bg-white font-medium text-slate-600 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] transition-all hover:bg-slate-50 hover:text-slate-900 dark:border-white/10 dark:bg-white/[0.01] dark:text-zinc-300 dark:shadow-none dark:hover:bg-white/[0.05] dark:hover:text-white">
+          <Upload className="mr-1.5 size-4" /> Bulk upload product images
         </Button>
         <Toggle label="Remove background for new uploads" checked={removeBg} onChange={setRemoveBg} />
         {library.length ? (
           <div className="grid grid-cols-3 gap-2">
             {library.slice(0, 9).map((image) => (
-              <button key={image.id} type="button" data-testid="library-image" className="overflow-hidden rounded-lg border bg-white" title={`Apply ${image.display_name}`} onClick={() => applyAsset(image.image_url)}>
+              <button key={image.id} type="button" data-testid="library-image" className="overflow-hidden rounded-lg border border-slate-200/80 bg-white p-1 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 hover:shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] dark:border-white/10 dark:bg-white/5 dark:hover:border-white/20 dark:hover:bg-white/10" title={`Apply ${image.display_name}`} onClick={() => applyAsset(image.image_url)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image.image_url} alt={image.display_name} loading="lazy" className="aspect-square w-full object-contain p-1" />
+                <img src={image.image_url} alt={image.display_name} loading="lazy" className="aspect-square w-full object-contain" />
               </button>
             ))}
           </div>
         ) : null}
-      </Card>
-
-
+      </div>
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { searchProductLibrary, type ProductLibrarySort, type ProductLibrarySource } from "@/lib/product-library-search"
+import { buildQueryCacheKey, cachedQuery } from "@/lib/client/query-cache"
 
 export interface ImageBankRow {
   id: string
@@ -24,6 +25,7 @@ export interface ProductPick {
   id: string
   display_name: string
   image_url: string
+  thumb_url?: string | null
   price: number | null
   mrp: number | null
 }
@@ -84,9 +86,18 @@ export function toProductPick(row: ImageBankRow): ProductPick {
     id: row.id,
     display_name: row.display_name,
     image_url: row.image_url,
+    thumb_url: row.thumb_url ?? null,
     price,
     mrp,
   }
+}
+
+export function imageBankDisplayUrl(row: Pick<ImageBankRow, "image_url" | "thumb_url">): string {
+  return row.thumb_url?.trim() || row.image_url
+}
+
+export function productPickDisplayUrl(pick: Pick<ProductPick, "image_url" | "thumb_url">): string {
+  return pick.thumb_url?.trim() || pick.image_url
 }
 
 export async function searchImageBank(
@@ -101,13 +112,17 @@ export async function searchImageBank(
 }
 
 export async function fetchImageBankFacets(signal?: AbortSignal): Promise<ImageBankFacets> {
-  const response = await fetch("/api/image-bank/facets", { signal })
-  if (!response.ok) throw new Error(`Facets failed: ${response.status}`)
-  return response.json()
+  return cachedQuery(buildQueryCacheKey({ route: "/api/image-bank/facets" }), async () => {
+    const response = await fetch("/api/image-bank/facets", { signal })
+    if (!response.ok) throw new Error(`Facets failed: ${response.status}`)
+    return response.json()
+  })
 }
 
-export async function fetchMyLibraryImageBank(): Promise<{ results: ImageBankRow[]; count: number }> {
-  const response = await fetch("/api/image-bank/library")
-  if (!response.ok) throw new Error(`Library failed: ${response.status}`)
-  return response.json()
+export async function fetchMyLibraryImageBank(signal?: AbortSignal): Promise<{ results: ImageBankRow[]; count: number }> {
+  return cachedQuery(buildQueryCacheKey({ route: "/api/image-bank/library", storeId: "current" }), async () => {
+    const response = await fetch("/api/image-bank/library", { signal })
+    if (!response.ok) throw new Error(`Library failed: ${response.status}`)
+    return response.json()
+  })
 }

@@ -1,19 +1,20 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, use } from "react"
 import { Loader2 } from "lucide-react"
 
 import { BasketEditor } from "@/components/baskets/BasketEditor"
 import type { BasketItem, BasketWithItems } from "@/lib/baskets"
 
-export default function EditBasketPage({ params }: { params: { id: string } }) {
+export default function EditBasketPage({ params }: { params: Promise<{ id: string }> }) {
+  const resolvedParams = use(params)
   const [basket, setBasket] = useState<BasketWithItems | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    fetch(`/api/baskets/${params.id}`)
+    fetch(`/api/baskets/${resolvedParams.id}`)
       .then(async (response) => {
         if (cancelled) return
         if (!response.ok) {
@@ -35,7 +36,7 @@ export default function EditBasketPage({ params }: { params: { id: string } }) {
     return () => {
       cancelled = true
     }
-  }, [params.id])
+  }, [resolvedParams.id])
 
   if (loading) {
     return (

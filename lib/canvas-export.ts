@@ -10,6 +10,13 @@ import {
   readLocalEntitlementState,
   type ExportUsageKind,
 } from "@/lib/billing/entitlements"
+import {
+  buildExportImagePreflightReport,
+  collectExportImageUrlsFromElement,
+  redactExportImageUrl,
+  type ExportImageClassification,
+  type ExportImageRisk,
+} from "@/lib/export/export-image-preflight"
 import { getPaperDimensions } from "@/lib/flyer"
 import type { PaperSize } from "@/lib/types"
 
@@ -26,6 +33,17 @@ type ExportModeState = {
   wasExportRendering: boolean
   injectedWatermark?: HTMLElement
   overlay?: HTMLElement
+}
+
+export type ExportImageWarmupReport = {
+  total: number
+  attempted: number
+  loaded: number
+  failed: number
+  timedOut: number
+  skipped: number
+  skippedImages: Array<{ redactedUrl: string; risk: ExportImageRisk; reason: string }>
+  failedImages: Array<{ redactedUrl: string; status: "failed" | "timeout" }>
 }
 
 const EXPORT_WATERMARK_TEXT = "CREATED WITH FLYER STUDIO"
@@ -69,6 +87,100 @@ export async function waitForCanvasImages(node: HTMLElement, timeoutMs = 5000) {
       return waitWithTimeout(Promise.all([waitForLoad, waitForDecode]).then(() => undefined), timeoutMs)
     })
   )
+}
+
+function isWarmableExportImage(image: ExportImageClassification) {
+  return image.risk === "public_safe" || image.risk === "same_origin" || image.risk === "data_url"
+}
+
+function warmNetworkImage(url: string, timeoutMs: number): Promise<"loaded" | "failed" | "timeout"> {
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = (status: "loaded" | "failed" | "timeout") => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timeoutId)
+      resolve(status)
+    }
+
+    const timeoutId = window.setTimeout(() => finish("timeout"), timeoutMs)
+    const image = new Image()
+    image.crossOrigin = "anonymous"
+    image.decoding = "async"
+    image.onload = () => finish("loaded")
+    image.onerror = () => finish("failed")
+    image.src = url
+  })
+}
+
+export async function warmExportImages(
+  urls: Array<string | null | undefined>,
+  options: { timeoutMs?: number; concurrency?: number } = {}
+): Promise<ExportImageWarmupReport> {
+  const timeoutMs = Math.max(100, options.timeoutMs ?? 1200)
+  const concurrency = Math.max(1, Math.min(options.concurrency ?? 4, 8))
+  const report = buildExportImagePreflightReport(urls)
+  const skippedImages = report.images
+    .filter((image) => !isWarmableExportImage(image))
+    .map((image) => ({ redactedUrl: redactExportImageUrl(image.normalizedUrl), risk: image.risk, reason: image.reason }))
+  const dataUrls = report.images.filter((image) => image.risk === "data_url")
+  const networkImages = report.images.filter((image) => isWarmableExportImage(image) && image.risk !== "data_url")
+
+  if (typeof window === "undefined" || typeof Image === "undefined") {
+    return {
+      total: report.total,
+      attempted: 0,
+      loaded: dataUrls.length,
+      failed: 0,
+      timedOut: 0,
+      skipped: skippedImages.length + networkImages.length,
+      skippedImages: [
+        ...skippedImages,
+        ...networkImages.map((image) => ({
+          redactedUrl: redactExportImageUrl(image.normalizedUrl),
+          risk: image.risk,
+          reason: "Image warming is unavailable outside the browser.",
+        })),
+      ],
+      failedImages: [],
+    }
+  }
+
+  let loaded = dataUrls.length
+  let failed = 0
+  let timedOut = 0
+  const failedImages: ExportImageWarmupReport["failedImages"] = []
+  let cursor = 0
+
+  async function worker() {
+    while (cursor < networkImages.length) {
+      const image = networkImages[cursor]
+      cursor += 1
+      const status = await warmNetworkImage(image.normalizedUrl, timeoutMs)
+      if (status === "loaded") {
+        loaded += 1
+      } else if (status === "timeout") {
+        timedOut += 1
+        failedImages.push({ redactedUrl: redactExportImageUrl(image.normalizedUrl), status })
+      } else {
+        failed += 1
+        failedImages.push({ redactedUrl: redactExportImageUrl(image.normalizedUrl), status })
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, networkImages.length) }, () => worker()))
+
+  return {
+    total: report.total,
+    attempted: networkImages.length,
+    loaded,
+    failed,
+    timedOut,
+    skipped: skippedImages.length,
+    skippedImages,
+    failedImages,
+  }
 }
 
 function resolveExportUsage(format: ExportImageFormat, watermarkMode: WatermarkMode): ExportUsageResolution | null {
@@ -233,6 +345,40 @@ export function cleanupExportMode(state: ExportModeState) {
   document.body.classList.toggle("export-rendering", state.wasExportRendering)
 }
 
+function warnForExportImageRisks(node: HTMLElement) {
+  if (process.env.NODE_ENV === "production") return
+
+  try {
+    const report = buildExportImagePreflightReport(collectExportImageUrlsFromElement(node))
+    if (!report.hasRisk) return
+
+    console.warn("Flyer export image preflight found URLs that may affect export reliability.", {
+      counts: report.counts,
+      risky: report.risky.slice(0, 6).map((image) => ({
+        url: redactExportImageUrl(image.normalizedUrl),
+        risk: image.risk,
+        flags: image.flags,
+        reason: image.reason,
+      })),
+    })
+  } catch (error) {
+    console.warn("Flyer export image preflight could not inspect image URLs.", error)
+  }
+}
+
+function warnForExportImageWarmup(report: ExportImageWarmupReport) {
+  if (process.env.NODE_ENV === "production") return
+  if (report.failed === 0 && report.timedOut === 0) return
+
+  console.warn("Flyer export image warmup could not pre-load every safe image; export will continue.", {
+    attempted: report.attempted,
+    loaded: report.loaded,
+    failed: report.failed,
+    timedOut: report.timedOut,
+    failedImages: report.failedImages.slice(0, 6),
+  })
+}
+
 export async function captureFlyerCanvas(
   format: ExportImageFormat,
   pixelRatio = 3,
@@ -250,6 +396,9 @@ export async function captureFlyerCanvas(
   const exportMode = prepareExportMode({ forceWatermark: usage.forceWatermark, preparingKind: options.preparingKind ?? format })
 
   try {
+    warnForExportImageRisks(node)
+    const warmup = await warmExportImages(collectExportImageUrlsFromElement(node))
+    warnForExportImageWarmup(warmup)
     await waitForFonts()
     await waitForCanvasImages(node)
     await new Promise((resolve) => setTimeout(resolve, 100))

@@ -109,6 +109,7 @@ function UserFooter({ collapsed = false }: { collapsed?: boolean }) {
   async function handleLogout() {
     const supabase = getBrowserSupabase()
     if (!supabase) return
+    window.dispatchEvent(new Event("auth-logout"))
     await supabase.auth.signOut()
     window.location.href = "/login"
   }

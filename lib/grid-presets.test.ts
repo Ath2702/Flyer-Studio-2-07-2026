@@ -61,6 +61,23 @@ describe("getMixedPreset", () => {
     expect(assertValidTiling(seven)).toBe(10)
   })
 
+  it("builds distinct readable Mosaic and Hero Mixed layouts for 15 products", () => {
+    const mosaic = getMixedPreset("mosaic_spice", 15)!
+    const heroMixed = getMixedPreset("hero_mixed", 15)!
+
+    expect(mosaic.slots).toHaveLength(15)
+    expect(heroMixed.slots).toHaveLength(15)
+    expect(mosaic.columns).toBe(5)
+    expect(mosaic.rows).toBe(4)
+    expect(heroMixed.columns).toBe(4)
+    expect(heroMixed.rows).toBe(5)
+    expect(mosaic.slots).not.toEqual(heroMixed.slots)
+    expect(assertValidTiling(mosaic)).toBe(mosaic.columns * mosaic.rows)
+    expect(assertValidTiling(heroMixed)).toBe(heroMixed.columns * heroMixed.rows)
+    expect(mosaic.slots.some((slot) => slot.colSpan >= 2 && slot.rowSpan >= 2)).toBe(true)
+    expect(heroMixed.slots[0]).toMatchObject({ slot: 0, col: 0, row: 0, colSpan: 2, rowSpan: 2 })
+  })
+
   it("never overlaps and caps an extreme count at the safety maximum", () => {
     const huge = getMixedPreset("mosaic_spice", 999)!
     expect(huge.slots.length).toBeLessThanOrEqual(16)

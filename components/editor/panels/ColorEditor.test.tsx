@@ -67,12 +67,12 @@ describe("ColorEditor", () => {
     expect(zones?.productGrid.cardBackground).not.toBe("#345678")
   })
 
-  it("updates product area, all-card, and footer colors without exposing divider controls", () => {
+  it("updates grid, all-card, and footer colors without exposing divider controls", () => {
     render(<ColorEditor />)
 
-    commitSwatch("Product area background color", "#ECFDF5")
-    commitSwatch("Product card background color", "#FFF7ED")
     commitSwatch("Footer background color", "#134E4A")
+    commitSwatch("Grid color", "#ECFDF5")
+    commitSwatch("Product card background color", "#FFF7ED")
 
     const zones = useEditorStore.getState().zones
     expect(zones?.productGrid.productAreaBackground).toBe("#ECFDF5")
@@ -113,10 +113,16 @@ describe("ColorEditor", () => {
     expect(screen.getByTestId("price-badge-colors-section")).toBeInTheDocument()
     expect(screen.getByTestId("color-reset-section")).toBeInTheDocument()
     // Grid background, card background, footer + price/badge controls are all present.
-    expect(screen.getByLabelText("Product area background color swatch")).toBeInTheDocument()
+    expect(screen.getByLabelText("Grid color swatch")).toBeInTheDocument()
+    expect(screen.queryByLabelText("Product area background color swatch")).toBeNull()
     expect(screen.getByLabelText("Product card background color swatch")).toBeInTheDocument()
     expect(screen.getByText("Changes the full background of every product card.")).toBeInTheDocument()
     expect(screen.getByLabelText("Footer background color swatch")).toBeInTheDocument()
+    const footerField = screen.getByLabelText("Footer background color swatch").closest("label")
+    const gridField = screen.getByLabelText("Grid color swatch").closest("label")
+    const cardField = screen.getByLabelText("Product card background color swatch").closest("label")
+    expect(footerField && gridField && footerField.compareDocumentPosition(gridField) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(gridField && cardField && gridField.compareDocumentPosition(cardField) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByLabelText("Product card border/divider color swatch")).toBeNull()
     expect(screen.getByLabelText("Product name text color swatch")).toBeInTheDocument()
     expect(screen.getByLabelText("Product name background color swatch")).toBeInTheDocument()

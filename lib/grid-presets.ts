@@ -60,8 +60,67 @@ export const HERO_MIXED_PRESET: MixedGridPreset = {
 // keep the original perfectly-tiled preset; any other count is generated below.
 const MOSAIC_DESIGN_COUNT = MOSAIC_SPICE_PRESET.slots.length // 10
 const HERO_DESIGN_COUNT = HERO_MIXED_PRESET.slots.length // 9
+const FULL_FLYER_MIXED_COUNT = 15
 // Safety cap so an absurd product count can't generate a runaway grid.
 export const MIXED_PRESET_MAX = 16
+
+function occupiedCells(slots: MixedSlot[]) {
+  const occupied = new Set<string>()
+  slots.forEach((slot) => {
+    for (let row = slot.row; row < slot.row + slot.rowSpan; row += 1) {
+      for (let col = slot.col; col < slot.col + slot.colSpan; col += 1) {
+        occupied.add(`${col},${row}`)
+      }
+    }
+  })
+  return occupied
+}
+
+function fillRemainingSlots(startSlot: number, count: number, columns: number, rows: number, occupied: Set<string>): MixedSlot[] {
+  const slots: MixedSlot[] = []
+  let slot = startSlot
+  for (let row = 0; row < rows && slot < count; row += 1) {
+    for (let col = 0; col < columns && slot < count; col += 1) {
+      if (occupied.has(`${col},${row}`)) continue
+      occupied.add(`${col},${row}`)
+      slots.push({ slot, col, row, colSpan: 1, rowSpan: 1 })
+      slot += 1
+    }
+  }
+  return slots
+}
+
+function buildFullFlyerMosaicPreset(): MixedGridPreset {
+  const columns = 5
+  const rows = 4
+  const featured: MixedSlot[] = [
+    { slot: 0, col: 2, row: 1, colSpan: 2, rowSpan: 2 },
+    { slot: 1, col: 0, row: 0, colSpan: 1, rowSpan: 2 },
+    { slot: 2, col: 3, row: 0, colSpan: 2, rowSpan: 1 },
+  ]
+  return {
+    type: "mosaic_spice",
+    columns,
+    rows,
+    slots: [...featured, ...fillRemainingSlots(3, FULL_FLYER_MIXED_COUNT, columns, rows, occupiedCells(featured))],
+  }
+}
+
+function buildFullFlyerHeroMixedPreset(): MixedGridPreset {
+  const columns = 4
+  const rows = 5
+  const featured: MixedSlot[] = [
+    { slot: 0, col: 0, row: 0, colSpan: 2, rowSpan: 2 },
+    { slot: 1, col: 2, row: 0, colSpan: 2, rowSpan: 1 },
+    { slot: 2, col: 2, row: 1, colSpan: 2, rowSpan: 1 },
+  ]
+  return {
+    type: "hero_mixed",
+    columns,
+    rows,
+    slots: [...featured, ...fillRemainingSlots(3, FULL_FLYER_MIXED_COUNT, columns, rows, occupiedCells(featured))],
+  }
+}
 
 // Place a 2x2 "feature" (first product) at the top-left, then fill the remaining
 // products as 1x1 cells in reading order. Guaranteed no overlap; cells are filled
@@ -109,6 +168,10 @@ function placePlainGrid(
 // feature tiling (no gaps); falls back to a plain grid when the count can't be
 // tiled cleanly with a feature.
 function buildMixedPreset(type: MixedGridPreset["type"], count: number): MixedGridPreset {
+  if (count === FULL_FLYER_MIXED_COUNT) {
+    return type === "mosaic_spice" ? buildFullFlyerMosaicPreset() : buildFullFlyerHeroMixedPreset()
+  }
+
   const colCandidates = [4, 5, 3]
   // A 2x2 feature replaces one product with four cells, so total cells = count + 3.
   const totalCells = count + 3

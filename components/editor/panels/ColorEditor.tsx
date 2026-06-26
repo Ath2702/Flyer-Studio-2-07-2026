@@ -495,9 +495,9 @@ export function ColorEditor() {
       {/* Section 2: Flyer Palette — global flyer / template surface colors */}
       <Card data-testid="flyer-palette-section" className="gap-4 rounded-lg p-4">
         <PanelAccentLabel icon={Paintbrush} testId="flyer-palette-title">Flyer palette</PanelAccentLabel>
-        <ColorField label="Product area background color" value={zones?.productGrid.productAreaBackground ?? "#f8fafc"} onPreview={previewProductAreaBackground} onChange={updateProductAreaBackground} />
-        <ColorField label="Product card background color" value={zones?.productGrid.globalCardBackground ?? zones?.productGrid.cardBackground ?? "#ffffff"} description="Changes the full background of every product card." onPreview={previewCardBackground} onChange={updateCardBackground} />
         <ColorField label="Footer background color" value={zones?.footer.backgroundColor ?? "#111827"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, backgroundColor: normalizeColorValue(value) } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, backgroundColor: normalizeColorValue(value) } }))} />
+        <ColorField label="Grid color" value={zones?.productGrid.productAreaBackground ?? "#f8fafc"} onPreview={previewProductAreaBackground} onChange={updateProductAreaBackground} />
+        <ColorField label="Product card background color" value={zones?.productGrid.globalCardBackground ?? zones?.productGrid.cardBackground ?? "#ffffff"} description="Changes the full background of every product card." onPreview={previewCardBackground} onChange={updateCardBackground} />
         <ColorField label="Footer text color" value={zones?.footer.textColor ?? "#ffffff"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, textColor: normalizeColorValue(value) } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, textColor: normalizeColorValue(value) } }))} />
         <ColorField label="Footer accent color" value={zones?.footer.accentColor ?? "#FFD700"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, accentColor: normalizeColorValue(value) } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, accentColor: normalizeColorValue(value) } }))} />
         <ColorField label="Date badge color" value={zones?.hero.dateBadgeColor ?? "#facc15"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, dateBadgeColor: normalizeColorValue(value) } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, dateBadgeColor: normalizeColorValue(value) } }))} />
@@ -538,7 +538,7 @@ export function ColorEditor() {
       <Card data-testid="color-reset-section" className="gap-2 rounded-lg p-4">
         <PanelAccentLabel icon={RotateCcw} testId="color-reset-title">Reset</PanelAccentLabel>
         <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal py-2 text-xs leading-tight" data-testid="reset-product-area-background" onClick={resetProductAreaBackgroundToPalette}>
-          Reset product area background to palette
+          Reset grid color to palette
         </Button>
         <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 whitespace-normal py-2 text-xs leading-tight" data-testid="reset-card-backgrounds-white" onClick={resetCardBackgroundsToWhite}>
           Reset card backgrounds to white

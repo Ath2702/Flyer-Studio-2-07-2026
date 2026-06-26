@@ -60,10 +60,9 @@ const MRP_BADGE_TEXT = "#111827"
 const MODERN_CHEVRON_PRICE_BG = "#2563EB"
 const MODERN_CHEVRON_MRP_BG = "#F12A1D"
 // The modern chevron badge reads a touch small vs. reference flyers, so scale it
-// up slightly and pull it tight into the top-left corner (the small translate
-// removes the thin gap between the card's top edge and the badge).
+// up slightly and pull it flush into the top-left corner.
 const MODERN_CHEVRON_SIZE = 1.15
-const MODERN_CHEVRON_CORNER_NUDGE = 2 // px
+const MODERN_CHEVRON_CORNER_NUDGE = 4 // px
 const SAVE_BADGE_DEFAULT = "#15803D"
 const PERCENT_BADGE_DEFAULT = "#4B1D83"
 
@@ -244,9 +243,10 @@ function ProductCardComponent({
           {hasMrp ? (
             <div
               data-testid="modern-chevron-mrp"
-              className="flex flex-col items-center justify-center gap-0.5 rounded-l-[4px] px-1.5 py-1 text-white shadow-sm"
+              className="flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 text-white shadow-sm"
               style={{
                 background: MODERN_CHEVRON_MRP_BG,
+                borderRadius: 0,
                 minWidth: mrpMinWidth,
                 paddingLeft: tightChevron ? 4 : 6,
                 paddingRight: tightChevron ? 4 : 6,
@@ -262,7 +262,7 @@ function ProductCardComponent({
             style={{
               background: MODERN_CHEVRON_PRICE_BG,
               color: "#FFFFFF",
-              borderRadius: hasMrp ? "0 4px 4px 0" : "4px",
+              borderRadius: "0 4px 4px 0",
               clipPath: hasMrp ? "polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%)" : undefined,
               minWidth: priceMinWidth,
               paddingLeft: tightChevron ? 6 : 8,

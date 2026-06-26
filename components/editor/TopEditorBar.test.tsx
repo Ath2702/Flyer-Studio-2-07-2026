@@ -92,7 +92,7 @@ describe("TopEditorBar", () => {
   it("shows accurate dirty lifecycle labels", () => {
     const { rerender } = render(<TopEditorBar title="Weekend Big Deals" onTitleChange={() => undefined} />)
 
-    expect(screen.getByText("Unsaved changes")).toBeInTheDocument()
+    expect(screen.getByText("Unsaved")).toBeInTheDocument()
 
     useEditorStore.setState({ isDirty: true, saveStatus: "saving" })
     rerender(<TopEditorBar title="Weekend Big Deals" onTitleChange={() => undefined} />)

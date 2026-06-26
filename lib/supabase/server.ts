@@ -107,6 +107,15 @@ const mockSupabase = {
       then: (resolve: any) => resolve({ data: table === "templates" ? mockTemplates : [], error: null }),
     };
     return chain;
+  },
+  rpc: async (functionName: string, args?: any) => {
+    if (functionName === "search_product_images") {
+      return { data: [], error: null };
+    }
+    if (functionName === "image_bank_facets") {
+      return { data: [{ categories: [], brands: [], total: 0 }], error: null };
+    }
+    return { data: null, error: { message: "Mock RPC not implemented" } };
   }
 };
 

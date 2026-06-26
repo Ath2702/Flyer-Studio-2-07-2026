@@ -27,7 +27,7 @@ async function handleAuthCallback(request: Request) {
   }
 
   if (code) {
-    const supabase = getServerSupabase();
+    const supabase = await getServerSupabase();
     if (supabase) {
       const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
       if (exchangeError) {

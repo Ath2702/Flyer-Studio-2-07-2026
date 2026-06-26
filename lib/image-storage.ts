@@ -1,6 +1,7 @@
 "use client"
 
 import React from "react"
+import { removeImageBackground } from "@/lib/background-removal"
 
 export type LocalImageSource = "inventory-upload" | "editor-upload" | "library-upload" | "pasted"
 
@@ -59,7 +60,7 @@ function saveImages(images: LocalImage[]) {
   dispatchLocalImagesChanged()
 }
 
-function readFileAsDataUrl(file: File): Promise<string> {
+function readFileAsDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result as string)
@@ -68,23 +69,28 @@ function readFileAsDataUrl(file: File): Promise<string> {
   })
 }
 
-export function fileToOptimizedDataUrl(
-  file: File,
-  options: { maxDimension?: number; quality?: number } = {}
+export async function fileToOptimizedDataUrl(
+  file: File | Blob,
+  options: { maxDimension?: number; quality?: number; removeBg?: boolean; onProgress?: (progress: number) => void } = {}
 ): Promise<string> {
+  let fileToProcess = file
+  if (options.removeBg) {
+    fileToProcess = await removeImageBackground(file, options.onProgress)
+  }
+
   if (
     typeof window === "undefined" ||
     typeof document === "undefined" ||
-    !RASTER_IMAGE_TYPES.has(file.type)
+    (!RASTER_IMAGE_TYPES.has(fileToProcess.type) && !options.removeBg)
   ) {
-    return readFileAsDataUrl(file)
+    return readFileAsDataUrl(fileToProcess)
   }
 
   const maxDimension = options.maxDimension ?? DEFAULT_IMAGE_MAX_DIMENSION
   const quality = options.quality ?? DEFAULT_IMAGE_QUALITY
 
   return new Promise((resolve) => {
-    const objectUrl = URL.createObjectURL(file)
+    const objectUrl = URL.createObjectURL(fileToProcess)
     const image = new Image()
 
     image.onload = () => {
@@ -93,7 +99,7 @@ export function fileToOptimizedDataUrl(
         const sourceHeight = image.naturalHeight || image.height
         if (!sourceWidth || !sourceHeight) {
           URL.revokeObjectURL(objectUrl)
-          void readFileAsDataUrl(file).then(resolve)
+          void readFileAsDataUrl(fileToProcess).then(resolve)
           return
         }
 
@@ -106,24 +112,28 @@ export function fileToOptimizedDataUrl(
         const context = canvas.getContext("2d")
         if (!context) {
           URL.revokeObjectURL(objectUrl)
-          void readFileAsDataUrl(file).then(resolve)
+          void readFileAsDataUrl(fileToProcess).then(resolve)
           return
         }
 
-        context.fillStyle = "#FFFFFF"
-        context.fillRect(0, 0, width, height)
+        if (!options.removeBg && fileToProcess.type !== "image/png") {
+          context.fillStyle = "#FFFFFF"
+          context.fillRect(0, 0, width, height)
+        }
         context.drawImage(image, 0, 0, width, height)
         URL.revokeObjectURL(objectUrl)
-        resolve(canvas.toDataURL("image/jpeg", quality))
+        
+        const exportFormat = options.removeBg || fileToProcess.type === "image/png" ? "image/png" : "image/jpeg"
+        resolve(canvas.toDataURL(exportFormat, quality))
       } catch {
         URL.revokeObjectURL(objectUrl)
-        void readFileAsDataUrl(file).then(resolve)
+        void readFileAsDataUrl(fileToProcess).then(resolve)
       }
     }
 
     image.onerror = () => {
       URL.revokeObjectURL(objectUrl)
-      void readFileAsDataUrl(file).then(resolve)
+      void readFileAsDataUrl(fileToProcess).then(resolve)
     }
 
     image.src = objectUrl
@@ -151,8 +161,8 @@ export function saveLocalImageFromDataUrl(dataUrl: string, name = "Uploaded imag
   return image.image_url
 }
 
-export function saveLocalImage(file: File, source: LocalImageSource = "library-upload"): Promise<string> {
-  return fileToOptimizedDataUrl(file).then((dataUrl) =>
+export function saveLocalImage(file: File, source: LocalImageSource = "library-upload", removeBackground = false, onProgress?: (progress: number) => void): Promise<string> {
+  return fileToOptimizedDataUrl(file, { removeBg: removeBackground, onProgress }).then((dataUrl) =>
     saveLocalImageFromDataUrl(dataUrl, file.name.replace(/\.[^.]+$/, ""), source)
   )
 }

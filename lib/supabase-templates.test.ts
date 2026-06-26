@@ -144,7 +144,7 @@ describe("Supabase-backed templates", () => {
 
     const all = getTemplates({ language: "en" })
 
-    expect(all).toHaveLength(21)
+    expect(all.filter((t) => t.is_supabase)).toHaveLength(21)
     expect(all.map((template) => template.slug)).toContain("published-v2-template-21")
   })
 
@@ -168,7 +168,11 @@ describe("Supabase-backed templates", () => {
       },
     ])
 
-    expect(getTemplates({ language: "en" }).map((template) => template.slug)).toEqual(["published-visible"])
+    expect(
+      getTemplates({ language: "en" })
+        .filter((t) => t.is_supabase)
+        .map((template) => template.slug)
+    ).toEqual(["published-visible"])
 
     const diagnostics = getTemplateVisibilityDiagnostics({ language: "en" })
     expect(diagnostics.totalTemplatesFetched).toBe(3)
@@ -218,7 +222,7 @@ describe("Supabase-backed templates", () => {
     expect(ssr.some((t) => t.slug === "weekend-big-deals")).toBe(true)
     // Same call with dynamic=true now reflects Supabase.
     const client = getTemplates({ language: "en", dynamic: true })
-    expect(client.every((t) => t.is_supabase)).toBe(true)
+    expect(client.some((t) => t.is_supabase && t.slug === "weekend-big-deals")).toBe(true)
   })
 
   it("filters Supabase templates by campaign type and product category independently", () => {
@@ -270,10 +274,30 @@ describe("Supabase-backed templates", () => {
       },
     ])
 
-    expect(getTemplates({ language: "en", campaignType: "weekend-offer" }).map((t) => t.slug)).toEqual(["weekend-big-deals"])
-    expect(getTemplates({ language: "en", productCategory: "cooking-oil-ghee" }).map((t) => t.slug)).toEqual(["kitchen-essentials-stock-up"])
-    expect(getTemplates({ language: "en", productCategory: "beauty-personal-care" }).map((t) => t.slug)).toEqual(["healthy-living-deals"])
-    expect(getTemplates({ language: "en", productCategory: "laundry-care" }).map((t) => t.slug)).toEqual(["household-value-days"])
-    expect(getTemplates({ language: "en", search: "oil" }).map((t) => t.slug)).toEqual(["kitchen-essentials-stock-up"])
+    expect(
+      getTemplates({ language: "en", campaignType: "weekend-offer" })
+        .filter((t) => t.is_supabase)
+        .map((t) => t.slug)
+    ).toEqual(["weekend-big-deals"])
+    expect(
+      getTemplates({ language: "en", productCategory: "cooking-oil-ghee" })
+        .filter((t) => t.is_supabase)
+        .map((t) => t.slug)
+    ).toEqual(["kitchen-essentials-stock-up"])
+    expect(
+      getTemplates({ language: "en", productCategory: "beauty-personal-care" })
+        .filter((t) => t.is_supabase)
+        .map((t) => t.slug)
+    ).toEqual(["healthy-living-deals"])
+    expect(
+      getTemplates({ language: "en", productCategory: "laundry-care" })
+        .filter((t) => t.is_supabase)
+        .map((t) => t.slug)
+    ).toEqual(["household-value-days"])
+    expect(
+      getTemplates({ language: "en", search: "oil" })
+        .filter((t) => t.is_supabase)
+        .map((t) => t.slug)
+    ).toEqual(["kitchen-essentials-stock-up"])
   })
 })

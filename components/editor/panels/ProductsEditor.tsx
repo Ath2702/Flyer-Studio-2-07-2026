@@ -22,9 +22,22 @@ import { clampProductImagePosition } from "@/lib/product-image-position"
 import { hasExplicitProductCardBackgroundOverride } from "@/lib/product-card-background"
 import { DEFAULT_PRODUCT_IMAGE_SCALE } from "@/lib/product-controls"
 import { syncFlyerProductToInventory } from "@/lib/inventory-sync"
+import { cn } from "@/lib/utils"
 import { resolveProductImage } from "@/lib/resolve-product-image"
 import { sampleProducts } from "@/lib/sample-data"
 import type { OfferBadgeType, PriceTagStyle, PricingSettings, Product, ProductState } from "@/lib/types"
+
+// Per-product offer badge chips (mutually exclusive). "Flyer default" follows the
+// flyer-wide badge; any other choice overrides just this product. Buy 1 Get 1 is
+// standalone (MRP/discount are hidden on the card when it's active).
+type ProductBadgeChoice = "default" | "save" | "percentage" | "bogo" | "none"
+const OFFER_BADGE_CHIPS: ReadonlyArray<{ value: ProductBadgeChoice; label: string }> = [
+  { value: "default", label: "Flyer default" },
+  { value: "save", label: "SAVE" },
+  { value: "percentage", label: "% OFF" },
+  { value: "bogo", label: "Buy 1 Get 1" },
+  { value: "none", label: "No badge" },
+]
 
 function numberValue(value: string) {
   if (value.trim() === "") return null
@@ -86,6 +99,27 @@ export function ProductsEditor() {
 
   function applyGlobalPricing(patch: Partial<PricingSettings>) {
     updateZones((z) => ({ ...z, pricing_settings: { ...normalizePricingSettings(z.pricing_settings, z.productGrid), ...patch } }))
+  }
+
+  // One-tap per-product badge selection. "default" reverts to the flyer badge;
+  // any other choice overrides only this product. "none" hides the badge.
+  function selectProductBadge(productId: string, choice: ProductBadgeChoice) {
+    if (choice === "default") {
+      setUseGlobalPricing(productId, true)
+      return
+    }
+    if (choice === "none") {
+      updateProductPricing(productId, { offer_badge_type: "none", show_offer_badge: false })
+      return
+    }
+    updateProductPricing(productId, { offer_badge_type: choice, show_offer_badge: true })
+  }
+
+  function activeProductBadge(state?: ProductState): ProductBadgeChoice {
+    if (!state || state.use_global_pricing !== false) return "default"
+    if (state.show_offer_badge === false) return "none"
+    const type = state.offer_badge_type
+    return type === "save" || type === "percentage" || type === "bogo" ? type : "save"
   }
 
   function setUseGlobalPricing(productId: string, useGlobal: boolean) {
@@ -527,64 +561,38 @@ export function ProductsEditor() {
                           onBlur={() => rememberProductToInventory(product.id)}
                         />
                       </Label>
+                      {/* Per-product offer badge: one-tap, mutually exclusive chips.
+                          Replaces the old "Use global price style" toggle. Buy 1 Get 1
+                          hides MRP/discount on the card automatically. */}
                       <div className="grid gap-2 rounded-lg border border-dashed bg-background p-2">
-                        <Toggle
-                          label="Use global price style"
-                          checked={state?.use_global_pricing !== false}
-                          onChange={(checked) => setUseGlobalPricing(product.id, checked)}
-                        />
-                        <p className="-mt-1 px-1 text-[11px] text-muted-foreground">
-                          Follow the flyer-wide price tag settings.
+                        <div className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Offer badge</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {OFFER_BADGE_CHIPS.map((chip) => {
+                            const active = activeProductBadge(state) === chip.value
+                            return (
+                              <button
+                                key={chip.value}
+                                type="button"
+                                data-testid={`product-badge-chip-${product.id}-${chip.value}`}
+                                aria-pressed={active}
+                                onClick={() => selectProductBadge(product.id, chip.value)}
+                                className={cn(
+                                  "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition",
+                                  active
+                                    ? "border-emerald-500 bg-emerald-500 text-white shadow-sm"
+                                    : "border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground"
+                                )}
+                              >
+                                {chip.label}
+                              </button>
+                            )
+                          })}
+                        </div>
+                        <p className="px-0.5 text-[11px] text-muted-foreground">
+                          {activeProductBadge(state) === "bogo"
+                            ? "Buy 1 Get 1 shows on its own — MRP & discount are hidden."
+                            : "Pick this product's badge, or follow the flyer default."}
                         </p>
-                        {state?.use_global_pricing === false ? (
-                          <div className="grid gap-2 rounded-lg bg-muted/20 p-2">
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                              <Toggle
-                                label="Product show price"
-                                checked={Boolean(state.show_price ?? globalPricing.show_price)}
-                                onChange={(show_price) => updateProductPricing(product.id, { show_price })}
-                              />
-                              <Toggle
-                                label="Product show MRP"
-                                checked={Boolean(state.show_mrp ?? globalPricing.show_mrp)}
-                                onChange={(show_mrp) => updateProductPricing(product.id, { show_mrp })}
-                              />
-                              <Toggle
-                                label="Product show offer badge"
-                                checked={Boolean(state.show_offer_badge ?? globalPricing.show_offer_badge)}
-                                onChange={(show_offer_badge) => updateProductPricing(product.id, { show_offer_badge })}
-                              />
-                            </div>
-                            <SegmentedToggle<OfferBadgeType>
-                              label="Product badge type"
-                              value={state.offer_badge_type ?? globalPricing.offer_badge_type ?? "save"}
-                              options={[
-                                { label: "SAVE", value: "save" },
-                                { label: "% OFF", value: "percentage" },
-                                { label: "Buy 1 Get 1", value: "bogo" },
-                                { label: "None", value: "none" },
-                              ]}
-                              testIdPrefix="product-row-badge-type"
-                              onChange={(offer_badge_type) =>
-                                updateProductPricing(product.id, {
-                                  offer_badge_type,
-                                  show_offer_badge: offer_badge_type !== "none",
-                                })
-                              }
-                            />
-                            {(state.offer_badge_type ?? globalPricing.offer_badge_type) === "custom" ? (
-                              <Label className="grid gap-1 text-xs font-semibold">
-                                Custom offer text
-                                <Input
-                                  value={state.custom_offer_text ?? ""}
-                                  maxLength={24}
-                                  placeholder="OFFER"
-                                  onChange={(event) => updateProductPricing(product.id, { custom_offer_text: event.target.value })}
-                                />
-                              </Label>
-                            ) : null}
-                          </div>
-                        ) : null}
                       </div>
                     </div>
                   ) : null}

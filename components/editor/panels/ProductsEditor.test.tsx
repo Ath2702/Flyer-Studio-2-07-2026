@@ -128,17 +128,35 @@ describe("ProductsEditor", () => {
     expect(useEditorStore.getState().zones?.pricing_settings?.show_offer_badge).toBe(false)
 
     fireEvent.click(screen.getByRole("button", { name: /Product 1/i }))
-    expect(screen.getByRole("switch", { name: "Use global price style" })).toBeChecked()
-
-    fireEvent.click(screen.getByRole("switch", { name: "Use global price style" }))
 
     const productId = sampleProducts[0].id
+    // Per-product offer-badge chips replace the old "Use global price style" toggle.
+    expect(screen.queryByRole("switch", { name: "Use global price style" })).toBeNull()
+    expect(screen.getByTestId(`product-badge-chip-${productId}-default`)).toHaveAttribute("aria-pressed", "true")
+
+    fireEvent.click(screen.getByTestId(`product-badge-chip-${productId}-percentage`))
+
     const productOverride = useEditorStore.getState().productStates.find((state) => state.productId === productId)
     expect(productOverride?.use_global_pricing).toBe(false)
-    expect(screen.getByRole("switch", { name: "Product show price" })).toBeInTheDocument()
-    expect(screen.getByRole("switch", { name: "Product show MRP" })).toBeInTheDocument()
-    expect(screen.getByRole("switch", { name: "Product show offer badge" })).toBeInTheDocument()
-    expect(screen.getByTestId("product-row-badge-type-percentage")).toBeInTheDocument()
+    expect(productOverride?.offer_badge_type).toBe("percentage")
+    expect(screen.getByTestId(`product-badge-chip-${productId}-percentage`)).toHaveAttribute("aria-pressed", "true")
+  }, 15000)
+
+  it("selects Buy 1 Get 1 per product (mutually exclusive) without touching MRP", () => {
+    render(<ProductsEditor />)
+    fireEvent.click(screen.getByRole("button", { name: /Product 1/i }))
+    const productId = sampleProducts[0].id
+
+    fireEvent.click(screen.getByTestId(`product-badge-chip-${productId}-bogo`))
+    let state = useEditorStore.getState().productStates.find((s) => s.productId === productId)
+    expect(state?.offer_badge_type).toBe("bogo")
+    expect(state?.show_offer_badge).toBe(true)
+    expect(screen.getByTestId(`product-badge-chip-${productId}-bogo`)).toHaveAttribute("aria-pressed", "true")
+    // Picking SAVE turns BOGO off (mutually exclusive).
+    fireEvent.click(screen.getByTestId(`product-badge-chip-${productId}-save`))
+    state = useEditorStore.getState().productStates.find((s) => s.productId === productId)
+    expect(state?.offer_badge_type).toBe("save")
+    expect(screen.getByTestId(`product-badge-chip-${productId}-bogo`)).toHaveAttribute("aria-pressed", "false")
   }, 15000)
 
   it("preserves product-level pricing overrides when a global setting changes", () => {

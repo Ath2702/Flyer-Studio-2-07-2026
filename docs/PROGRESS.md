@@ -2,6 +2,17 @@
 
 Last updated: 2026-06-25
 
+## Offer badges: Buy 1 Get 1 type, purple default, per-product chip selector - 2026-06-25
+
+Branch: `safe/editor-polish-plus-bg-removal`. Offer-badge system overhaul (3 tasks).
+
+- **Task 1 — "Buy 1 Get 1" badge type** replaces the free-text *Custom* option in every badge picker (Grid panel, Products panel, Edit Product modal). New `"bogo"` `OfferBadgeType`; `getOfferBadgeLabel`/`getOfferBadgeText` return the fixed "BUY 1 GET 1 FREE", `isInvalidDiscountPricing` treats it as always-valid (no MRP needed). `custom` kept internally for back-compat rendering. Renders as a bold purple **pill** (`data-offer-badge="bogo"`, FlyerWorks style) in the card's top-right, clipped within the card.
+- **Task 2 — bolder, purple-by-default badges.** SAVE / % OFF circular badge enlarged (32→36px, fonts up) and now defaults to **purple** (`#4B1D83`) unless the user picked a custom colour (green `SAVE_BADGE_DEFAULT` kept only as the "untouched" sentinel). BOGO uses the same resolved colour.
+- **Task 3 — per-product offer-badge chips.** Removed the per-product "Use global price style" toggle (+ nested show price/MRP/badge toggles + custom-text). Replaced with a compact, mutually-exclusive chip row: **Flyer default · SAVE · % OFF · Buy 1 Get 1 · No badge** (`product-badge-chip-<id>-<choice>`). Picking a specific badge overrides just that product (`use_global_pricing=false`); "Flyer default" reverts. When Buy 1 Get 1 is active the card auto-hides MRP/discount (standard practice). Per-product price/MRP visibility still lives in the Edit Product modal.
+- Files: `lib/types.ts`, `lib/discount.ts` (+ test), `components/editor/canvas/ProductCard.tsx` (+ test), `components/editor/panels/GridEditor.tsx`, `components/editor/panels/ProductsEditor.tsx` (+ test), `components/editor/product/EditProductModal.tsx`.
+
+Verified: tsc clean; full suite 931 passed; build success.
+
 ## Modern chevron price badge: bigger + flush to corner - 2026-06-25
 
 `ProductCard` only. The modern-chevron price badge read a touch small vs. reference flyers and had a thin gap above it. Scaled the chevron up 1.15x and added a 2px top-left translate so it sits tight in the corner (no top gap). Scoped to `modern_chevron` only (transform on the inner price-strip; the `price-block` container stays at top:0/left:0 so positioning logic/tests are unchanged). +test. tsc clean; build success; ProductCard tests 15/15.

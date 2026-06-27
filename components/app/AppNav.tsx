@@ -181,8 +181,10 @@ export function ThemeToggle() {
 }
 
 export function TopNavHeader() {
+  // Non-sticky + transparent: just the theme toggle in the top-right. Avoids a
+  // translucent blurred bar lingering over the page while scrolling.
   return (
-    <header className="sticky top-0 z-30 hidden h-16 w-full items-center justify-end border-b border-border bg-background/80 px-6 backdrop-blur-md transition-colors duration-300 md:flex">
+    <header className="hidden h-12 w-full items-center justify-end px-5 md:flex">
       <ThemeToggle />
     </header>
   )
@@ -206,7 +208,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className={cn("flex min-h-screen flex-col transition-[padding] duration-200 ease-out", sidebarCollapsed ? "md:pl-20" : "md:pl-64")}>
           {!isStudioRoute && <TopNavHeader />}
           <MobileAppHeader />
-          <main className={cn("flex-1", isStudioRoute ? "p-0" : "p-6 lg:p-8")}>{children}</main>
+          <main className={cn("flex-1", isStudioRoute ? "p-0" : "p-4 lg:p-5")}>{children}</main>
         </div>
         <Toaster richColors position="top-right" />
       </div>

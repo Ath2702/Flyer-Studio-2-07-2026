@@ -87,6 +87,7 @@ export function ProductNameAutocomplete({
   const [debouncedQuery, setDebouncedQuery] = useState("")
   const containerRef = useRef<HTMLDivElement>(null)
   const suppressNextSearchRef = useRef(false)
+  const requestSeqRef = useRef(0)
 
   useEffect(() => {
     if (suppressNextSearchRef.current) {
@@ -94,21 +95,24 @@ export function ProductNameAutocomplete({
       setDebouncedQuery("")
       return
     }
-    const handle = setTimeout(() => setDebouncedQuery(value.trim()), 250)
+    const handle = setTimeout(() => setDebouncedQuery(value.trim()), 300)
     return () => clearTimeout(handle)
   }, [value])
 
   useEffect(() => {
     if (debouncedQuery.length < 2) {
+      requestSeqRef.current += 1
       setResults([])
       setLoading(false)
       return
     }
     const controller = new AbortController()
+    const requestId = ++requestSeqRef.current
     setLoading(true)
     const libraryRows = searchLocalLibrary(debouncedQuery)
     searchImageBank(debouncedQuery, controller.signal)
       .then(({ results }) => {
+        if (requestId !== requestSeqRef.current || controller.signal.aborted) return
         const bankRows: AutocompleteRow[] = results.slice(0, 9 - libraryRows.length).map((row) => ({
           id: row.id,
           source: "bank",
@@ -124,9 +128,12 @@ export function ProductNameAutocomplete({
       })
       .catch((err) => {
         if (err.name === "AbortError") return
+        if (requestId !== requestSeqRef.current || controller.signal.aborted) return
         setResults(libraryRows)
       })
-      .finally(() => setLoading(false))
+      .finally(() => {
+        if (requestId === requestSeqRef.current && !controller.signal.aborted) setLoading(false)
+      })
     return () => controller.abort()
   }, [debouncedQuery])
 

@@ -16,11 +16,6 @@ import type { TemplateDefinition } from "@/lib/types"
 import { useLocalEntitlements } from "@/lib/billing/entitlements"
 import { toast } from "sonner"
 
-function templateThumbnailSrc(src?: string | null) {
-  if (!src || src.startsWith("data:") || src.endsWith(".svg")) return src ?? undefined
-  return `/_next/image?url=${encodeURIComponent(src)}&w=640&q=70`
-}
-
 function recordBrokenTemplateImage(slug: string, url: string | undefined, reason: string) {
   if (typeof window === "undefined" || !url) return
   try {
@@ -75,7 +70,7 @@ export function TemplateCard({
   )
 
   const currentSrc = candidates[srcIndex] ?? candidates[0]
-  const thumbnailSrc = templateThumbnailSrc(currentSrc)
+  const thumbnailSrc = currentSrc
 
   useEffect(() => {
     setSrcIndex(0)
@@ -163,7 +158,7 @@ export function TemplateCard({
   return (
     <Link ref={cardRef} href={`/studio/${template.slug}`} data-testid="template-card" data-template-slug={template.slug} onClick={handleOpen} aria-busy={pending}>
       <Card className="relative group overflow-hidden border-border bg-card transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10">
-        <div className="relative aspect-[16/10] overflow-hidden bg-muted">
+        <div className="relative aspect-video overflow-hidden bg-muted">
           {failed || candidates.length === 0 ? (
             // Branded fallback keeps the card visible + selectable when every image
             // source fails, instead of a blank grey box or a removed card.
@@ -189,7 +184,6 @@ export function TemplateCard({
                   priority={priority}
                   loading={priority ? "eager" : "lazy"}
                   decoding="async"
-                  unoptimized
                   className={cn(
                     "object-cover transition-all duration-500 group-hover:scale-[1.03]",
                     loaded ? "opacity-100" : "opacity-0"
@@ -221,10 +215,10 @@ export function TemplateCard({
             {template.is_ai ? <Badge className="border-0 bg-black text-white">AI</Badge> : null}
           </div>
         </div>
-        <div className={cn("p-3", pending && "invisible")}>
+        <div className={cn("p-2.5", pending && "invisible")}>
           <div className="flex items-center justify-between gap-2">
-            <h3 className="min-w-0 truncate text-base font-semibold">{template.name}</h3>
-            <Badge variant="outline" className="shrink-0">
+            <h3 className="min-w-0 truncate text-sm font-semibold">{template.name}</h3>
+            <Badge variant="outline" className="shrink-0 text-[10px]">
               {languageLabel}
             </Badge>
           </div>

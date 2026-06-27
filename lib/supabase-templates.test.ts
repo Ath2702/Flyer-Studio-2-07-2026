@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   getTemplateBySlug,
   getTemplates,
+  getCustomerCardImageCandidates,
   getTemplateVisibilityDiagnostics,
   isKnownGoodCardImage,
   isLongCacheSafeTemplatePreviewUrl,
@@ -120,6 +121,18 @@ describe("Supabase-backed templates", () => {
     expect(bySlug.has("one-grab-many-smiles")).toBe(false)
   })
 
+  it("uses the header-images slug convention before local card images for Supabase-backed rows", () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://proj.supabase.co")
+    seedSupabase([{ slug: "weekend-big-deals", name: "Weekend Big Deals", is_published: true }])
+
+    const card = getTemplates({ language: "en" }).find((t) => t.slug === "weekend-big-deals")
+
+    expect(card).toBeDefined()
+    expect(card ? getCustomerCardImageCandidates(card)[0] : null).toBe(
+      "https://proj.supabase.co/storage/v1/object/public/header-images/weekend-big-deals.png"
+    )
+  })
+
   it("shows Supabase-only templates when they have valid-looking public image URLs", () => {
     seedSupabase([{ slug: "brand-new-supabase-deal", name: "Brand New", hero_image_url: SUPABASE_HERO }])
     const all = getTemplates({ language: "all" })
@@ -130,6 +143,35 @@ describe("Supabase-backed templates", () => {
     expect(newTemplate?.hero_source?.kind).toBe("pollinations")
     // Editor lookup still resolves local slugs (existing flyers / deep links).
     expect(getTemplateBySlug("weekend-big-deals")?.slug).toBe("weekend-big-deals")
+  })
+
+  it("derives Marathi Supabase card variants from *_mr columns", () => {
+    const heroEn = "https://proj.supabase.co/storage/v1/object/public/header-images/fresh-marathi-sale.png"
+    const heroMr = "https://proj.supabase.co/storage/v1/object/public/header-images-mr/fresh-marathi-sale.png"
+    seedSupabase([{
+      slug: "fresh-marathi-sale",
+      name: "Fresh Sale",
+      name_mr: "ताजी बचत",
+      description: "Fresh supermarket offers.",
+      description_mr: "ताज्या ऑफर्स.",
+      hero_image_url: heroEn,
+      hero_image_url_mr: heroMr,
+      is_published: true,
+    }])
+
+    const marathi = getTemplates({ language: "mr" }).find((template) => template.slug === "fresh-marathi-sale-mr")
+
+    expect(marathi).toMatchObject({
+      slug: "fresh-marathi-sale-mr",
+      name: "ताजी बचत",
+      description: "ताज्या ऑफर्स.",
+      language: "mr",
+      template_group_key: "fresh-marathi-sale",
+      hero_image_url: heroMr,
+      preview_image_url: heroMr,
+      is_supabase: true,
+    })
+    expect(marathi?.defaultZones.hero.backgroundImage).toBe(heroMr)
   })
 
   it("orders Supabase imports by sort_order after merging local-backed rows", () => {

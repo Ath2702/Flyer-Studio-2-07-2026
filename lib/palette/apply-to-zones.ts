@@ -55,7 +55,7 @@ export function applyPaletteToZones(
           ? zones.productGrid.productAreaBackground
           : palette.grid_bg,
       productAreaBackgroundOverride: syncProductAreaBackground
-        ? false
+        ? true
         : zones.productGrid.productAreaBackgroundOverride,
       // Deliberately NOT writing card background here. An auto palette controls
       // grid / footer / badge / date surfaces only; product cards stay on their
@@ -68,6 +68,7 @@ export function applyPaletteToZones(
     footer: {
       ...zones.footer,
       backgroundColor: palette.footer_bg,
+      footerBackgroundOverride: syncProductAreaBackground ? true : zones.footer.footerBackgroundOverride,
       textColor: palette.footer_text_color,
       accentColor: palette.footer_accent_color,
     },

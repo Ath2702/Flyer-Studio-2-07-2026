@@ -169,6 +169,85 @@ describe("canvas export", () => {
     }))
   })
 
+  it("inlines the marked hero image as a data URL before html-to-image captures it", async () => {
+    const canvas = addCanvas()
+    const hero = document.createElement("img")
+    hero.dataset.exportInline = "true"
+    hero.setAttribute("src", "/templates/hero/weekend-big-deals.png")
+    Object.defineProperty(hero, "complete", { configurable: true, value: true })
+    Object.defineProperty(hero, "decode", { configurable: true, value: vi.fn().mockResolvedValue(undefined) })
+    canvas.appendChild(hero)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" }), {
+        headers: { "Content-Type": "image/png" },
+        status: 200,
+      }))
+    )
+    mocks.toPng.mockImplementation(async (node: HTMLElement) => {
+      const capturedHero = node.querySelector<HTMLImageElement>('img[data-export-inline="true"]')
+      expect(capturedHero?.getAttribute("src")).toMatch(/^data:image\/png;base64,/)
+      return "data:image/png;base64,exported"
+    })
+
+    await expect(captureFlyerCanvas("png")).resolves.toBe("data:image/png;base64,exported")
+
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/templates/hero/weekend-big-deals.png"), expect.any(Object))
+    expect(hero.getAttribute("src")).toBe("/templates/hero/weekend-big-deals.png")
+  })
+
+  it("uses the export proxy when inlining a public remote hero image", async () => {
+    const canvas = addCanvas()
+    const hero = document.createElement("img")
+    const remoteUrl = "https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images/weekend-big-deals.png"
+    hero.dataset.exportInline = "true"
+    hero.setAttribute("src", remoteUrl)
+    Object.defineProperty(hero, "complete", { configurable: true, value: true })
+    Object.defineProperty(hero, "decode", { configurable: true, value: vi.fn().mockResolvedValue(undefined) })
+    canvas.appendChild(hero)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Blob([new Uint8Array([4, 5, 6])], { type: "image/png" }), {
+        headers: { "Content-Type": "image/png" },
+        status: 200,
+      }))
+    )
+    mocks.toPng.mockResolvedValue("data:image/png;base64,exported")
+
+    await captureFlyerCanvas("png")
+
+    expect(fetch).toHaveBeenCalledWith(
+      `/api/export/image-proxy?url=${encodeURIComponent(remoteUrl)}`,
+      expect.any(Object)
+    )
+  })
+
+  it("uses the export proxy when inlining an allowed external fallback hero", async () => {
+    const canvas = addCanvas()
+    const hero = document.createElement("img")
+    const remoteUrl = "https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=640"
+    hero.dataset.exportInline = "true"
+    hero.setAttribute("src", remoteUrl)
+    Object.defineProperty(hero, "complete", { configurable: true, value: true })
+    Object.defineProperty(hero, "decode", { configurable: true, value: vi.fn().mockResolvedValue(undefined) })
+    canvas.appendChild(hero)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Blob([new Uint8Array([7, 8, 9])], { type: "image/jpeg" }), {
+        headers: { "Content-Type": "image/jpeg" },
+        status: 200,
+      }))
+    )
+    mocks.toPng.mockResolvedValue("data:image/png;base64,exported")
+
+    await captureFlyerCanvas("png")
+
+    expect(fetch).toHaveBeenCalledWith(
+      `/api/export/image-proxy?url=${encodeURIComponent(remoteUrl)}`,
+      expect.any(Object)
+    )
+  })
+
   it("restores the previous export-rendering state after capture failure", async () => {
     addCanvas()
     document.body.classList.add("export-rendering")

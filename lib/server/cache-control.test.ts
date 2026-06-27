@@ -129,7 +129,7 @@ describe("public short cache helpers", () => {
 
   it("keeps static public asset caching separate from JSON metadata", () => {
     expect(publicStaticAssetHeaders()["Cache-Control"]).toBe(
-      "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
+      "public, max-age=31536000, immutable"
     )
   })
 })

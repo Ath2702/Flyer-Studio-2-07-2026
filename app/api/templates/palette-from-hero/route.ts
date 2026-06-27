@@ -5,6 +5,7 @@ import { buildPaletteWrapper, isPaletteWrapper, type PaletteWrapper } from "@/li
 import { normalizeTemplatePalette } from "@/lib/template-palette"
 import { isTemplateAdmin } from "@/lib/server/admin"
 import { withNoStore } from "@/lib/server/cache-control"
+import { invalidateTemplateCaches } from "@/lib/server/cache-invalidation"
 import { getClientIp, rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -129,6 +130,7 @@ async function handleSaveDefault(body: SaveBody) {
     .eq("slug", slug)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  await invalidateTemplateCaches()
   return NextResponse.json({ ok: true, slug, wrapper })
 }
 

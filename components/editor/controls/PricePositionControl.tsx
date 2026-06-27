@@ -7,7 +7,9 @@ import { clampPriceBlockPosition } from "@/lib/discount"
 import type { PricingSettings } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-type PriceBlockPosition = PricingSettings["price_block_position"]
+type PriceBlockPosition = NonNullable<PricingSettings["price_block_position"]>
+
+const DEFAULT_VISUAL_PRICE_BLOCK_POSITION: PriceBlockPosition = { x: 8, y: 24 }
 
 interface PricePositionControlProps {
   value?: Partial<PriceBlockPosition> | null
@@ -17,9 +19,12 @@ interface PricePositionControlProps {
 export function PricePositionControl({ value, onChange }: PricePositionControlProps) {
   const padRef = useRef<HTMLDivElement>(null)
   const rafRef = useRef<number | null>(null)
-  const latestPositionRef = useRef<PriceBlockPosition>({ x: 0, y: 0 })
+  const latestPositionRef = useRef<PriceBlockPosition>(DEFAULT_VISUAL_PRICE_BLOCK_POSITION)
   const [dragging, setDragging] = useState(false)
-  const externalPosition = useMemo(() => clampPriceBlockPosition(value), [value])
+  const externalPosition = useMemo(
+    () => (value == null ? DEFAULT_VISUAL_PRICE_BLOCK_POSITION : clampPriceBlockPosition(value)),
+    [value]
+  )
   const [visualPosition, setVisualPosition] = useState<PriceBlockPosition>(externalPosition)
   const position = visualPosition
 

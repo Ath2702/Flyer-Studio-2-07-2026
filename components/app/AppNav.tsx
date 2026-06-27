@@ -122,6 +122,7 @@ function UserFooter({ collapsed = false }: { collapsed?: boolean }) {
         {/* Avatar */}
         <div className="relative shrink-0">
           {user.avatarUrl ? (
+            // OAuth avatar hosts vary by provider/user and are not all in next.config remotePatterns.
             <Image
               src={user.avatarUrl}
               alt="Profile"

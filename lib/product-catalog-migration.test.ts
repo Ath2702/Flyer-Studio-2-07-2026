@@ -17,4 +17,19 @@ describe("product catalog search migration", () => {
     expect(sql).toContain("basket_items_unique_image_bank_per_basket_idx")
     expect(sql).toContain("where image_bank_id is not null")
   })
+
+  it("adds cache hierarchy indexes and cache invalidation notify triggers", () => {
+    const migrationDir = join(process.cwd(), "supabase", "migrations")
+    const sql = readdirSync(migrationDir)
+      .filter((file) => file.endsWith(".sql"))
+      .map((file) => readFileSync(join(migrationDir, file), "utf8"))
+      .join("\n")
+
+    expect(sql).toContain("templates_public_directory_idx")
+    expect(sql).toContain("image_bank_search_fts_covering_idx")
+    expect(sql).toContain("notify_cache_invalidation")
+    expect(sql).toContain("templates_cache_invalidation_notify")
+    expect(sql).toContain("image_bank_cache_invalidation_notify")
+    expect(sql).toContain("my_library_images_cache_invalidation_notify")
+  })
 })

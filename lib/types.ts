@@ -19,7 +19,7 @@ export type HeroRenderMode = "designed_image" | "editable_overlay"
 // "custom" is retained for back-compat with older saved flyers.
 export type OfferBadgeType = "percentage" | "save" | "custom" | "none" | "bogo"
 
-export type PriceTagStyle = "retail_split" | "classic_red" | "minimal" | "mrp_sale_save" | "clean" | "modern_chevron"
+export type PriceTagStyle = "retail_split" | "minimal" | "mrp_sale_save" | "clean" | "modern_chevron" | "custom"
 
 export interface PricingSettings {
   show_price: boolean
@@ -39,7 +39,11 @@ export interface PricingSettings {
   price_badge_size: number
   mrp_badge_size: number
   offer_badge_size: number
-  price_block_position: {
+  price_block_position?: {
+    x: number
+    y: number
+  }
+  offer_badge_block_position?: {
     x: number
     y: number
   }
@@ -218,6 +222,7 @@ export interface FlyerZones {
     socialIconsVisible: boolean
     qrVisible: boolean
     backgroundColor: string
+    footerBackgroundOverride?: boolean
     textColor: string
     accentColor?: string
     customTermsText?: string
@@ -340,7 +345,7 @@ export interface ProductState {
   price_badge_size?: number
   mrp_badge_size?: number
   offer_badge_size?: number
-  pricing_container_style?: "global" | "classic_red" | "retail_split" | "pill" | "box" | "minimal" | "mrp_sale_save" | "clean" | "modern_chevron"
+  pricing_container_style?: "global" | "classic_red" | "retail_split" | "pill" | "box" | "minimal" | "mrp_sale_save" | "clean" | "modern_chevron" | "custom"
   pricing_container_size?: number
   product_name_font_size?: number
   layout?: { x: number; y: number; w: number; h: number; col?: number; row?: number; col_span?: number; row_span?: number } | null
@@ -364,7 +369,7 @@ export interface ProductState {
     size_pct: number
   }
   pricing_container: {
-    style_override: "global" | "classic_red" | "retail_split" | "pill" | "box" | "minimal" | "mrp_sale_save" | "clean" | "modern_chevron" | "default" | "compact-pill" | "boxed" | "floating-badge" | "strikethrough-stack"
+    style_override: "global" | "classic_red" | "retail_split" | "pill" | "box" | "minimal" | "mrp_sale_save" | "clean" | "modern_chevron" | "custom" | "default" | "compact-pill" | "boxed" | "floating-badge" | "strikethrough-stack"
     size_pct: number
   }
   pricing_container_size_pct?: number
@@ -450,6 +455,8 @@ export interface TemplateDefinition {
   is_pro: boolean
   badges: string[]
   sort_order: number
+  created_at?: string
+  updated_at?: string
   vibe: string
   color_palette: {
     primary: string

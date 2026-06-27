@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react"
-import { beforeEach, describe, expect, it } from "vitest"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { QuickPaletteBar } from "@/components/editor/QuickPaletteBar"
 import { useEditorStore } from "@/lib/editor-store"
@@ -9,9 +9,28 @@ function zones() {
   return JSON.parse(JSON.stringify(sampleTemplates[0].defaultZones))
 }
 
+function mockAnimationFrame() {
+  const callbacks: FrameRequestCallback[] = []
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    callbacks.push(callback)
+    return callbacks.length
+  })
+  vi.stubGlobal("cancelAnimationFrame", vi.fn())
+
+  return () => {
+    const pending = callbacks.splice(0)
+    pending.forEach((callback) => callback(0))
+  }
+}
+
 describe("QuickPaletteBar", () => {
   beforeEach(() => {
     useEditorStore.getState().init("quick-palette-bar-test", zones())
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it("is editor-only chrome that is ignored on export", () => {
@@ -23,7 +42,8 @@ describe("QuickPaletteBar", () => {
 
   it("sets the grid background as a manual override", () => {
     render(<QuickPaletteBar />)
-    const input = within(screen.getByTestId("quick-grid-color")).getByLabelText("Grid background color")
+    fireEvent.click(within(screen.getByTestId("quick-grid-color")).getByLabelText("Grid background color"))
+    const input = screen.getByLabelText("Grid background color picker")
     fireEvent.change(input, { target: { value: "#abcdef" } })
 
     const grid = useEditorStore.getState().zones?.productGrid
@@ -31,9 +51,34 @@ describe("QuickPaletteBar", () => {
     expect(grid?.productAreaBackgroundOverride).toBe(true)
   })
 
+  it("coalesces live grid color previews to one animation frame", () => {
+    const flushAnimationFrame = mockAnimationFrame()
+    render(<QuickPaletteBar />)
+    fireEvent.click(within(screen.getByTestId("quick-grid-color")).getByLabelText("Grid background color"))
+    const input = screen.getByLabelText("Grid background color picker")
+
+    fireEvent.input(input, { target: { value: "#111111" } })
+    fireEvent.input(input, { target: { value: "#222222" } })
+    fireEvent.input(input, { target: { value: "#333333" } })
+
+    expect(useEditorStore.getState().zones?.productGrid.productAreaBackground).not.toBe("#333333")
+
+    act(() => {
+      flushAnimationFrame()
+    })
+
+    expect(useEditorStore.getState().zones?.productGrid.productAreaBackground).toBe("#333333")
+    expect(useEditorStore.getState().zones?.productGrid.productAreaBackgroundOverride).toBe(true)
+
+    fireEvent.change(input, { target: { value: "#333333" } })
+
+    expect(useEditorStore.getState().zones?.productGrid.productAreaBackground).toBe("#333333")
+  })
+
   it("sets the footer background without touching the grid override flag", () => {
     render(<QuickPaletteBar />)
-    const input = within(screen.getByTestId("quick-footer-color")).getByLabelText("Footer background color")
+    fireEvent.click(within(screen.getByTestId("quick-footer-color")).getByLabelText("Footer background color"))
+    const input = screen.getByLabelText("Footer background color picker")
     fireEvent.change(input, { target: { value: "#123456" } })
 
     expect(useEditorStore.getState().zones?.footer.backgroundColor).toBe("#123456")
@@ -68,7 +113,8 @@ describe("QuickPaletteBar", () => {
   it("resets grid & footer back to the auto palette (clears the manual override)", () => {
     render(<QuickPaletteBar />)
     // Make a manual grid override first.
-    fireEvent.change(within(screen.getByTestId("quick-grid-color")).getByLabelText("Grid background color"), {
+    fireEvent.click(within(screen.getByTestId("quick-grid-color")).getByLabelText("Grid background color"))
+    fireEvent.change(screen.getByLabelText("Grid background color picker"), {
       target: { value: "#abcdef" },
     })
     expect(useEditorStore.getState().zones?.productGrid.productAreaBackgroundOverride).toBe(true)
@@ -77,5 +123,18 @@ describe("QuickPaletteBar", () => {
 
     expect(useEditorStore.getState().zones?.productGrid.productAreaBackgroundOverride).toBe(false)
     expect(useEditorStore.getState().zones?.productGrid.productAreaBackground).not.toBe("#ABCDEF")
+  })
+
+  it("shows a hex fallback control for tablet and mobile color editing", () => {
+    render(<QuickPaletteBar />)
+    fireEvent.click(within(screen.getByTestId("quick-grid-color")).getByLabelText("Grid background color"))
+
+    const hex = screen.getByLabelText("Grid background color hex")
+    fireEvent.change(hex, { target: { value: "#445566" } })
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+
+    const grid = useEditorStore.getState().zones?.productGrid
+    expect(grid?.productAreaBackground).toBe("#445566")
+    expect(grid?.productAreaBackgroundOverride).toBe(true)
   })
 })

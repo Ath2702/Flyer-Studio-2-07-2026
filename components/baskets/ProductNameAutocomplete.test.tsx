@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { useState } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -55,5 +55,29 @@ describe("ProductNameAutocomplete thumbnails", () => {
       image_url: "/full/am-milk.png",
       thumb_url: "/thumbs/am-milk-a1b2c3d4.webp",
     }))
+  })
+
+  it("debounces catalog search until typing pauses for 300ms", async () => {
+    vi.useFakeTimers()
+    vi.mocked(searchImageBank).mockResolvedValue({ count: 0, results: [] })
+
+    try {
+      render(<Harness onPick={vi.fn()} />)
+      fireEvent.change(screen.getByPlaceholderText("Product name"), { target: { value: "amul" } })
+
+      await act(async () => {
+        vi.advanceTimersByTime(299)
+      })
+      expect(searchImageBank).not.toHaveBeenCalled()
+
+      await act(async () => {
+        vi.advanceTimersByTime(1)
+        await Promise.resolve()
+      })
+
+      expect(searchImageBank).toHaveBeenCalledWith("amul", expect.any(AbortSignal))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

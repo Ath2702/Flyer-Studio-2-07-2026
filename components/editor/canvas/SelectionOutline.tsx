@@ -21,7 +21,9 @@ export function SelectionOutline({ label, active, hovered, className }: Selectio
         className
       )}
     >
-      <div className="absolute left-2 top-2 rounded-full bg-blue-600 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">{label}</div>
+      {label ? (
+        <div className="absolute left-2 top-2 rounded-full bg-blue-600 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">{label}</div>
+      ) : null}
     </div>
   )
 }

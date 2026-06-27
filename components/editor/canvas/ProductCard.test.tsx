@@ -99,13 +99,27 @@ describe("ProductCard pricing display", () => {
     expect(screen.queryByText("MRP")).not.toBeInTheDocument()
   })
 
+  it("keeps untouched flyers on the stacked default price position", () => {
+    render(<ProductCard {...baseProps} />)
+
+    const priceBlock = screen.getByTestId("price-block")
+
+    expect(priceBlock).toHaveStyle({ left: "8px", top: "48px" })
+    expect(priceBlock).toHaveTextContent("MRP")
+    expect(priceBlock).toHaveTextContent("113")
+  })
+
   it("moves the linked price and MRP block without moving the offer badge", () => {
     const { rerender } = render(<ProductCard {...baseProps} priceBlockPosition={{ x: 0, y: 0 }} />)
 
     const priceBlock = screen.getByTestId("price-block")
     const offerBadge = screen.getByTestId("offer-badge")
 
-    expect(priceBlock).toHaveStyle({ left: "8px" })
+    expect(priceBlock).toHaveStyle({
+      left: "0%",
+      top: "0%",
+      transform: "translate(-0%, -0%)",
+    })
     expect(priceBlock).toHaveTextContent("MRP")
     expect(priceBlock).toHaveTextContent("₹113")
     expect(offerBadge).toHaveStyle({ right: "8px", top: "8px" })
@@ -118,6 +132,31 @@ describe("ProductCard pricing display", () => {
       transform: "translate(-100%, -35%)",
     })
     expect(screen.getByTestId("offer-badge")).toHaveStyle({ right: "8px", top: "8px" })
+  })
+
+  it("moves the offer badge when an explicit badge block position is set", () => {
+    const { rerender } = render(<ProductCard {...baseProps} offerBadgeBlockPosition={{ x: 0, y: 0 }} />)
+
+    const priceBlock = screen.getByTestId("price-block")
+    const offerBadge = screen.getByTestId("offer-badge")
+
+    expect(priceBlock).toHaveStyle({ left: "8px", top: "48px" })
+    expect(offerBadge).toHaveStyle({
+      left: "0%",
+      top: "0%",
+      right: "auto",
+      transform: "translate(-0%, -0%) scale(1)",
+    })
+
+    rerender(<ProductCard {...baseProps} offerBadgeBlockPosition={{ x: 100, y: 35 }} />)
+
+    expect(screen.getByTestId("offer-badge")).toHaveStyle({
+      left: "100%",
+      top: "35%",
+      right: "auto",
+      transform: "translate(-100%, -35%) scale(1)",
+    })
+    expect(screen.getByTestId("price-block")).toHaveStyle({ left: "8px", top: "48px" })
   })
 
   it("uses the configured MRP badge color", () => {
@@ -179,13 +218,30 @@ describe("ProductCard pricing display", () => {
 
     expect(screen.getByTestId("product-card")).toHaveClass("overflow-visible")
     expect(screen.getByTestId("modern-chevron-mrp")).toHaveStyle({ minWidth: "28px" })
-    expect(screen.getByTestId("modern-chevron-price")).toHaveStyle({ minWidth: "42px" })
+    expect(screen.getByTestId("modern-chevron-price")).toHaveStyle({ minWidth: "48px" })
     expect(screen.getByTestId("offer-badge")).toHaveStyle({
       right: "2px",
       top: "2px",
       width: "30px",
       height: "30px",
     })
+  })
+
+  it("gives Modern Chevron enough right-side room for wider prices", () => {
+    render(
+      <ProductCard
+        {...baseProps}
+        sale_price={1499}
+        regular_price={1999}
+        unit={null}
+        pricingContainerStyle="modern_chevron"
+      />
+    )
+
+    const price = screen.getByTestId("modern-chevron-price")
+    expect(price).toHaveTextContent("1499")
+    expect(Number.parseInt(price.style.paddingRight, 10)).toBeGreaterThanOrEqual(18)
+    expect(Number.parseInt(price.style.minWidth, 10)).toBeGreaterThanOrEqual(72)
   })
 
   it("uses a separate product name background without changing the card surface", () => {
@@ -210,6 +266,13 @@ describe("ProductCard pricing display", () => {
 
     expect(screen.getByTestId("product-card")).toHaveStyle({ background: "#60A5FA" })
     expect(screen.getByTestId("product-name").parentElement).toHaveStyle({ background: "transparent" })
+  })
+
+  it("keeps Marathi product names visually as bold as English names", () => {
+    render(<ProductCard {...baseProps} language="mr" name="à¤¤à¤¾à¤œà¥‡ à¤Ÿà¤®à¤¾à¤Ÿà¤°" />)
+
+    expect(screen.getByTestId("product-name")).toHaveStyle({ fontWeight: "800" })
+    expect(screen.getByTestId("product-name").style.fontFamily).toContain("--font-geist-sans")
   })
 
   it("does not draw a divider line above the product name strip", () => {

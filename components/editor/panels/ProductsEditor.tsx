@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import { AlertTriangle, ChevronDown, ChevronRight, ImageIcon, Package, Plus, Tag } from "lucide-react"
 
 import { SafeProductImage } from "@/components/common/SafeProductImage"
+import { BadgePositionControl } from "@/components/editor/controls/BadgePositionControl"
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
 import { PanelAccentLabel } from "@/components/editor/controls/PanelAccentLabel"
 import { PricePositionControl } from "@/components/editor/controls/PricePositionControl"
@@ -309,10 +310,11 @@ export function ProductsEditor() {
           </div>
         ) : null}
 
-        {globalPricing.offer_badge_type === "custom" ? (
+        {globalPricing.offer_badge_type === "custom" || globalPricing.price_tag_style === "custom" ? (
           <Label className="grid gap-1 text-sm font-medium">
             Custom badge text
             <Input
+              aria-label="Custom badge text"
               value={zones?.pricing_settings?.custom_offer_text ?? ""}
               maxLength={24}
               placeholder="OFFER"
@@ -331,11 +333,11 @@ export function ProductsEditor() {
             { label: "Clean", value: "clean" },
             { label: "MRP\n+\nSave", value: "mrp_sale_save" },
             { label: "Chevron", value: "modern_chevron" },
-            { label: "Classic Red", value: "classic_red" },
+            { label: "Custom", value: "custom" },
             { label: "Minimal", value: "minimal" },
           ]}
           testIdPrefix="global-price-style"
-          onChange={(price_tag_style) => applyGlobalPricing({ price_tag_style })}
+          onChange={(price_tag_style) => applyGlobalPricing(price_tag_style === "custom" ? { price_tag_style, show_offer_badge: true } : { price_tag_style })}
         />
 
         <LabeledSlider
@@ -380,6 +382,10 @@ export function ProductsEditor() {
         <PricePositionControl
           value={globalPricing.price_block_position}
           onChange={(price_block_position) => applyGlobalPricing({ price_block_position })}
+        />
+        <BadgePositionControl
+          value={globalPricing.offer_badge_block_position}
+          onChange={(offer_badge_block_position) => applyGlobalPricing({ offer_badge_block_position })}
         />
       </section>
 

@@ -126,6 +126,7 @@ export function TemplateFrame({
             </div>
             {store.show_logo && store.logo_url ? (
               <div className="flex max-w-[180px] flex-col items-end gap-2 text-right">
+                {/* Store logos can be user-provided external URLs outside configured image domains. */}
                 <Image src={store.logo_url} alt={store.name} width={160} height={64} className="max-h-16 w-auto rounded-[8px] object-contain" unoptimized />
                 <div className="text-sm font-bold">{store.name}</div>
               </div>

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { MAX_BASKETS_PER_STORE, MAX_ITEMS_PER_BASKET, type BasketItemInput } from "@/lib/baskets"
 import { withNoStore } from "@/lib/server/cache-control"
+import { invalidateImageLibraryCacheForUser } from "@/lib/server/cache-invalidation"
 import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -23,7 +24,7 @@ async function getCurrentStore({ autoCreate = false }: { autoCreate?: boolean } 
     .eq("owner_id", user.id)
     .maybeSingle()
 
-  if (store) return { supabase, store }
+  if (store) return { supabase, store, user }
 
   if (!autoCreate) return { error: "Store not found" as const, status: 404 }
 
@@ -43,7 +44,7 @@ async function getCurrentStore({ autoCreate = false }: { autoCreate?: boolean } 
   if (createError || !created) {
     return { error: createError?.message ?? "Could not create store", status: 500 }
   }
-  return { supabase, store: created }
+  return { supabase, store: created, user }
 }
 
 // User-owned baskets — never cache (list + create).
@@ -123,7 +124,7 @@ function sanitizeItems(items: unknown): BasketItemInput[] {
 async function createBasket(request: Request) {
   const ctx = await getCurrentStore({ autoCreate: true })
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
-  const { supabase, store } = ctx
+  const { supabase, store, user } = ctx
 
   const limited = rateLimit("baskets-create", store.id, { limit: 30, windowMs: 60_000 })
   if (limited.limited) return rateLimitResponse(limited)
@@ -183,6 +184,8 @@ async function createBasket(request: Request) {
       return NextResponse.json({ error: itemsError.message }, { status: 500 })
     }
   }
+
+  await invalidateImageLibraryCacheForUser(user.id)
 
   return NextResponse.json({ basket }, { status: 201 })
 }

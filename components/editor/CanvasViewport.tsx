@@ -229,7 +229,7 @@ export function CanvasViewport({
             type="button"
             data-testid="canvas-fit-width"
             className={cn(
-              "hidden h-7 rounded-md px-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 2xl:inline-flex 2xl:items-center",
+              "hidden h-7 rounded-md px-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 lg:inline-flex lg:items-center",
               viewMode === "fit-width" && "bg-primary/10 text-primary"
             )}
             onClick={() => setModeAndResetScroll("fit-width")}
@@ -241,7 +241,7 @@ export function CanvasViewport({
             type="button"
             data-testid="canvas-actual-size"
             className={cn(
-              "hidden h-7 rounded-md px-2 tabular-nums hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 2xl:inline-flex 2xl:items-center",
+              "hidden h-7 rounded-md px-2 tabular-nums hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 lg:inline-flex lg:items-center",
               viewMode === "actual-size" && "bg-primary/10 text-primary"
             )}
             onClick={() => setModeAndResetScroll("actual-size")}

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { resolveImageBankThumbnailUrl } from "@/lib/image-bank-thumbnails"
 import { withNoStore } from "@/lib/server/cache-control"
 import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
@@ -109,7 +110,7 @@ async function searchImageBank(request: Request) {
     subcategory: row.subcategory ?? null,
     pack_size: row.pack_size ?? null,
     image_url: row.image_url ?? "",
-    thumb_url: row.thumb_url ?? null,
+    thumb_url: resolveImageBankThumbnailUrl(row.thumb_url, row.image_url),
     aliases: row.aliases ?? [],
     variants: row.variants ?? null,
     quality_score: row.quality_score ?? 0,

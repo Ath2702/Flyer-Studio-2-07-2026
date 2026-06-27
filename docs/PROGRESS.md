@@ -1018,3 +1018,113 @@ Remaining untested or partially asserted flows:
 - Inventory manual product creation UI is not fully backend-backed yet; current E2E verifies the authenticated backend import path and DB row.
 - Export does not currently persist `png_url`/`pdf_url` storage URLs or `usage_log` download rows; E2E annotates these gaps while asserting flyer export metadata.
 - Basket price reuse is currently strongest for catalog/library picked products, not manually typed custom rows.
+
+## Latest Update - Template/Image Cache Hierarchy And Search Latency Audit
+
+- Audited homepage template loading, image-bank library rendering, product lookup search, basket autocomplete search, static asset headers, and Supabase/Postgres query paths.
+- Fixed the biggest template-load issue: `lib/supabase-templates.ts` no longer performs browser-side Supabase `select("*")` reads for public templates. It now uses `/api/templates/public`, localStorage freshness metadata, stale fallback, and explicit invalidation.
+- Added `/api/templates/public` with Redis cache-aside (`templates:public:v1`, 3600s TTL) and edge-friendly `Cache-Control: public, max-age=300, stale-while-revalidate=60`.
+- Added Redis REST cache helpers with graceful fallback: `getJsonCache`, `setJsonCache`, `delJsonCache`, `delJsonCacheByPattern`, and `cacheAsideJson`. Supports `REDIS_REST_URL` / `UPSTASH_REDIS_REST_URL` / HTTP(S) `REDIS_URL` plus `REDIS_TOKEN` / `UPSTASH_REDIS_REST_TOKEN` / `KV_REST_API_TOKEN`.
+- Cached `/api/image-bank/library` per authenticated user (`image-library:user:{userId}:v1`, 3600s TTL) while preserving private `no-store` response headers. Basket create/update/delete/item routes invalidate the affected user's key.
+- Added namespace invalidation for global image-bank mutations. `scripts/seed-image-bank.ts` now stores a derived WebP render thumbnail URL and purges `image-library:user:*:v1` after bulk upserts.
+- Template admin palette saves now call `invalidateTemplateCaches()` after a successful `templates.style_json` update.
+- Added thumbnail hardening: `image-bank/search` and `image-bank/library` synthesize Supabase rendered WebP thumbnail URLs when rows only have original public `image_bank` storage URLs, avoiding full-size originals in product grids.
+- Search lifecycle fixes: basket autocomplete now uses a strict 300ms debounce and request-sequence guards; Product Lookup search/library effects now guard stale/aborted responses so older requests cannot overwrite newer UI state; Library page search debounce is 300ms.
+- Static template assets now use immutable browser/CDN headers for `/templates/hero/:path*` and `/templates/previews/:path*`; `publicStaticAssetHeaders()` returns `public, max-age=31536000, immutable`.
+- Added migration `supabase/migrations/20260627010000_cache_hierarchy_search_indexes.sql` with template directory indexes, image-bank FTS/filter indexes, `my_library_images` store/update index, and Postgres `pg_notify('cache_invalidation', ...)` triggers for `templates`, `image_bank`, and `my_library_images`.
+
+Files added:
+
+- `app/api/templates/public/route.ts`
+- `app/api/templates/public/route.test.ts`
+- `lib/server/redis-cache.ts`
+- `lib/server/redis-cache.test.ts`
+- `lib/server/cache-keys.ts`
+- `lib/server/cache-invalidation.ts`
+- `lib/server/cache-invalidation.test.ts`
+- `lib/image-bank-thumbnails.ts`
+- `lib/image-bank-thumbnails.test.ts`
+- `supabase/migrations/20260627010000_cache_hierarchy_search_indexes.sql`
+- `docs/superpowers/plans/2026-06-27-cache-hierarchy.md`
+
+Files modified:
+
+- `lib/supabase-templates.ts`, `lib/supabase-templates.test.ts`
+- `app/api/image-bank/library/route.ts`, `app/api/image-bank/library/route.test.ts`
+- `app/api/image-bank/search/route.ts`, `app/api/image-bank/search/route.test.ts`
+- `app/api/templates/palette-from-hero/route.ts`, `app/api/templates/palette-from-hero/route.test.ts`
+- `app/api/baskets/route.ts`, `app/api/baskets/[id]/route.ts`, `app/api/baskets/[id]/items/route.ts`
+- `components/product-lookup/ProductLookupDialog.tsx`
+- `components/baskets/ProductNameAutocomplete.tsx`, `components/baskets/ProductNameAutocomplete.test.tsx`
+- `app/(app)/library/page.tsx`, `app/(app)/library/page.test.tsx`
+- `next.config.mjs`, `lib/server/cache-control.ts`, `lib/server/cache-control.test.ts`, `tests/static-cache-config.test.ts`
+- `lib/product-catalog-migration.test.ts`
+- `scripts/seed-image-bank.ts`
+
+Verification:
+
+- `npm test -- lib/server/redis-cache.test.ts lib/server/cache-invalidation.test.ts app/api/templates/palette-from-hero/route.test.ts app/api/templates/public/route.test.ts app/api/image-bank/search/route.test.ts app/api/image-bank/library/route.test.ts` passed: 6 files / 26 tests.
+- `npm test -- app/api/templates/public/route.test.ts app/api/image-bank/library/route.test.ts lib/server/cache-invalidation.test.ts lib/server/redis-cache.test.ts app/api/templates/palette-from-hero/route.test.ts` passed: 5 files / 21 tests.
+- `npm test` passed: 138 files / 952 tests.
+- `npm run build` passed. Build still prints the pre-existing Tailwind warning for ambiguous `duration-[10s]` and the existing Edge runtime static-generation warning.
+
+Manual next steps:
+
+- Configure Redis in deployment with `REDIS_REST_URL` or `UPSTASH_REDIS_REST_URL` (or HTTP(S) `REDIS_URL`) and `REDIS_TOKEN` / `UPSTASH_REDIS_REST_TOKEN` / `KV_REST_API_TOKEN`.
+- Apply `supabase/migrations/20260627010000_cache_hierarchy_search_indexes.sql` to the Supabase database.
+- If templates or `image_bank` are modified directly outside the app/scripts, run an external listener/worker for the `cache_invalidation` Postgres notification channel or manually purge the corresponding Redis keys.
+
+## Latest Update - Logo And Template Browser UI Polish
+
+- Rebuilt the Flyer Studio mark and wordmark PNGs with transparent backgrounds and red folded-corner accents, then refreshed the app icon assets from the same mark.
+- Removed the black Flyer Studio logo pill from the editor topbar. The editor now shows text-only `Flyer Studio` beside the back button while the left app rail keeps the mark.
+- Tightened the templates page chrome so more templates are visible above the fold: smaller app header, denser page padding, compact tabs, in-row search, no AI Lab promo banner, smaller Shelf Tags `Soon` label, tighter template cards, and a wider desktop card grid.
+- Updated grid editing controls to use green active/inactive styling with a tool icon in the right panel and floating quick palette.
+- Updated brand/template tests to assert the text-only editor brand and the removed AI Lab promo.
+
+Files modified:
+
+- `public/logos/flyer-studio-mark-outline.png`
+- `public/logos/flyer-studio-logo-transparent.png`
+- `public/logos/flyer-studio-logo.png`
+- `app/icon.png`, `app/apple-icon.png`
+- `components/brand/FlyerStudioLogo.tsx`
+- `components/editor/TopEditorBar.tsx`
+- `components/editor/panels/UniversalCanvasControls.tsx`
+- `components/editor/QuickPaletteBar.tsx`
+- `components/app/AppNav.tsx`
+- `app/(app)/templates/page.tsx`
+- `components/templates-browser/TemplatesBrowser.tsx`
+- `components/templates-browser/TabsHeader.tsx`
+- `components/templates-browser/TemplateCard.tsx`
+- `app/brand-images.test.ts`
+- `components/templates-browser/TemplatesBrowser.test.tsx`
+
+Verification:
+
+- `npx tsc --noEmit` passed.
+- `npm test -- components/templates-browser/TemplatesBrowser.test.tsx components/editor/RightPanel.test.tsx components/editor/TopEditorBar.test.tsx components/editor/LeftSidebar.test.tsx components/app/AppNav.test.tsx app/brand-images.test.ts` passed: 6 files / 31 tests.
+- `npm run build` passed. Build still prints the existing Tailwind `duration-[10s]` ambiguity warning and Edge runtime static-generation warning.
+- Browser QA passed on `http://localhost:3012/templates` and `http://localhost:3012/studio/weekend-big-deals`: no AI promo, compact template grid, no editor black logo pill, and green grid-edit active state.
+
+## Latest Update - Export Hero Image Reliability Fix
+
+- Fixed PNG/PDF export reliability for hero images that are still network URLs when `html-to-image` captures the flyer.
+- Marked the editor hero image with `data-export-inline="true"` and added an export pre-capture step that converts marked images to data URLs, then restores the original DOM source after capture.
+- Added `/api/export/image-proxy` so public remote hero images can be fetched same-origin during export without browser CORS turning them into transparent placeholders. The proxy is restricted to known public Supabase storage/image hosts and rejects private/signed/non-image URLs.
+- Verified the reported route `http://localhost:3012/studio/the-essential-pick-every-day` exports with the hero visible. The downloaded PNG at `C:\Users\LENOVO\AppData\Local\Temp\shelfsnap-export-hero-fixed.png` has a nonblank hero region.
+
+Files modified/created:
+
+- `components/editor/canvas/HeroZone.tsx`
+- `lib/canvas-export.ts`
+- `lib/canvas-export.test.ts`
+- `app/api/export/image-proxy/route.ts`
+- `app/api/export/image-proxy/route.test.ts`
+
+Verification:
+
+- `npx tsc --noEmit` passed.
+- `npm test -- lib/canvas-export.test.ts app/api/export/image-proxy/route.test.ts components/editor/canvas/HeroZone.test.tsx` passed: 3 files / 42 tests.
+- `npm run build` passed. Build still prints the existing Tailwind `duration-[10s]` ambiguity warning and Edge runtime static-generation warning.
+- Playwright export QA passed: opened the studio flyer, exported PNG through the WhatsApp PNG flow, saved the download, and checked the top 40% hero area. Near-white pixel ratio was `0.0075`, confirming the hero area is not blank.

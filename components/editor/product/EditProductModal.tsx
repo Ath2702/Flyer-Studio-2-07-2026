@@ -7,6 +7,7 @@ import dynamic from "next/dynamic"
 import { ProductCard } from "@/components/editor/canvas/ProductCard"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
+import { useRafColorPreview } from "@/components/editor/controls/useRafColorPreview"
 import { toast } from "sonner"
 import {
   AlertDialog,
@@ -143,7 +144,7 @@ const PRICE_STYLE_LABELS: Record<string, string> = {
   clean: "Clean",
   mrp_sale_save: "MRP + Save",
   modern_chevron: "Modern Chevron",
-  classic_red: "Classic Red",
+  custom: "Custom",
   minimal: "Minimal",
   pill: "Pill",
   box: "Box",
@@ -177,6 +178,21 @@ export function EditProductModal({
     if (open) setDraft(initialDraft)
   }, [initialDraft, open])
 
+  const { schedulePreview: scheduleCardBackgroundPreview, cancelPreview: cancelCardBackgroundPreview } = useRafColorPreview(
+    (value) => {
+      setDraft((current) => (
+        current && product
+          ? normalizeProductControls({
+              ...current,
+              card_background_color: value,
+              card_background_color_override: true,
+            }, product)
+          : current
+      ))
+    },
+    !product || !draft
+  )
+
   if (!product || !draft) return null
   const activeProduct = product
   const activeDraft = draft
@@ -185,6 +201,15 @@ export function EditProductModal({
   // so Cancel always leaves the flyer untouched.
   function commit(updater: (current: ProductState) => ProductState) {
     setDraft((current) => (current ? normalizeProductControls(updater(current), activeProduct) : current))
+  }
+
+  function commitCardBackground(value: string) {
+    cancelCardBackgroundPreview()
+    commit((current) => ({
+      ...current,
+      card_background_color: value,
+      card_background_color_override: true,
+    }))
   }
 
   function commitImage(updater: (current: ProductState) => ProductState) {
@@ -360,6 +385,7 @@ export function EditProductModal({
                     customOfferText={previewPricing.custom_offer_text}
                     offerBadgeSize={previewPricing.offer_badge_size}
                     priceBlockPosition={previewPricing.price_block_position}
+                    offerBadgeBlockPosition={previewPricing.offer_badge_block_position}
                     productNameFontSize={activeDraft.product_name_font_size}
                     showPrice={Boolean(previewPricing.show_price)}
                     showMRP={Boolean(previewPricing.show_mrp)}
@@ -532,10 +558,11 @@ export function EditProductModal({
                     }))
                   }
                 />
-                {badgeType === "custom" ? (
+                {badgeType === "custom" || activeDraft.pricing_container_style === "custom" ? (
                   <Label className="grid gap-1 text-sm font-medium">
                     Custom badge text
                     <Input
+                      aria-label="Custom badge text"
                       value={activeDraft.custom_offer_text ?? ""}
                       maxLength={24}
                       placeholder="e.g. FLAT 30% OFF"
@@ -565,7 +592,11 @@ export function EditProductModal({
                   <Select
                     value={activeDraft.pricing_container_style ?? "global"}
                     onValueChange={(value) =>
-                      commitPricing((current) => ({ ...current, pricing_container_style: value as PricingStyle }))
+                      commitPricing((current) => ({
+                        ...current,
+                        pricing_container_style: value as PricingStyle,
+                        show_offer_badge: value === "custom" ? true : current.show_offer_badge,
+                      }))
                     }
                   >
                     <SelectTrigger>
@@ -578,7 +609,7 @@ export function EditProductModal({
                       <SelectItem value="clean">Clean</SelectItem>
                       <SelectItem value="mrp_sale_save">MRP + Save</SelectItem>
                       <SelectItem value="modern_chevron">Modern Chevron</SelectItem>
-                      <SelectItem value="classic_red">Classic Red</SelectItem>
+                      <SelectItem value="custom">Custom</SelectItem>
                       <SelectItem value="minimal">Minimal</SelectItem>
                       <SelectItem value="pill">Pill</SelectItem>
                       <SelectItem value="box">Box</SelectItem>
@@ -617,19 +648,15 @@ export function EditProductModal({
                     aria-label="Card background color"
                     className="h-9 w-11 rounded-md border bg-transparent p-1"
                     value={cardBackgroundInputValue}
-                    onChange={(event) => commit((current) => ({
-                      ...current,
-                      card_background_color: event.target.value,
-                      card_background_color_override: true,
-                    }))}
+                    onInput={(event) => scheduleCardBackgroundPreview(event.currentTarget.value)}
+                    onChange={(event) => {
+                      if (event.nativeEvent.type === "input") return
+                      commitCardBackground(event.target.value)
+                    }}
                   />
                   <Input
                     value={cardBackgroundInputValue}
-                    onChange={(event) => commit((current) => ({
-                      ...current,
-                      card_background_color: event.target.value,
-                      card_background_color_override: true,
-                    }))}
+                    onChange={(event) => commitCardBackground(event.target.value)}
                     className="font-mono text-xs uppercase"
                   />
                 </Label>

@@ -204,6 +204,29 @@ describe("resolveFlyerSurfacePalette", () => {
     })
   })
 
+  it("does not let a stale near-white footer override a hero-extracted footer palette", () => {
+    const zones = zonesFor("weekend-big-deals")
+    zones.footer.backgroundColor = "#FFFFFF"
+    zones.footer.textColor = "#111827"
+    zones.style_json = {
+      palette_source: "hero-auto",
+      palette_last_generated: "2026-06-27T00:00:00.000Z",
+      palette_custom: {
+        heroDominant: "#6D28D9",
+        heroSecondary: "#FACC15",
+        footerBackground: "#FACC15",
+        footerText: "#111827",
+        footerAccent: "#6D28D9",
+      },
+    }
+
+    const result = resolveFlyerSurfacePalette(zones)
+
+    expect(result.footerBackground).toBe("#FACC15")
+    expect(result.footerBackground).not.toBe("#FFFFFF")
+    expect(contrastRatio(result.footerText, result.footerBackground)).toBeGreaterThanOrEqual(4.5)
+  })
+
   it("uses warm grocery color_palette values for surfaces while the default price badge stays retail red", () => {
     const result = resolveFlyerSurfacePalette(zonesFor("daily-staples-super-sale"))
 

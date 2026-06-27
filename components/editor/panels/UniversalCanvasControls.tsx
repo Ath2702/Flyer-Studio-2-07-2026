@@ -1,10 +1,13 @@
 "use client"
 
+import { PencilRuler } from "lucide-react"
+
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { useEditorStore } from "@/lib/editor-store"
 import { DEFAULT_QUICK_GRID_LAYOUT_ID, getQuickGridLayout, type QuickGridLayoutId } from "@/lib/grid-layouts"
 import type { ProductGridLayoutType } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 type UniversalLayoutValue =
   | ProductGridLayoutType
@@ -99,22 +102,29 @@ export function UniversalCanvasControls() {
   }
 
   return (
-    <Card className="gap-3 rounded-lg p-4" data-testid="universal-canvas-controls">
+    <Card className={cn("gap-3 rounded-lg p-4", isGridEditing && "border-emerald-500/60 bg-emerald-50/70 dark:bg-emerald-950/20")} data-testid="universal-canvas-controls">
       <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Canvas controls</div>
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-sm font-bold">Grid editing</div>
-          <div className="text-xs text-muted-foreground">
-            {hasProducts ? `${columnLabel} columns · ${productSlotCount} products` : "Load products to edit grid"}
+        <div className="flex min-w-0 items-start gap-2">
+          <span className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-[8px]", isGridEditing ? "bg-emerald-600 text-white" : "bg-emerald-100 text-emerald-700")}>
+            <PencilRuler className="size-4" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <div className={cn("text-sm font-bold", isGridEditing && "text-emerald-700 dark:text-emerald-300")}>Grid editing</div>
+            <div className="text-xs text-muted-foreground">
+              {hasProducts ? `${columnLabel} columns - ${productSlotCount} products` : "Load products to edit grid"}
+            </div>
           </div>
         </div>
         <Button
           type="button"
           size="sm"
-          variant={isGridEditing ? "default" : "outline"}
+          variant="outline"
           disabled={!hasProducts}
           onClick={() => setGridEditing(!isGridEditing)}
+          className={cn(isGridEditing ? "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white" : "border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800")}
         >
+          <PencilRuler className="size-4" aria-hidden />
           {isGridEditing ? "Finish editing" : "Edit grid"}
         </Button>
       </div>

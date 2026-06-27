@@ -1178,6 +1178,42 @@ function stringArray(value: unknown): string[] | undefined {
   return Array.isArray(value) ? value.map(String).filter(Boolean) : undefined
 }
 
+function hasMarathiTemplateFields(row: Record<string, unknown>) {
+  return Boolean(
+    nonEmptyString(row.name_mr) ||
+      nonEmptyString(row.description_mr) ||
+      nonEmptyString(row.title_mr) ||
+      nonEmptyString(row.subtitle_mr) ||
+      nonEmptyString(row.hero_image_url_mr) ||
+      nonEmptyString(row.preview_image_url_mr)
+  )
+}
+
+function marathiSupabaseVariantRow(row: Record<string, unknown>): Record<string, unknown> | null {
+  const slug = nonEmptyString(row.slug)
+  if (!slug || row.language === "mr" || slug.endsWith("-mr") || !hasMarathiTemplateFields(row)) return null
+
+  const groupKey = (nonEmptyString(row.template_group_key) ?? slug).replace(/-mr$/, "")
+  const heroMr = nonEmptyString(row.hero_image_url_mr)
+  const previewMr = nonEmptyString(row.preview_image_url_mr)
+  const nameMr = nonEmptyString(row.name_mr)
+  const descriptionMr = nonEmptyString(row.description_mr)
+
+  return {
+    ...row,
+    slug: `${groupKey}-mr`,
+    name: nameMr ?? row.name,
+    description: descriptionMr ?? row.description,
+    title: nonEmptyString(row.title_mr) ?? nameMr ?? row.title,
+    subtitle: nonEmptyString(row.subtitle_mr) ?? descriptionMr ?? row.subtitle,
+    hero_image_url: heroMr ?? row.hero_image_url,
+    preview_image_url: previewMr ?? heroMr ?? row.preview_image_url,
+    language: "mr",
+    language_label: nonEmptyString(row.language_label_mr) ?? "Marathi",
+    template_group_key: groupKey,
+  }
+}
+
 /**
  * Build a TemplateDefinition from a Supabase `templates` row. Supabase values win;
  * an optional local `base` (matched by slug) supplies anything the row omits
@@ -1227,7 +1263,10 @@ export function normalizeSupabaseTemplate(row: Record<string, unknown>, base?: T
   const show_subheadline_overlay = typeof row.show_subheadline_overlay === "boolean" ? row.show_subheadline_overlay : (base?.show_subheadline_overlay ?? hero_mode === "editable_overlay")
   const show_date_badge = typeof row.show_date_badge === "boolean" ? row.show_date_badge : (base?.show_date_badge ?? hero_mode === "editable_overlay")
 
-  const supportedLanguages = base?.supportedLanguages ?? (defaultCopy.hi ? ["en", "hi"] : defaultCopy.mr ? ["en", "mr"] : ["en"])
+  const supportedLanguages = normalizeSupportedLanguages(row.supported_languages ?? row.supportedLanguages ?? base?.supportedLanguages, defaultCopy)
+  const templateLanguages = hasMarathiTemplateFields(row) && !supportedLanguages.includes("mr")
+    ? ([...supportedLanguages, "mr"] as Lang[])
+    : supportedLanguages
   const language_label = nonEmptyString(row.language_label) ?? base?.language_label ?? (language === "mr" ? "मराठी" : language === "hi" ? "हिन्दी" : "English")
   const template_group_key = nonEmptyString(row.template_group_key) ?? base?.template_group_key ?? slug.replace(/-mr$/, "")
   const taxonomy = getTemplateTaxonomy(template_group_key) ?? getTemplateTaxonomy(slug)
@@ -1260,8 +1299,9 @@ export function normalizeSupabaseTemplate(row: Record<string, unknown>, base?: T
   return {
     slug,
     name,
-    name_mr: base?.name_mr,
+    name_mr: nonEmptyString(row.name_mr) ?? base?.name_mr,
     description,
+    description_mr: nonEmptyString(row.description_mr) ?? base?.description_mr,
     title,
     subtitle,
     preview_image_url: previewUrl,
@@ -1280,6 +1320,8 @@ export function normalizeSupabaseTemplate(row: Record<string, unknown>, base?: T
     is_pro: typeof row.is_pro === "boolean" ? row.is_pro : base?.is_pro ?? false,
     badges,
     sort_order: Number(row.sort_order ?? base?.sort_order ?? 0) || 0,
+    created_at: nonEmptyString(row.created_at) ?? base?.created_at,
+    updated_at: nonEmptyString(row.updated_at) ?? base?.updated_at,
     vibe: base?.vibe ?? "",
     color_palette,
     style,
@@ -1290,7 +1332,7 @@ export function normalizeSupabaseTemplate(row: Record<string, unknown>, base?: T
     show_subheadline_overlay,
     show_date_badge,
     defaultCopy,
-    supportedLanguages,
+    supportedLanguages: templateLanguages,
     language,
     language_label,
     template_group_key,
@@ -1324,10 +1366,22 @@ export function getSupabaseTemplates(): TemplateDefinition[] {
   const rows = readSupabaseTemplateRows()
   if (!rows.length) return []
   const localBySlug = new Map<string, TemplateDefinition>([...sampleTemplates, ...MARATHI_TEMPLATES].map((t) => [t.slug, t]))
-  return rows
-    .filter(isPublishedTemplateRow)
-    .map((row) => normalizeSupabaseTemplate(row, localBySlug.get(String(row.slug))))
-    .filter((t): t is TemplateDefinition => Boolean(t))
+  const templates = new Map<string, TemplateDefinition>()
+
+  rows.filter(isPublishedTemplateRow).forEach((row) => {
+    const slug = String(row.slug)
+    const template = normalizeSupabaseTemplate(row, localBySlug.get(slug))
+    if (template) templates.set(template.slug, template)
+
+    const marathiRow = marathiSupabaseVariantRow(row)
+    if (marathiRow) {
+      const marathiSlug = String(marathiRow.slug)
+      const marathiTemplate = normalizeSupabaseTemplate(marathiRow, localBySlug.get(marathiSlug))
+      if (marathiTemplate) templates.set(marathiTemplate.slug, marathiTemplate)
+    }
+  })
+
+  return Array.from(templates.values())
 }
 
 /**
@@ -1376,6 +1430,11 @@ export function isKnownGoodCardImage(url: string | undefined | null): boolean {
 
 /** Ordered image sources for the customer template browser. */
 export function getCustomerCardImageCandidates(template: TemplateDefinition): string[] {
+  const slugHero = template.is_supabase ? supabaseSlugHeroUrl(template.slug) : null
+  const rowImageCandidates = [template.preview_image_url, template.hero_image_url].filter((url) => {
+    if (!url) return false
+    return !(template.is_supabase && slugHero && url.startsWith("/templates/hero/"))
+  })
   const localHero =
     template.hero_source?.kind === "local"
       ? localHeroPath(template.hero_source.slug, template.language ?? "en")
@@ -1384,6 +1443,8 @@ export function getCustomerCardImageCandidates(template: TemplateDefinition): st
   const englishHeroFallback = template.language === "mr" ? localHeroPath(groupKey, "en") : null
 
   return [
+    ...rowImageCandidates,
+    slugHero,
     template.preview_image_url,
     template.hero_image_url,
     localHero,

@@ -25,9 +25,7 @@ import { sampleProducts } from "@/lib/sample-data"
 import type { FlyerZones, OfferBadgeType, PaperSize, PriceTagStyle, PricingSettings, ProductGridLayoutType } from "@/lib/types"
 
 type Columns = FlyerZones["productGrid"]["columns"]
-type BadgeStyle = FlyerZones["productGrid"]["priceBadgeStyle"]
-type VisibleBadgeStyle = Extract<BadgeStyle, "standard_retail" | "classic_price_badge">
-type GlobalPriceContainerStyle = Extract<PriceTagStyle, "mrp_sale_save" | "modern_chevron">
+type GlobalPriceContainerStyle = Extract<PriceTagStyle, "mrp_sale_save" | "modern_chevron" | "custom">
 
 const GRID_WIDTH = 746
 const GRID_HEIGHT = 520
@@ -37,9 +35,11 @@ const GRID_ROWS = 3
 const PRICE_CONTAINER_STYLE_LABELS: Record<GlobalPriceContainerStyle, string> = {
   mrp_sale_save: "Default Stacked",
   modern_chevron: "Modern Chevron",
+  custom: "Custom",
 }
 
 function priceContainerStyleValue(style: PriceTagStyle): GlobalPriceContainerStyle {
+  if (style === "custom") return "custom"
   return style === "modern_chevron" ? "modern_chevron" : "mrp_sale_save"
 }
 
@@ -59,7 +59,6 @@ export function GridEditor() {
   const updateZones = useEditorStore((state) => state.updateZones)
 
   const pricingSettings = normalizePricingSettings(zones?.pricing_settings, zones?.productGrid)
-  const badgeStyle: VisibleBadgeStyle = pricingSettings.price_tag_style === "classic_red" ? "classic_price_badge" : "standard_retail"
   const globalPriceContainerStyle = priceContainerStyleValue(pricingSettings.price_tag_style)
 
   const gridLayoutType: ProductGridLayoutType = zones?.productGrid.gridLayoutType ?? "uniform_5x3"
@@ -371,7 +370,13 @@ export function GridEditor() {
             Global Style
             <Select
               value={globalPriceContainerStyle}
-              onValueChange={(price_tag_style) => updatePricingSettings({ price_tag_style: price_tag_style as GlobalPriceContainerStyle })}
+              onValueChange={(price_tag_style) =>
+                updatePricingSettings(
+                  price_tag_style === "custom"
+                    ? { price_tag_style: price_tag_style as GlobalPriceContainerStyle, show_offer_badge: true }
+                    : { price_tag_style: price_tag_style as GlobalPriceContainerStyle }
+                )
+              }
             >
               <SelectTrigger data-testid="global-price-container-style-trigger" className="w-full">
                 <SelectValue>
@@ -381,6 +386,7 @@ export function GridEditor() {
               <SelectContent>
                 <SelectItem value="mrp_sale_save">Default Stacked</SelectItem>
                 <SelectItem value="modern_chevron">Modern Chevron</SelectItem>
+                <SelectItem value="custom">Custom</SelectItem>
               </SelectContent>
             </Select>
           </Label>
@@ -403,10 +409,11 @@ export function GridEditor() {
           testIdPrefix="offer-badge-type"
           onChange={(offer_badge_type) => updatePricingSettings({ offer_badge_type, show_offer_badge: offer_badge_type !== "none" })}
         />
-        {pricingSettings.offer_badge_type === "custom" ? (
+        {pricingSettings.offer_badge_type === "custom" || pricingSettings.price_tag_style === "custom" ? (
           <label className="grid gap-1 text-sm font-medium">
             Custom badge text
             <input
+              aria-label="Custom badge text"
               className="h-8 rounded-lg border bg-background px-2 text-sm"
               value={pricingSettings.custom_offer_text ?? ""}
               maxLength={24}
@@ -431,10 +438,6 @@ export function GridEditor() {
         <LabeledSlider label="Card radius" min={0} max={16} value={zones?.productGrid.cardRadius ?? 8} suffix="px" testId="slider-card-radius" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardRadius: value } }))} />
         <LabeledSlider label="Product card size" min={0.85} max={1.15} step={0.05} value={zones?.productGrid.cardHeightScale ?? 1} suffix="x" testId="slider-card-height-scale" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, cardHeightScale: value } }))} />
         <LabeledSlider label="Product image scale" min={0.75} max={1.45} step={0.05} value={zones?.productGrid.imageScale ?? DEFAULT_PRODUCT_IMAGE_SCALE} testId="slider-product-image-scale" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, imageScale: value } }))} />
-        <SegmentedToggle<VisibleBadgeStyle> label="Legacy price style" value={badgeStyle} options={[{ label: "Retail", value: "standard_retail" }, { label: "Classic", value: "classic_price_badge" }]} testIdPrefix="price-badge" onChange={(value) => {
-          if (globalPriceContainerStyle === "modern_chevron") return
-          updatePricingSettings({ price_tag_style: value === "classic_price_badge" ? "classic_red" : "mrp_sale_save" })
-        }} />
         <Toggle label="Show product name" checked={Boolean(zones?.productGrid.showProductName)} onChange={(checked) => updateZones((oldZones) => ({ ...oldZones, productGrid: { ...oldZones.productGrid, showProductName: checked } }))} />
       </Card>
       <Card className="gap-3 rounded-lg p-4">

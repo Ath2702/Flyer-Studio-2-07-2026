@@ -2,19 +2,21 @@ import { toast } from "sonner"
 
 import { rememberRecentBasket } from "@/lib/basket-storage"
 import { makeDefaultProductState } from "@/lib/flyer"
+import { enrichProductLocale, getProductLocaleCatalog } from "@/lib/product-locale-enrichment"
 import type { BasketItem, BasketSummary, BasketWithItems } from "@/lib/baskets"
 import type { FlyerZones, Product, ProductState } from "@/lib/types"
 
-function basketItemToProduct(item: BasketItem, index: number): Product {
-  return {
+function basketItemToProduct(item: BasketItem, index: number, localeCatalog = getProductLocaleCatalog()): Product {
+  return enrichProductLocale({
     id: `basket-${item.basket_id}-${item.id ?? index}`,
     name: item.product_name,
     sale_price: item.price ?? 0,
     regular_price: item.mrp ?? null,
     unit: item.unit ?? null,
     image_url: item.image_url ?? null,
+    image_bank_id: item.image_bank_id ?? null,
     image_source: "bank",
-  }
+  }, { image_bank_id: item.image_bank_id, name: item.product_name }, localeCatalog)
 }
 
 function basketItemToState(item: BasketItem, index: number, productId: string): ProductState {
@@ -63,7 +65,8 @@ export async function loadBasketIntoEditor(
 
   // Preserve basket slot order. Each item carries its own full product data into
   // the ProductState override so it round-trips through flyers.product_states.
-  const products = items.map((item, index) => basketItemToProduct(item, index))
+  const localeCatalog = getProductLocaleCatalog()
+  const products = items.map((item, index) => basketItemToProduct(item, index, localeCatalog))
   const states = items.map((item, index) => basketItemToState(item, index, products[index].id))
 
   actions.setProducts(products)

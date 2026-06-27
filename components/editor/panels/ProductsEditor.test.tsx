@@ -232,6 +232,36 @@ describe("ProductsEditor", () => {
     expect(useEditorStore.getState().zones?.pricing_settings?.price_block_position).toEqual({ x: 78, y: 42 })
   }, 15000)
 
+  it("updates the offer badge block position from the purple badge control", () => {
+    render(<ProductsEditor />)
+
+    const beforePricePosition = useEditorStore.getState().zones?.pricing_settings?.price_block_position
+    const pad = screen.getByTestId("badge-position-pad")
+    Object.defineProperty(pad, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({ left: 0, top: 0, width: 100, height: 100, right: 100, bottom: 100 }),
+    })
+
+    fireEvent.pointerDown(pad, { clientX: 12, clientY: 88 })
+
+    expect(useEditorStore.getState().zones?.pricing_settings?.offer_badge_block_position).toEqual({ x: 12, y: 88 })
+    expect(useEditorStore.getState().zones?.pricing_settings?.price_block_position).toEqual(beforePricePosition)
+  }, 15000)
+
+  it("replaces Classic Red with a Custom price tag style that stores offer-badge text", async () => {
+    render(<ProductsEditor />)
+
+    expect(screen.queryByTestId("global-price-style-classic_red")).toBeNull()
+    fireEvent.click(screen.getByTestId("global-price-style-custom"))
+
+    expect(useEditorStore.getState().zones?.pricing_settings?.price_tag_style).toBe("custom")
+    const input = await screen.findByLabelText("Custom badge text")
+    fireEvent.change(input, { target: { value: "FREE" } })
+
+    expect(useEditorStore.getState().zones?.pricing_settings?.price_tag_style).toBe("custom")
+    expect(useEditorStore.getState().zones?.pricing_settings?.custom_offer_text).toBe("FREE")
+  }, 15000)
+
   it("renders compact product rows and opens only one product form at a time", () => {
     useEditorStore.getState().init("products-accordion-test", productPanelZonesWithSlots(15))
     useEditorStore.getState().setProducts(sampleProducts)

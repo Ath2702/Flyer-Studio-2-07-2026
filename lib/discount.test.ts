@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { DEFAULT_PRICING_SETTINGS, getOfferBadgeLabel, getOfferBadgeText, isInvalidDiscountPricing } from "@/lib/discount"
+import { DEFAULT_PRICING_SETTINGS, getOfferBadgeLabel, getOfferBadgeText, isInvalidDiscountPricing, normalizePricingSettings } from "@/lib/discount"
 import type { Product, ProductState } from "@/lib/types"
 
 const tomato: Product = {
@@ -37,6 +37,18 @@ describe("flyer pricing helpers", () => {
 
   it("defaults flyer price tags to the MRP sale save retail style", () => {
     expect(DEFAULT_PRICING_SETTINGS.price_tag_style).toBe("mrp_sale_save")
+  })
+
+  it("leaves the linked price-block position unset until the user chooses one", () => {
+    expect(DEFAULT_PRICING_SETTINGS.price_block_position).toBeUndefined()
+    expect(normalizePricingSettings(null).price_block_position).toBeUndefined()
+    expect(normalizePricingSettings({ price_block_position: { x: 0, y: 0 } }).price_block_position).toEqual({ x: 0, y: 0 })
+  })
+
+  it("leaves the offer-badge block position unset until the user chooses one", () => {
+    expect(DEFAULT_PRICING_SETTINGS.offer_badge_block_position).toBeUndefined()
+    expect(normalizePricingSettings(null).offer_badge_block_position).toBeUndefined()
+    expect(normalizePricingSettings({ offer_badge_block_position: { x: 0, y: 0 } }).offer_badge_block_position).toEqual({ x: 0, y: 0 })
   })
 
   it("formats SAVE badges from global flyer pricing settings", () => {

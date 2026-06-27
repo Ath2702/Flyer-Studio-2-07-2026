@@ -76,6 +76,7 @@ const GRID_DARKEN_AMOUNT = 0.3
 const MIN_GRID_BORDER_CONTRAST = 1.6
 const MIN_FOOTER_TEXT_CONTRAST = 4.5
 const MIN_FOOTER_ACCENT_CONTRAST = 3
+const MAX_AUTO_FOOTER_LUMINANCE = 0.9
 const DEFAULT_DARK_TEXT = "#111827"
 const DEFAULT_LIGHT_TEXT = "#FFFFFF"
 
@@ -187,6 +188,21 @@ function bestTextColor(background: string): string {
   return contrastRatio(DEFAULT_DARK_TEXT, background) >= contrastRatio(DEFAULT_LIGHT_TEXT, background)
     ? DEFAULT_DARK_TEXT
     : DEFAULT_LIGHT_TEXT
+}
+
+function isNearWhiteSurface(hex: string): boolean {
+  return relativeLuminance(hexToRgb(hex)) >= MAX_AUTO_FOOTER_LUMINANCE
+}
+
+function safeAutoFooterBackground(candidate: string, secondary: string, surfacePrimary: string): string {
+  if (!isNearWhiteSurface(candidate)) return candidate
+
+  const fallbacks = [
+    secondary,
+    darken(secondary, 0.35),
+    darken(surfacePrimary, 0.45),
+  ]
+  return fallbacks.find((color) => !isNearWhiteSurface(color)) ?? darken(surfacePrimary, 0.6)
 }
 
 function ensureReadableText(candidate: string, background: string): string {
@@ -487,8 +503,12 @@ export function resolveFlyerSurfacePalette(
 
   const currentFooterBackground = colorOr(zones.footer.backgroundColor, style.footer_bg)
   const defaultFooterBackground = templateDefaultFooterBackground(template, style)
-  const hasCustomFooterBackground = hasCustomColor(currentFooterBackground, defaultFooterBackground, style.footer_bg)
-  const footerBackground = hasCustomFooterBackground ? currentFooterBackground : custom.footerBackground ?? secondary
+  const hasTrustedFooterBackground = zones.footer.footerBackgroundOverride === true
+  const hasCustomFooterBackground = hasTrustedFooterBackground || hasCustomColor(currentFooterBackground, defaultFooterBackground, style.footer_bg)
+  const rawFooterBackground = hasCustomFooterBackground ? currentFooterBackground : custom.footerBackground ?? secondary
+  const footerBackground = hasTrustedFooterBackground
+    ? rawFooterBackground
+    : safeAutoFooterBackground(rawFooterBackground, custom.footerBackground ?? secondary, surfacePrimary)
 
   const footerTextBase = hasCustomFooterBackground ? zones.footer.textColor : custom.footerText ?? bestTextColor(footerBackground)
   const footerText = ensureReadableText(footerTextBase, footerBackground)

@@ -41,6 +41,7 @@ import {
   normalizeProductControls,
   swapProductSlots,
 } from "@/lib/product-controls"
+import { enrichProductLocale, getProductLocaleCatalog } from "@/lib/product-locale-enrichment"
 import { mergeProductWithState } from "@/lib/resolve-product-image"
 import { sampleProducts } from "@/lib/sample-data"
 import type { Product, ProductCardSize, ProductState } from "@/lib/types"
@@ -219,15 +220,17 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
 
   const productById = useMemo(() => {
     const map = new Map<string, Product>()
-    sampleProducts.forEach((product) => map.set(product.id, product))
-    products.forEach((product) => map.set(product.id, product))
+    const localeCatalog = getProductLocaleCatalog()
+    sampleProducts.forEach((product) => map.set(product.id, enrichProductLocale(product, product, localeCatalog)))
+    products.forEach((product) => map.set(product.id, enrichProductLocale(product, product, localeCatalog)))
     return map
   }, [products])
 
   const inventoryProducts = useMemo(() => {
     const map = new Map<string, Product>()
-    sampleProducts.forEach((product) => map.set(product.id, product))
-    products.forEach((product) => map.set(product.id, product))
+    const localeCatalog = getProductLocaleCatalog()
+    sampleProducts.forEach((product) => map.set(product.id, enrichProductLocale(product, product, localeCatalog)))
+    products.forEach((product) => map.set(product.id, enrichProductLocale(product, product, localeCatalog)))
     return Array.from(map.values())
   }, [products])
 
@@ -710,6 +713,7 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
           customOfferText={pricing.custom_offer_text}
           offerBadgeSize={pricing.offer_badge_size}
           priceBlockPosition={pricing.price_block_position}
+          offerBadgeBlockPosition={pricing.offer_badge_block_position}
           productNameFontSize={state.product_name_font_size}
           sizeVariant={sizeVariant}
           isSelected={selected && !isGridEditing && !chromeSuppressed}
@@ -779,7 +783,7 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
             }}
           />
         ) : selected && !chromeSuppressed ? (
-          <SelectionOutline label={`Product: ${productName}`} active className="rounded-xl" />
+          <SelectionOutline label="" active className="rounded-xl" />
         ) : showGridEditingChrome ? (
           // Subtle "editable" outline on non-selected cards while editing the grid.
           <div className="selection-chrome pointer-events-none absolute inset-0 z-20 rounded-xl border border-dashed border-[#00AEEF]/40" aria-hidden />

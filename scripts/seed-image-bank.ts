@@ -1,7 +1,9 @@
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 
+import { deriveSupabaseImageBankThumbnailUrl } from "../lib/image-bank-thumbnails"
 import { imageBank } from "../lib/sample-data"
+import { invalidateAllImageLibraryCaches } from "../lib/server/cache-invalidation"
 import { IMAGE_BANK_MUTABLE_PUBLIC_CACHE_CONTROL } from "../lib/storage-cache-policy"
 import { getSupabaseAdmin } from "../lib/supabase/admin"
 
@@ -54,6 +56,7 @@ async function main() {
       display_name: sample?.display_name ?? toDisplayName(canonicalName),
       category: sample?.category ?? null,
       image_url: publicUrl,
+      thumb_url: deriveSupabaseImageBankThumbnailUrl(publicUrl),
       aliases: sample?.aliases ?? [],
       brand: sample?.brand ?? null,
       variants: sample?.variants ?? [],
@@ -80,6 +83,7 @@ async function main() {
     console.log(`Seeded ${canonicalName}`)
   }
 
+  await invalidateAllImageLibraryCaches()
   console.log(`Seeded ${files.length} image-bank PNG file(s).`)
 }
 

@@ -8,7 +8,7 @@ import type { ProductImagePosition } from "@/lib/product-image-position"
 import type { PricingSettings } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-type PriceBlockPosition = PricingSettings["price_block_position"]
+type PriceBlockPosition = NonNullable<PricingSettings["price_block_position"]>
 
 interface ProductPositionTabsProps {
   pricePosition?: Partial<PriceBlockPosition> | null

@@ -22,7 +22,8 @@ export const DEFAULT_PRICING_SETTINGS: PricingSettings = {
   price_badge_size: 0,
   mrp_badge_size: 0,
   offer_badge_size: 0,
-  price_block_position: { x: 0, y: 0 },
+  price_block_position: undefined,
+  offer_badge_block_position: undefined,
 }
 
 type LegacyPricingGrid = {
@@ -35,6 +36,8 @@ type LegacyPricingGrid = {
 }
 
 type ProductPricingInput = Pick<Product, "regular_price" | "sale_price"> & Partial<Pick<Product, "id" | "name">>
+type PriceBlockPosition = NonNullable<PricingSettings["price_block_position"]>
+type OfferBadgeBlockPosition = NonNullable<PricingSettings["offer_badge_block_position"]>
 
 function normalizeOfferBadgeType(type?: OfferBadgeType | null): OfferBadgeType {
   return type ?? DEFAULT_PRICING_SETTINGS.offer_badge_type
@@ -45,28 +48,32 @@ function normalizePriceTagStyle(
 ): PriceTagStyle {
   if (!style || style === "global" || style === "default") return "clean"
   if (style === "retail_split" || style === "strikethrough-stack") return "mrp_sale_save"
-  if (style === "compact-pill" || style === "pill" || style === "box" || style === "boxed" || style === "floating-badge") return "classic_red"
+  if (style === "classic_red" || style === "compact-pill" || style === "pill" || style === "box" || style === "boxed" || style === "floating-badge") return "clean"
   if (style === "minimal") return "minimal"
   return style
 }
 
 export function normalizePricingSettings(settings?: Partial<PricingSettings> | null, legacyGrid?: LegacyPricingGrid): PricingSettings {
+  const hasPriceBlockPosition = settings?.price_block_position != null
+  const hasOfferBadgeBlockPosition = settings?.offer_badge_block_position != null
   return {
     ...DEFAULT_PRICING_SETTINGS,
     ...settings,
     show_mrp: settings?.show_mrp ?? legacyGrid?.showMRP ?? DEFAULT_PRICING_SETTINGS.show_mrp,
     show_offer_badge: settings?.show_offer_badge ?? legacyGrid?.showDiscount ?? DEFAULT_PRICING_SETTINGS.show_offer_badge,
     offer_badge_type: normalizeOfferBadgeType(settings?.offer_badge_type),
-    price_tag_style: normalizePriceTagStyle(settings?.price_tag_style ?? (legacyGrid?.priceBadgeStyle === "classic_price_badge" ? "classic_red" : undefined)),
+    price_tag_style: normalizePriceTagStyle(settings?.price_tag_style ?? (legacyGrid?.priceBadgeStyle === "classic_price_badge" ? "clean" : undefined)),
     price_badge_color: settings?.price_badge_color ?? legacyGrid?.priceBadgeColor ?? DEFAULT_PRICING_SETTINGS.price_badge_color,
     offer_badge_color: settings?.offer_badge_color ?? legacyGrid?.discountBadgeBg ?? DEFAULT_PRICING_SETTINGS.offer_badge_color,
     price_badge_size: settings?.price_badge_size ?? legacyGrid?.priceBadgeSize ?? DEFAULT_PRICING_SETTINGS.price_badge_size,
-    price_block_position: clampPriceBlockPosition(settings?.price_block_position),
+    price_block_position: hasPriceBlockPosition ? clampPriceBlockPosition(settings?.price_block_position) : undefined,
+    offer_badge_block_position: hasOfferBadgeBlockPosition ? clampOfferBadgeBlockPosition(settings?.offer_badge_block_position) : undefined,
   }
 }
 
-export function legacyPriceBadgeStyle(style: PriceTagStyle) {
-  return style === "classic_red" ? "classic_price_badge" : "standard_retail"
+export function legacyPriceBadgeStyle(style: PriceTagStyle): "standard_retail" {
+  void style
+  return "standard_retail"
 }
 
 export function formatInr(value?: number | null) {
@@ -89,13 +96,17 @@ function validPrice(value?: number | null) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null
 }
 
-export function clampPriceBlockPosition(position?: Partial<PricingSettings["price_block_position"]> | null) {
-  const x = Number(position?.x ?? DEFAULT_PRICING_SETTINGS.price_block_position.x)
-  const y = Number(position?.y ?? DEFAULT_PRICING_SETTINGS.price_block_position.y)
+export function clampPriceBlockPosition(position?: Partial<PriceBlockPosition> | null): PriceBlockPosition {
+  const x = Number(position?.x ?? 0)
+  const y = Number(position?.y ?? 0)
   return {
     x: Math.min(100, Math.max(0, Number.isFinite(x) ? Math.round(x) : 0)),
     y: Math.min(100, Math.max(0, Number.isFinite(y) ? Math.round(y) : 0)),
   }
+}
+
+export function clampOfferBadgeBlockPosition(position?: Partial<OfferBadgeBlockPosition> | null): OfferBadgeBlockPosition {
+  return clampPriceBlockPosition(position)
 }
 
 export function getOfferBadgeLabel({
@@ -190,7 +201,8 @@ export function resolveProductPricingSettings(
     price_badge_size: state.price_badge_size ?? state.pricing_container_size ?? normalized.price_badge_size,
     mrp_badge_size: state.mrp_badge_size ?? normalized.mrp_badge_size,
     offer_badge_size: state.offer_badge_size ?? state.offer_badge?.size_pct ?? normalized.offer_badge_size,
-    price_block_position: clampPriceBlockPosition(normalized.price_block_position),
+    price_block_position: normalized.price_block_position ? clampPriceBlockPosition(normalized.price_block_position) : undefined,
+    offer_badge_block_position: normalized.offer_badge_block_position ? clampOfferBadgeBlockPosition(normalized.offer_badge_block_position) : undefined,
   }
 }
 

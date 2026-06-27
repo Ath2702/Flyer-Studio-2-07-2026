@@ -12,6 +12,7 @@ import {
 } from "@/lib/billing/entitlements"
 import {
   buildExportImagePreflightReport,
+  classifyExportImageUrl,
   collectExportImageUrlsFromElement,
   redactExportImageUrl,
   type ExportImageClassification,
@@ -33,6 +34,17 @@ type ExportModeState = {
   wasExportRendering: boolean
   injectedWatermark?: HTMLElement
   overlay?: HTMLElement
+}
+
+type InlinedExportImage = {
+  image: HTMLImageElement
+  originalCrossOrigin: string | null
+  originalSrc: string | null
+  originalSrcset: string | null
+}
+
+type InlinedExportImagesState = {
+  images: InlinedExportImage[]
 }
 
 export type ExportImageWarmupReport = {
@@ -68,6 +80,90 @@ async function waitForFonts(timeoutMs = 3000) {
   const fonts = document.fonts
   if (!fonts?.ready) return
   await waitWithTimeout(fonts.ready, timeoutMs)
+}
+
+function encodeBytesAsBase64(bytes: Uint8Array) {
+  let binary = ""
+  const chunkSize = 0x8000
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    const chunk = bytes.subarray(index, index + chunkSize)
+    for (let byteIndex = 0; byteIndex < chunk.length; byteIndex += 1) {
+      binary += String.fromCharCode(chunk[byteIndex])
+    }
+  }
+  return window.btoa(binary)
+}
+
+async function fetchImageAsDataUrl(url: string) {
+  const response = await fetch(url, { cache: "force-cache", credentials: "same-origin" })
+  if (!response.ok) {
+    throw new Error(`Image fetch failed with ${response.status}`)
+  }
+
+  const blob = await response.blob()
+  const contentType = blob.type || response.headers.get("Content-Type")?.split(";")[0] || "image/png"
+  if (!contentType.toLowerCase().startsWith("image/")) {
+    throw new Error(`Export proxy returned non-image content: ${contentType}`)
+  }
+
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  return `data:${contentType};base64,${encodeBytesAsBase64(bytes)}`
+}
+
+function exportInlineFetchUrl(url: string) {
+  const classification = classifyExportImageUrl(url)
+  if (classification.risk === "data_url" || classification.risk === "missing") return null
+  if (classification.flags.includes("external")) {
+    return `/api/export/image-proxy?url=${encodeURIComponent(classification.normalizedUrl)}`
+  }
+  return classification.normalizedUrl
+}
+
+async function inlineExportImagesForCapture(node: HTMLElement): Promise<InlinedExportImagesState | undefined> {
+  const images = Array.from(node.querySelectorAll<HTMLImageElement>('img[data-export-inline="true"]'))
+  if (images.length === 0) return undefined
+
+  const inlinedImages: InlinedExportImage[] = []
+  for (const image of images) {
+    const sourceUrl = image.currentSrc || image.src || image.getAttribute("src") || ""
+    const fetchUrl = exportInlineFetchUrl(sourceUrl)
+    if (!fetchUrl) continue
+
+    try {
+      const dataUrl = await fetchImageAsDataUrl(fetchUrl)
+      inlinedImages.push({
+        image,
+        originalCrossOrigin: image.getAttribute("crossorigin"),
+        originalSrc: image.getAttribute("src"),
+        originalSrcset: image.getAttribute("srcset"),
+      })
+      image.removeAttribute("srcset")
+      image.removeAttribute("crossorigin")
+      image.src = dataUrl
+    } catch (error) {
+      if (process.env.NODE_ENV !== "production") {
+        console.warn("Flyer export could not inline image; capture will try the original URL.", {
+          url: redactExportImageUrl(sourceUrl),
+          error,
+        })
+      }
+    }
+  }
+
+  return inlinedImages.length ? { images: inlinedImages } : undefined
+}
+
+function restoreInlinedExportImages(state: InlinedExportImagesState | undefined) {
+  for (const item of state?.images ?? []) {
+    if (item.originalSrcset === null) item.image.removeAttribute("srcset")
+    else item.image.setAttribute("srcset", item.originalSrcset)
+
+    if (item.originalCrossOrigin === null) item.image.removeAttribute("crossorigin")
+    else item.image.setAttribute("crossorigin", item.originalCrossOrigin)
+
+    if (item.originalSrc === null) item.image.removeAttribute("src")
+    else item.image.setAttribute("src", item.originalSrc)
+  }
 }
 
 export async function waitForCanvasImages(node: HTMLElement, timeoutMs = 5000) {
@@ -395,11 +491,13 @@ export async function captureFlyerCanvas(
   if (!usage) return null
 
   const exportMode = prepareExportMode({ forceWatermark: usage.forceWatermark, preparingKind: options.preparingKind ?? format })
+  let inlinedImages: InlinedExportImagesState | undefined
 
   try {
     warnForExportImageRisks(node)
     const warmup = await warmExportImages(collectExportImageUrlsFromElement(node))
     warnForExportImageWarmup(warmup)
+    inlinedImages = await inlineExportImagesForCapture(node)
     await waitForFonts()
     await waitForCanvasImages(node)
     await new Promise((resolve) => setTimeout(resolve, 100))
@@ -424,6 +522,7 @@ export async function captureFlyerCanvas(
     toast.error("Export failed because some images could not load. Please retry.")
     return null
   } finally {
+    restoreInlinedExportImages(inlinedImages)
     cleanupExportMode(exportMode)
   }
 }

@@ -262,6 +262,7 @@ export function HeroZone() {
           src={heroSrc}
           alt=""
           data-testid="hero-image"
+          data-export-inline="true"
           data-hero-fit-mode={heroFit}
           className="absolute inset-0 h-full w-full"
           style={{

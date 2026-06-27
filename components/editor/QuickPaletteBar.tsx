@@ -1,8 +1,9 @@
 "use client"
 
-import { useMemo, useState, type ComponentType } from "react"
+import { useEffect, useMemo, useState, type ComponentType } from "react"
 import { LayoutGrid, PanelBottom, PencilRuler, RotateCcw } from "lucide-react"
 
+import { useRafColorPreview } from "@/components/editor/controls/useRafColorPreview"
 import { resolveFlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
 import { getTemplateBySlug, sampleTemplates } from "@/lib/sample-templates"
 import { useEditorStore } from "@/lib/editor-store"
@@ -20,7 +21,13 @@ const HEX = /^#[0-9a-fA-F]{6}$/
 
 function toColorInputValue(value: string | undefined, fallback: string): string {
   const v = (value ?? "").trim()
-  return HEX.test(v) ? v : fallback
+  return (HEX.test(v) ? v : fallback).toUpperCase()
+}
+
+function normalizeHex(value: string) {
+  const next = value.trim()
+  if (!next) return ""
+  return next.startsWith("#") ? next.toUpperCase() : `#${next.toUpperCase()}`
 }
 
 function SwatchButton({
@@ -40,26 +47,84 @@ function SwatchButton({
   onCommit: (value: string) => void
   testId: string
 }) {
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState(toColorInputValue(color, fallback))
+  const { schedulePreview } = useRafColorPreview(onPreview)
+  const currentValue = toColorInputValue(color, fallback)
+
+  useEffect(() => {
+    setDraft(currentValue)
+  }, [currentValue])
+
+  function preview(value: string) {
+    const next = normalizeHex(value)
+    setDraft(next)
+    if (HEX.test(next)) schedulePreview(next)
+  }
+
+  function commit(value: string) {
+    const next = normalizeHex(value)
+    setDraft(next)
+    if (HEX.test(next)) onCommit(next)
+  }
+
   return (
-    <label
-      title={label}
-      data-testid={testId}
-      className="relative grid size-9 cursor-pointer place-items-center rounded-full border border-white/60 shadow-sm ring-1 ring-black/10 transition hover:scale-105"
-      style={{ background: HEX.test(color) ? color : fallback }}
-    >
-      {/* mix-blend keeps the icon visible on any swatch colour (light or dark). */}
-      <Icon className="size-4 text-white mix-blend-difference" />
-      <input
-        type="color"
+    <div data-testid={testId} className="relative">
+      <button
+        type="button"
+        title={label}
         aria-label={label}
-        value={toColorInputValue(color, fallback)}
-        // onInput fires continuously while dragging in the picker → live preview
-        // (no autosave/undo churn) for a smooth feel; onChange commits the value.
-        onInput={(event) => onPreview((event.target as HTMLInputElement).value.toUpperCase())}
-        onChange={(event) => onCommit(event.target.value.toUpperCase())}
-        className="absolute inset-0 cursor-pointer opacity-0"
-      />
-    </label>
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="grid size-9 place-items-center rounded-full border border-white/60 shadow-sm ring-1 ring-black/10 transition hover:scale-105"
+        style={{ background: currentValue }}
+      >
+        {/* mix-blend keeps the icon visible on any swatch colour (light or dark). */}
+        <Icon className="size-4 text-white mix-blend-difference" />
+      </button>
+      {open ? (
+        <div className="absolute right-11 top-1/2 z-50 w-48 -translate-y-1/2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-xl">
+          <div className="mb-2 text-xs font-bold leading-tight">{label}</div>
+          <div className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-2">
+            <input
+              type="color"
+              aria-label={`${label} picker`}
+              value={currentValue}
+              onInput={(event) => preview((event.target as HTMLInputElement).value)}
+              onChange={(event) => {
+                if (event.nativeEvent.type === "input") return
+                commit(event.target.value)
+              }}
+              className="h-10 w-14 cursor-pointer rounded-md border bg-transparent p-1"
+            />
+            <input
+              aria-label={`${label} hex`}
+              value={draft}
+              onChange={(event) => preview(event.target.value)}
+              onBlur={(event) => commit(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  commit(event.currentTarget.value)
+                  setOpen(false)
+                }
+                if (event.key === "Escape") setOpen(false)
+              }}
+              className="h-10 min-w-0 rounded-md border bg-background px-2 font-mono text-xs uppercase text-foreground"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              commit(draft)
+              setOpen(false)
+            }}
+            className="mt-2 h-8 w-full rounded-md border bg-background text-xs font-semibold hover:bg-muted"
+          >
+            Done
+          </button>
+        </div>
+      ) : null}
+    </div>
   )
 }
 
@@ -85,7 +150,7 @@ export function QuickPaletteBar() {
   })
   const applyFooter = (value: string) => (current: FlyerZones) => ({
     ...current,
-    footer: { ...current.footer, backgroundColor: value },
+    footer: { ...current.footer, backgroundColor: value, footerBackgroundOverride: true },
   })
 
   // Reset both surfaces back to the auto/template palette (clears the manual grid
@@ -103,7 +168,7 @@ export function QuickPaletteBar() {
           productAreaBackgroundOverride: false,
           gridBorderColor: templateZones.productGrid.gridBorderColor,
         },
-        footer: { ...current.footer, backgroundColor: templateZones.footer.backgroundColor },
+        footer: { ...current.footer, backgroundColor: templateZones.footer.backgroundColor, footerBackgroundOverride: false },
       }
       const palette = resolveFlyerSurfacePalette(baseline)
       return {
@@ -114,7 +179,7 @@ export function QuickPaletteBar() {
           productAreaBackgroundOverride: false,
           gridBorderColor: palette.gridBorder,
         },
-        footer: { ...current.footer, backgroundColor: palette.footerBackground },
+        footer: { ...current.footer, backgroundColor: palette.footerBackground, footerBackgroundOverride: false },
       }
     })
   }
@@ -138,8 +203,8 @@ export function QuickPaletteBar() {
         className={cn(
           "grid size-9 place-items-center rounded-full border transition hover:scale-105",
           isGridEditing
-            ? "border-[#00AEEF] bg-[#00AEEF] text-white shadow"
-            : "border-border bg-background text-muted-foreground hover:text-foreground"
+            ? "border-emerald-600 bg-emerald-600 text-white shadow"
+            : "border-emerald-200 bg-background text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
         )}
       >
         <PencilRuler className="size-4" aria-hidden />

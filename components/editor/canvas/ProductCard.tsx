@@ -3,7 +3,7 @@
 import { memo } from "react"
 
 import { SafeProductImage } from "@/components/common/SafeProductImage"
-import { clampPriceBlockPosition, formatInr, getOfferBadgeLabel } from "@/lib/discount"
+import { clampOfferBadgeBlockPosition, clampPriceBlockPosition, formatInr, getOfferBadgeLabel } from "@/lib/discount"
 import { resolveProductCardRadius } from "@/lib/product-card-radius"
 import type { Lang, OfferBadgeType, PriceTagStyle, ProductCardSize, ProductState } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -40,6 +40,10 @@ interface ProductCardProps {
   customOfferText?: string
   offerBadgeSize?: number
   priceBlockPosition?: {
+    x: number
+    y: number
+  }
+  offerBadgeBlockPosition?: {
     x: number
     y: number
   }
@@ -117,6 +121,7 @@ function ProductCardComponent({
   customOfferText,
   offerBadgeSize = 0,
   priceBlockPosition,
+  offerBadgeBlockPosition,
   productNameFontSize = 0,
   sizeVariant = "medium",
   showPrice,
@@ -133,20 +138,26 @@ function ProductCardComponent({
   // (standard retail practice), so suppress the MRP strike when BOGO is active.
   const isBogoBadge = offerBadgeType === "bogo"
   const hasMrp = showMRP && hasVisibleMrp && !isBogoBadge
+  const resolvedStyle = pricingContainerStyle === "global"
+    ? "clean"
+    : pricingContainerStyle === "retail_split"
+      ? "mrp_sale_save"
+    : pricingContainerStyle ?? "clean"
+  const customPriceStyleBadge = resolvedStyle === "custom" && !isBogoBadge
 
   // Offer badge content — two lines for the circular retail badge.
   const offerBadgeLabel = showDiscount
     ? getOfferBadgeLabel({
         sale_price,
         regular_price,
-        badge_type: offerBadgeType,
+        badge_type: customPriceStyleBadge ? "custom" : offerBadgeType,
         custom_offer_text: customOfferText,
       })
     : null
   type OfferBadgeParts = { top: string; bottom: string; single?: string }
   const offerBadge: OfferBadgeParts | null = (() => {
     if (!offerBadgeLabel) return null
-    if (offerBadgeType === "custom") return { top: "", bottom: "", single: offerBadgeLabel }
+    if (offerBadgeType === "custom" || customPriceStyleBadge) return { top: "", bottom: "", single: offerBadgeLabel }
     if (offerBadgeType === "percentage") {
       const [top, bottom] = offerBadgeLabel.split(" ")
       return { top, bottom: bottom ?? "OFF" }
@@ -161,11 +172,6 @@ function ProductCardComponent({
     discountBadgeBg && discountBadgeBg !== SAVE_BADGE_DEFAULT
       ? discountBadgeBg
       : PERCENT_BADGE_DEFAULT
-  const resolvedStyle = pricingContainerStyle === "global"
-    ? "clean"
-    : pricingContainerStyle === "retail_split"
-      ? "mrp_sale_save"
-    : pricingContainerStyle ?? "clean"
   // Mixed layouts (mosaic/hero) scale a card's price/name/badge by its size bucket
   // so larger cells read as bigger feature cards and small cells stay compact.
   const variant = VARIANT_SCALE[sizeVariant] ?? VARIANT_SCALE.medium
@@ -189,15 +195,31 @@ function ProductCardComponent({
   const NAME_STRIP_HEIGHT = 44 // px; reserved at bottom of card so image area never shrinks when price toggles
   const priceStackTop = PRICE_STACK_TOP_BY_VARIANT[sizeVariant] ?? PRICE_STACK_TOP_BY_VARIANT.medium
   const showNameStrip = showName && Boolean(name)
-  const pricePosition = clampPriceBlockPosition(priceBlockPosition)
+  const pricePosition = priceBlockPosition ? clampPriceBlockPosition(priceBlockPosition) : null
   const priceBlockStyle = isModernChevron
     ? ({ left: 0, top: 0 } as const)
-    : pricePosition.x === 0 && pricePosition.y === 0
+    : !pricePosition
       ? ({ left: 8, top: priceStackTop } as const)
       : ({
           left: `${pricePosition.x}%`,
           top: `${pricePosition.y}%`,
           transform: `translate(-${pricePosition.x}%, -${pricePosition.y}%)`,
+        } as const)
+  const offerBadgePosition = offerBadgeBlockPosition ? clampOfferBadgeBlockPosition(offerBadgeBlockPosition) : null
+  const offerBadgePositionStyle = (defaultInset: number) =>
+    offerBadgePosition
+      ? ({
+          left: `${offerBadgePosition.x}%`,
+          top: `${offerBadgePosition.y}%`,
+          right: "auto",
+          transform: `translate(-${offerBadgePosition.x}%, -${offerBadgePosition.y}%) scale(${badgeScale})`,
+          transformOrigin: "top right",
+        } as const)
+      : ({
+          right: defaultInset,
+          top: defaultInset,
+          transform: `scale(${badgeScale})`,
+          transformOrigin: "top right",
         } as const)
 
   // Yellow MRP tab that visually attaches on top of the red price block.
@@ -232,7 +254,8 @@ function ProductCardComponent({
       const tightChevron = sizeVariant === "small" || sizeVariant === "tall"
       const priceFontSize = tightChevron ? "13px" : "clamp(15px, 1.35vw, 21px)"
       const mrpMinWidth = tightChevron ? 28 : 34
-      const priceMinWidth = tightChevron ? 42 : 54
+      const chevronPaddingRight = tightChevron ? 16 : 18
+      const priceMinWidth = tightChevron ? 48 : 76
       const priceContent = hasSalePrice ? formatInr(sale_price) : "₹—"
 
       return (
@@ -268,7 +291,7 @@ function ProductCardComponent({
               clipPath: hasMrp ? "polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%)" : undefined,
               minWidth: priceMinWidth,
               paddingLeft: tightChevron ? 6 : 8,
-              paddingRight: tightChevron ? 10 : 12,
+              paddingRight: chevronPaddingRight,
             }}
           >
             <span data-testid="price" className="whitespace-nowrap font-black leading-none" style={{ fontSize: priceFontSize }}>
@@ -329,12 +352,9 @@ function ProductCardComponent({
           data-offer-badge="bogo"
           className="absolute right-2 top-2 z-30 flex max-w-[60%] flex-col items-center justify-center rounded-[14px] border-2 border-white px-2 py-1 text-center font-black uppercase leading-[0.95] text-white"
           style={{
-            right: 6,
-            top: 6,
             background: offerBadgeBg,
             boxShadow: "0 2px 6px rgba(0,0,0,0.28)",
-            transform: `scale(${badgeScale})`,
-            transformOrigin: "top right",
+            ...offerBadgePositionStyle(6),
           }}
         >
           <span className="text-[9px] tracking-tight">BUY 1 GET 1</span>
@@ -354,15 +374,12 @@ function ProductCardComponent({
         className="absolute right-2 top-2 z-30 flex flex-col items-center justify-center rounded-full text-center font-black uppercase text-white"
         style={{
           background: offerBadgeBg,
-          right: badgeInset,
-          top: badgeInset,
           width: dim,
           height: dim,
           lineHeight: 0.9,
           border: "1.5px solid rgba(255,255,255,0.9)",
           boxShadow: "0 2px 6px rgba(0,0,0,0.28)",
-          transform: `scale(${badgeScale})`,
-          transformOrigin: "top right",
+          ...offerBadgePositionStyle(badgeInset),
         }}
       >
         {badge.single ? (
@@ -427,7 +444,15 @@ function ProductCardComponent({
           <div
             data-testid="product-name"
             className="line-clamp-2 font-extrabold"
-            style={{ fontSize: nameFontSize, lineHeight: 1.1, maxHeight: 36, overflow: "hidden", color: productNameTextColor }}
+            style={{
+              fontFamily: "var(--font-geist-sans), var(--font-devanagari), system-ui, sans-serif",
+              fontSize: nameFontSize,
+              fontWeight: 800,
+              lineHeight: 1.1,
+              maxHeight: 36,
+              overflow: "hidden",
+              color: productNameTextColor,
+            }}
           >
             {name}
           </div>
@@ -469,6 +494,8 @@ function areProductCardPropsEqual(prev: ProductCardProps, next: ProductCardProps
     prev.offerBadgeSize === next.offerBadgeSize &&
     prev.priceBlockPosition?.x === next.priceBlockPosition?.x &&
     prev.priceBlockPosition?.y === next.priceBlockPosition?.y &&
+    prev.offerBadgeBlockPosition?.x === next.offerBadgeBlockPosition?.x &&
+    prev.offerBadgeBlockPosition?.y === next.offerBadgeBlockPosition?.y &&
     prev.productNameFontSize === next.productNameFontSize &&
     prev.sizeVariant === next.sizeVariant &&
     prev.showPrice === next.showPrice &&

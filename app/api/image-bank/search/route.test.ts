@@ -85,6 +85,37 @@ describe("image-bank search route", () => {
     }))
   })
 
+  it("derives a lightweight Supabase WebP thumbnail when a catalog row only has the original URL", async () => {
+    const imageUrl = "https://demo.supabase.co/storage/v1/object/public/image-bank/system/dahi.png"
+    const rpc = vi.fn(async () => ({
+      data: [
+        {
+          id: "p1",
+          display_name: "Dahi Cup",
+          canonical_name: "Dahi Cup",
+          image_url: imageUrl,
+          thumb_url: null,
+          total_count: 1,
+        },
+      ],
+      error: null,
+    }))
+    vi.mocked(getServerSupabase).mockResolvedValue({ rpc } as never)
+
+    const response = await GET(new Request("https://example.test/api/image-bank/search?q=dahi"))
+
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toMatchObject({
+      results: [
+        {
+          id: "p1",
+          thumb_url:
+            "https://demo.supabase.co/storage/v1/render/image/public/image-bank/system/dahi.png?width=320&height=320&resize=contain&quality=70&format=webp",
+        },
+      ],
+    })
+  })
+
   it("still forwards explicit upload source filters when requested", async () => {
     const rpc = vi.fn(async () => ({ data: [], error: null }))
     vi.mocked(getServerSupabase).mockResolvedValue({ rpc } as never)

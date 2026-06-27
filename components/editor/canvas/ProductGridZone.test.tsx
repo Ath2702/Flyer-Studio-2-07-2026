@@ -64,6 +64,29 @@ describe("ProductGridZone", () => {
     expect(screen.getByTestId("add-product-slot-15")).toBeInTheDocument()
   })
 
+  it("enriches catalog-backed product names before rendering Marathi flyers", () => {
+    const catalogProduct = sampleProducts[0]
+    const zones = demoZonesWithFifteenProducts()
+    zones.language = "mr"
+    zones.productGrid.productCount = 1
+    zones.productGrid.productIds = ["basket-fresh-tomato"]
+    useEditorStore.getState().init("marathi-product-enrichment-test", zones, [
+      makeDefaultProductState("basket-fresh-tomato", 0),
+    ])
+    useEditorStore.getState().setProducts([{
+      id: "basket-fresh-tomato",
+      name: catalogProduct.name,
+      sale_price: catalogProduct.sale_price,
+      regular_price: catalogProduct.regular_price,
+      unit: catalogProduct.unit,
+      image_url: catalogProduct.image_url,
+    }])
+
+    render(<ProductGridZone />)
+
+    expect(screen.getByTestId("product-name")).toHaveTextContent(catalogProduct.name_mr ?? catalogProduct.name)
+  })
+
   it("tiles a 5-product mosaic with every product shown (no hidden slots)", () => {
     const zones = demoZonesWithFifteenProducts()
     zones.productGrid.grid_layout = undefined
@@ -253,6 +276,15 @@ describe("ProductGridZone", () => {
 
     expect(screen.getByTestId("product-edit-overlay-0")).toHaveClass("pointer-events-none")
     expect(screen.getByTestId("product-edit-overlay-button-0")).toHaveClass("pointer-events-auto")
+  })
+
+  it("shows only the blue product selection outline without a duplicate product-name pill", () => {
+    render(<ProductGridZone />)
+
+    fireEvent.click(screen.getByTestId("product-card-0"))
+
+    expect(screen.getByTestId("selection-outline")).toBeInTheDocument()
+    expect(screen.queryByText(/^Product:/)).not.toBeInTheDocument()
   })
 
   it("applies flyer-level MRP and offer badge visibility to every product", () => {

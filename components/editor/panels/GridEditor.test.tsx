@@ -194,18 +194,22 @@ describe("GridEditor quick layouts", () => {
     expect(useEditorStore.getState().zones?.pricing_settings?.price_tag_style).toBe("modern_chevron")
   })
 
-  it("keeps Modern Chevron selected when the legacy price style control is clicked", async () => {
+  it("removes Classic Red and applies Custom as a global price container style", async () => {
     render(<GridEditor />)
 
     fireEvent.click(screen.getByTestId("global-price-container-style-trigger"))
-    const modernChevronOption = await screen.findByRole("option", { name: "Modern Chevron" })
-    fireEvent.pointerDown(modernChevronOption)
-    fireEvent.pointerUp(modernChevronOption)
-    fireEvent.click(modernChevronOption)
+    expect(screen.queryByRole("option", { name: "Classic Red" })).toBeNull()
 
-    fireEvent.click(screen.getByTestId("price-badge-classic_price_badge"))
+    const customOption = await screen.findByRole("option", { name: "Custom" })
+    fireEvent.pointerDown(customOption)
+    fireEvent.pointerUp(customOption)
+    fireEvent.click(customOption)
 
-    expect(useEditorStore.getState().zones?.pricing_settings?.price_tag_style).toBe("modern_chevron")
+    const input = await screen.findByLabelText("Custom badge text")
+    fireEvent.change(input, { target: { value: "FREE" } })
+
+    expect(useEditorStore.getState().zones?.pricing_settings?.price_tag_style).toBe("custom")
+    expect(useEditorStore.getState().zones?.pricing_settings?.custom_offer_text).toBe("FREE")
   })
 
   it("keeps fallback template products visible when Compact Grid is clicked", () => {

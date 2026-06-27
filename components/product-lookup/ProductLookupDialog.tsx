@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Check, LayoutGrid, Package, Plus, Rows3, Search, X } from "lucide-react"
 import { toast } from "sonner"
 
@@ -207,6 +207,7 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
   const [count, setCount] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [facets, setFacets] = useState<ImageBankFacets>({ categories: [], brands: [], total: 0 })
+  const requestSeqRef = useRef(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -225,9 +226,12 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
 
   useEffect(() => {
     const controller = new AbortController()
+    const requestId = ++requestSeqRef.current
     const pageLimit = compact ? IMAGE_BANK_COMPACT_PAGE_SIZE : IMAGE_BANK_PAGE_SIZE
     const searchParams = { query: debouncedQuery, category, brand, source: "system" }
     if (!shouldRequestProductLibraryPage(searchParams)) {
+      setResults([])
+      setCount(0)
       setLoading(false)
       return () => controller.abort()
     }
@@ -246,16 +250,20 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
       controller.signal
     )
       .then(({ results, count }) => {
+        if (requestId !== requestSeqRef.current || controller.signal.aborted) return
         setResults(results)
         setCount(count)
       })
       .catch((err) => {
         if (err.name === "AbortError") return
+        if (requestId !== requestSeqRef.current || controller.signal.aborted) return
         setError("Could not load products. Try again.")
         setResults([])
         setCount(0)
       })
-      .finally(() => setLoading(false))
+      .finally(() => {
+        if (requestId === requestSeqRef.current && !controller.signal.aborted) setLoading(false)
+      })
     return () => controller.abort()
   }, [debouncedQuery, category, brand, compact])
 
@@ -402,11 +410,25 @@ function LibraryTab({ cardStateFor, onCardClick }: TabProps) {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    const controller = new AbortController()
+    let active = true
     setLoading(true)
-    fetchMyLibraryImageBank()
-      .then(({ results }) => setResults(searchImageBankItems(results.map((row) => ({ ...row, source: "system" as const })), { brandPriority: "branded-first" })))
-      .catch(() => setError("Could not load your library."))
-      .finally(() => setLoading(false))
+    fetchMyLibraryImageBank(controller.signal)
+      .then(({ results }) => {
+        if (!active || controller.signal.aborted) return
+        setResults(searchImageBankItems(results.map((row) => ({ ...row, source: "system" as const })), { brandPriority: "branded-first" }))
+      })
+      .catch((err) => {
+        if (err.name === "AbortError" || !active || controller.signal.aborted) return
+        setError("Could not load your library.")
+      })
+      .finally(() => {
+        if (active && !controller.signal.aborted) setLoading(false)
+      })
+    return () => {
+      active = false
+      controller.abort()
+    }
   }, [])
 
   return (

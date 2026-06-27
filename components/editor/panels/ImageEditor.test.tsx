@@ -143,7 +143,8 @@ describe("ImageEditor hero controls", () => {
       expect(useEditorStore.getState().zones?.footer.backgroundColor).toBe("#21002E")
     })
     expect(useEditorStore.getState().zones?.productGrid.productAreaBackground).toBe("#2A0538")
-    expect(useEditorStore.getState().zones?.productGrid.productAreaBackgroundOverride).toBe(false)
+    expect(useEditorStore.getState().zones?.productGrid.productAreaBackgroundOverride).toBe(true)
+    expect(useEditorStore.getState().zones?.footer.footerBackgroundOverride).toBe(true)
   })
 
   it("renders the Hero image section before the Store logo section", () => {

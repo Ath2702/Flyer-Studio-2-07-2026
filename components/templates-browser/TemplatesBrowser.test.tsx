@@ -61,6 +61,8 @@ describe("TemplatesBrowser", () => {
     expect(screen.queryByText("Type a theme and create matching copy, colors, and hero artwork in seconds.")).toBeNull()
     expect(screen.queryByText("Powered by Gemini. Hero artwork by Pollinations.")).toBeNull()
     expect(screen.queryByRole("button", { name: "Generate" })).toBeNull()
+    expect(screen.queryByText("Create a flyer from a saved basket in one flow.")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Open AI Lab" })).toBeNull()
     expect(screen.getAllByTestId("template-card").length).toBeGreaterThan(0)
   })
 })

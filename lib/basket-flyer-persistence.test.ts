@@ -30,6 +30,7 @@ vi.mock("@/lib/basket-storage", () => ({
 
 import { useEditorStore } from "@/lib/editor-store"
 import { loadBasketIntoEditor } from "@/lib/load-basket-into-editor"
+import { sampleProducts } from "@/lib/sample-data"
 import { sampleTemplates } from "@/lib/sample-templates"
 import type { BasketSummary } from "@/lib/baskets"
 import type { ProductState } from "@/lib/types"
@@ -122,6 +123,24 @@ describe("basket → flyer product_states persistence", () => {
     expect(savedStates).toHaveLength(15)
     expect((savedStates as ProductState[])[7].override.name).toBe("Basket Product 8")
     expect(useEditorStore.getState().saveStatus).toBe("saved")
+  })
+
+  it("enriches loaded basket products with Marathi catalog names and units when available", async () => {
+    const catalogProduct = sampleProducts[0]
+    const items = [{
+      ...makeBasketItems(1)[0],
+      product_name: catalogProduct.name,
+      unit: catalogProduct.unit ?? "",
+    }]
+    mockBasketFetch(items)
+
+    const ok = await loadBasketIntoEditor(basketSummary, storeActions())
+    expect(ok).toBe(true)
+
+    const [loadedProduct] = useEditorStore.getState().products
+    expect(loadedProduct.name).toBe(catalogProduct.name)
+    expect(loadedProduct.name_mr).toBe(catalogProduct.name_mr)
+    expect(loadedProduct.unit_mr).toBe(catalogProduct.unit_mr)
   })
 
   it("still persists product_states to the flyer row when localStorage is full (quota)", async () => {

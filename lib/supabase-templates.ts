@@ -2,17 +2,12 @@
 
 import { getBrowserSupabase } from "@/lib/supabase/client"
 import { SUPABASE_TEMPLATES_CACHE_KEY } from "@/lib/sample-templates"
-import { buildQueryCacheKey, cachedQuery, invalidateQueryCache } from "@/lib/client/query-cache"
 
 // Raw Supabase `templates` row. Kept loose because the live table may have a
 // superset/subset of columns; we read `select("*")` and normalize defensively.
 export type SupabaseTemplateRow = Record<string, unknown> & { slug?: string }
 
 let inFlight: Promise<SupabaseTemplateRow[]> | null = null
-const SUPABASE_TEMPLATES_QUERY_KEY = buildQueryCacheKey({
-  route: "supabase:templates",
-  query: "published",
-})
 
 function cacheRows(rows: SupabaseTemplateRow[]) {
   if (typeof window === "undefined") return
@@ -33,7 +28,7 @@ function cacheRows(rows: SupabaseTemplateRow[]) {
 export async function fetchSupabaseTemplates(): Promise<SupabaseTemplateRow[]> {
   if (inFlight) return inFlight
 
-  inFlight = cachedQuery(SUPABASE_TEMPLATES_QUERY_KEY, async () => {
+  inFlight = (async () => {
     const supabase = getBrowserSupabase()
     if (!supabase) return []
 
@@ -57,7 +52,7 @@ export async function fetchSupabaseTemplates(): Promise<SupabaseTemplateRow[]> {
     } catch {
       return []
     }
-  }).finally(() => {
+  })().finally(() => {
     inFlight = null
   })
 
@@ -65,6 +60,5 @@ export async function fetchSupabaseTemplates(): Promise<SupabaseTemplateRow[]> {
 }
 
 export function clearSupabaseTemplatesQueryCache(): void {
-  invalidateQueryCache("supabase:templates")
   inFlight = null
 }

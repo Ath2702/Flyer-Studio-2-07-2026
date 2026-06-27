@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 describe("static public cache config", () => {
-  it("short-caches bundled template preview assets only", async () => {
+  it("immutably caches bundled template preview assets only", async () => {
     const nextConfig = (await import("../next.config.mjs")).default as {
       headers?: () => Promise<Array<{ source: string; headers: Array<{ key: string; value: string }> }>>
     }
@@ -13,7 +13,16 @@ describe("static public cache config", () => {
       headers: [
         {
           key: "Cache-Control",
-          value: "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+          value: "public, max-age=31536000, immutable",
+        },
+      ],
+    })
+    expect(headers).toContainEqual({
+      source: "/templates/previews/:path*",
+      headers: [
+        {
+          key: "Cache-Control",
+          value: "public, max-age=31536000, immutable",
         },
       ],
     })

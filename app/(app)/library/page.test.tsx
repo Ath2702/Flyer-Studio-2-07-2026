@@ -102,7 +102,7 @@ function deferred<T>() {
 
 async function flushDebounce() {
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 275))
+    await new Promise((resolve) => setTimeout(resolve, 325))
   })
 }
 

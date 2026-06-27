@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 
 import { Input } from "@/components/ui/input"
+import { useRafColorPreview } from "@/components/editor/controls/useRafColorPreview"
 import { cn } from "@/lib/utils"
 
 interface ColorFieldProps {
@@ -19,16 +20,13 @@ interface ColorFieldProps {
   disabled?: boolean
 }
 
-const COLOR_FIELD_COMMIT_DEBOUNCE_MS = 120
-
 export function ColorField({ label, value, onChange, onPreview, className, description, disabled = false }: ColorFieldProps) {
   const smooth = Boolean(onPreview)
   const [draft, setDraft] = useState(value)
-  const rafRef = useRef<number | null>(null)
-  const debounceRef = useRef<number | null>(null)
   const latestRef = useRef(value)
   const committedRef = useRef(value)
   const interactingRef = useRef(false)
+  const { schedulePreview, cancelPreview } = useRafColorPreview(onPreview, disabled)
 
   // Keep the local draft in sync with the external value, but never yank it mid-drag.
   useEffect(() => {
@@ -39,52 +37,15 @@ export function ColorField({ label, value, onChange, onPreview, className, descr
     }
   }, [value])
 
-  useEffect(
-    () => () => {
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
-      if (debounceRef.current !== null) window.clearTimeout(debounceRef.current)
-    },
-    []
-  )
-
-  // Coalesce continuous swatch drag to one preview per animation frame.
-  function schedulePreview(next: string) {
-    if (disabled) return
-    latestRef.current = next
-    if (!onPreview) return
-    if (rafRef.current !== null) return
-    rafRef.current = requestAnimationFrame(() => {
-      rafRef.current = null
-      onPreview(latestRef.current)
-    })
-  }
-
-  function clearDebouncedCommit() {
-    if (debounceRef.current !== null) {
-      window.clearTimeout(debounceRef.current)
-      debounceRef.current = null
-    }
-  }
-
   function commit(next: string) {
     if (disabled) return
-    clearDebouncedCommit()
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current)
-      rafRef.current = null
-    }
+    cancelPreview()
     interactingRef.current = false
     latestRef.current = next
     if (committedRef.current !== next) {
       committedRef.current = next
       onChange(next)
     }
-  }
-
-  function scheduleDebouncedCommit(next: string) {
-    if (disabled) return
-    clearDebouncedCommit()
-    debounceRef.current = window.setTimeout(() => commit(next), COLOR_FIELD_COMMIT_DEBOUNCE_MS)
   }
 
   const fieldValue = smooth ? draft : value
@@ -105,6 +66,15 @@ export function ColorField({ label, value, onChange, onPreview, className, descr
           onPointerDown={() => {
             if (!disabled && smooth) interactingRef.current = true
           }}
+          onInput={(event) => {
+            if (disabled) return
+            if (!smooth) return
+            const next = event.currentTarget.value
+            interactingRef.current = true
+            setDraft(next)
+            latestRef.current = next
+            schedulePreview(next)
+          }}
           onChange={(event) => {
             if (disabled) return
             const next = event.target.value
@@ -112,10 +82,9 @@ export function ColorField({ label, value, onChange, onPreview, className, descr
               onChange(next)
               return
             }
-            interactingRef.current = true
+            if (event.nativeEvent.type === "input") return
             setDraft(next)
-            schedulePreview(next)
-            scheduleDebouncedCommit(next)
+            commit(next)
           }}
           onPointerUp={() => {
             if (!disabled && smooth) commit(latestRef.current)

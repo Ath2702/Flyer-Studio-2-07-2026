@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ColorEditor } from "@/components/editor/panels/ColorEditor"
@@ -269,14 +269,17 @@ describe("ColorEditor", () => {
 
     const swatch = screen.getByLabelText("Price badge color swatch")
     fireEvent.pointerDown(swatch)
-    fireEvent.change(swatch, { target: { value: "#111111" } })
-    fireEvent.change(swatch, { target: { value: "#222222" } })
-    fireEvent.change(swatch, { target: { value: "#333333" } })
+    fireEvent.input(swatch, { target: { value: "#111111" } })
+    fireEvent.input(swatch, { target: { value: "#222222" } })
+    fireEvent.input(swatch, { target: { value: "#333333" } })
 
     const zoneWritesBeforeRelease = storageSpy.mock.calls.filter(([key]) => key === "shelfsnap_flyer_zones_v1:color-editor-test")
     expect(zoneWritesBeforeRelease).toHaveLength(0)
+    expect(useEditorStore.getState().zones?.pricing_settings?.price_badge_color).not.toBe("#333333")
 
-    flushAnimationFrame()
+    act(() => {
+      flushAnimationFrame()
+    })
     expect(useEditorStore.getState().zones?.pricing_settings?.price_badge_color).toBe("#333333")
     expect(useEditorStore.getState().zones?.productGrid.priceBadgeColor).toBe("#333333")
 

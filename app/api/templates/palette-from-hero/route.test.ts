@@ -11,7 +11,12 @@ vi.mock("@/lib/supabase/server", () => ({
   getServerSupabase: supabaseMocks.getServerSupabase,
 }))
 
+vi.mock("@/lib/server/cache-invalidation", () => ({
+  invalidateTemplateCaches: vi.fn(async () => undefined),
+}))
+
 import { POST } from "@/app/api/templates/palette-from-hero/route"
+import { invalidateTemplateCaches } from "@/lib/server/cache-invalidation"
 
 function pixels(blocks: Array<{ rgb: [number, number, number]; count: number }>): number[] {
   const out: number[] = []
@@ -131,6 +136,7 @@ describe("POST /api/templates/palette-from-hero", () => {
         }),
       })
       expect(supabaseMocks.eq).toHaveBeenCalledWith("slug", "weekend-big-deals")
+      expect(invalidateTemplateCaches).toHaveBeenCalledTimes(1)
     } finally {
       process.env.TEMPLATE_ADMIN_USER_IDS = prev
     }

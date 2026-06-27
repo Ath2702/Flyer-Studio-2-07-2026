@@ -31,6 +31,14 @@ describe("PricePositionControl", () => {
     expect(screen.getByTestId("price-position-dot")).toHaveTextContent("")
   })
 
+  it("shows the default stacked price location when the flyer has no explicit price position", () => {
+    render(<PricePositionControl value={undefined} onChange={vi.fn()} />)
+
+    const dot = screen.getByTestId("price-position-dot")
+    expect(dot).toHaveStyle({ left: "8%", top: "24%" })
+    expect(screen.getByText("8%, 24%")).toBeInTheDocument()
+  })
+
   it("clicking the preview square updates and clamps the position", () => {
     const onChange = vi.fn()
     render(<PricePositionControl value={{ x: 0, y: 0 }} onChange={onChange} />)

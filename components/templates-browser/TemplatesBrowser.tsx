@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { isStoreProfileComplete } from "@/lib/is-store-profile-complete"
-import { useLocalEntitlements } from "@/lib/billing/entitlements"
 import { sampleFlyers } from "@/lib/sample-data"
 import { AI_TEMPLATES_KEY, getTemplates, getTemplateVisibilityDiagnostics, type TemplateLanguageFilter } from "@/lib/sample-templates"
 import { fetchSupabaseTemplates } from "@/lib/supabase-templates"
@@ -139,17 +138,17 @@ function StoreSetupBanner() {
   if (!ready || isStoreProfileComplete(profile)) return null
 
   return (
-    <div className="mb-8 flex flex-col gap-4 overflow-hidden rounded-[16px] border border-border bg-gradient-to-r from-zinc-100/80 to-white p-6 shadow-sm dark:from-zinc-900/80 dark:to-[#0a0a0a] sm:flex-row sm:items-center sm:justify-between">
+    <div className="mb-4 flex flex-col gap-3 overflow-hidden rounded-[8px] border border-border bg-gradient-to-r from-zinc-100/80 to-white p-4 shadow-sm dark:from-zinc-900/80 dark:to-[#0a0a0a] sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-4">
-        <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary shadow-inner">
-          <Store className="size-6" />
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary shadow-inner">
+          <Store className="size-5" />
         </div>
         <div>
-          <h3 className="text-lg font-black text-foreground">Add your store info first</h3>
+          <h3 className="text-base font-black text-foreground">Add your store info first</h3>
           <p className="mt-1 text-sm font-medium text-muted-foreground">Flyers will automatically fill in your logo, address, and contact details seamlessly.</p>
         </div>
       </div>
-      <Button type="button" size="lg" onClick={() => router.push("/store")} className="shrink-0 rounded-full shadow-md sm:px-8">
+      <Button type="button" size="sm" onClick={() => router.push("/store")} className="shrink-0 rounded-full shadow-md sm:px-5">
         Set up store
       </Button>
     </div>
@@ -158,7 +157,6 @@ function StoreSetupBanner() {
 
 export function TemplatesBrowser() {
   const router = useRouter()
-  const { state: entitlementState } = useLocalEntitlements()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   // Saved browse view (scroll + filters) from the last time the user opened a
@@ -267,27 +265,20 @@ export function TemplatesBrowser() {
 
   return (
     <div className="animate-fade-in">
-      <TabsHeader activeTab={activeTab} onChange={setTab} />
+      <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-10">
+        <TabsHeader activeTab={activeTab} onChange={setTab} />
+        {activeTab === "templates" ? (
+          <div className="flex h-10 w-full max-w-lg items-center gap-3 rounded-full border border-border/50 bg-card/60 px-4 shadow-sm backdrop-blur-xl transition-all hover:shadow-md focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 xl:max-w-md">
+            <Search className="size-4 shrink-0 text-muted-foreground" />
+            <Input className="h-full border-0 bg-transparent text-sm shadow-none placeholder:text-muted-foreground focus-visible:ring-0" placeholder="Search templates..." value={query} onChange={(event) => setQuery(event.target.value)} />
+          </div>
+        ) : null}
+      </div>
 
       {activeTab === "templates" ? (
         <>
           <StoreSetupBanner />
           {ENABLE_AI_TEMPLATE_GENERATOR ? <AiTemplateGenerator /> : null}
-          {entitlementState.plan === "pro" ? (
-            <div className="mb-5 flex items-center justify-between gap-3 rounded-[8px] border border-primary/20 bg-primary/10 p-4 shadow-sm animate-rise-in">
-              <div className="min-w-0">
-                <div className="text-sm font-black text-foreground">AI Lab</div>
-                <div className="text-xs font-semibold text-muted-foreground">Create a flyer from a saved basket in one flow.</div>
-              </div>
-              <Button type="button" onClick={() => router.push("/ai-lab")}>
-                <Sparkles className="size-4" aria-hidden /> Open AI Lab
-              </Button>
-            </div>
-          ) : null}
-          <div className="mb-6 flex h-12 w-full max-w-md items-center gap-3 rounded-full border border-border/50 bg-card/60 px-5 shadow-sm backdrop-blur-xl transition-all hover:shadow-md focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
-            <Search className="size-5 text-muted-foreground" />
-            <Input className="h-full border-0 bg-transparent text-base shadow-none placeholder:text-muted-foreground focus-visible:ring-0" placeholder="Search templates..." value={query} onChange={(event) => setQuery(event.target.value)} />
-          </div>
           <CompactTemplateFilters
             visibleCampaigns={VISIBLE_CAMPAIGN_FILTERS}
             moreCampaigns={MORE_CAMPAIGN_FILTERS}
@@ -302,12 +293,12 @@ export function TemplatesBrowser() {
             onQuickFilterChange={setQuickFilter}
             onLanguageChange={(value) => setLanguageFilter(value as TemplateLanguageFilter)}
           />
-          <div className="stagger-reveal mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="stagger-reveal mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5">
             {filtered.map((template, index) => (
               <TemplateCard key={template.slug} template={template} priority={index < 4} onBeforeNavigate={persistView} />
             ))}
             {filtered.length ? (
-              <div className="col-span-full mt-10 flex flex-col items-center justify-center pb-20 pt-6 text-center animate-rise-in">
+              <div className="col-span-full mt-8 flex flex-col items-center justify-center pb-16 pt-4 text-center animate-rise-in">
                 <div className="mb-4 h-1.5 w-16 rounded-full bg-primary/20 dark:bg-primary/10" />
                 <div className="text-sm font-bold text-muted-foreground">End of Templates</div>
                 <p className="mt-1 text-xs text-muted-foreground/70">You&apos;ve reached the bottom.</p>

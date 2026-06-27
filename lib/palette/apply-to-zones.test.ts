@@ -85,8 +85,9 @@ describe("applyPaletteToZones", () => {
     const next = applyPaletteToZones(zones, PALETTE, { syncProductAreaBackground: true })
 
     expect(next.productGrid.productAreaBackground).toBe("#F7FEE7")
-    expect(next.productGrid.productAreaBackgroundOverride).toBe(false)
+    expect(next.productGrid.productAreaBackgroundOverride).toBe(true)
     expect(next.footer.backgroundColor).toBe("#14532D")
+    expect(next.footer.footerBackgroundOverride).toBe(true)
     expect(next.productGrid.gridBorderColor).toBe("#84CC16")
   })
 

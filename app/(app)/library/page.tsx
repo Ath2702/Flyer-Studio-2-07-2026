@@ -227,7 +227,7 @@ export default function LibraryPage() {
   }, [handleFiles])
 
   useEffect(() => {
-    const handle = setTimeout(() => setDebouncedSearch(search), 250)
+    const handle = setTimeout(() => setDebouncedSearch(search), 300)
     return () => clearTimeout(handle)
   }, [search])
 

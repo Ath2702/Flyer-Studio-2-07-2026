@@ -37,21 +37,26 @@ async function createFlyer(request: Request) {
     return NextResponse.json({ error: "templateSlug is required" }, { status: 400 })
   }
 
-  const { data: store } = await supabase
-    .from("stores")
-    .select("id")
-    .eq("owner_id", user.id)
-    .maybeSingle()
+  const [storeResult, templateResult] = await Promise.all([
+    supabase
+      .from("stores")
+      .select("id")
+      .eq("owner_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("templates")
+      .select("id")
+      .eq("slug", body.templateSlug)
+      .maybeSingle(),
+  ])
+
+  const store = storeResult.data
 
   if (!store) {
     return NextResponse.json({ error: "Store not found" }, { status: 404 })
   }
 
-  const { data: template } = await supabase
-    .from("templates")
-    .select("id")
-    .eq("slug", body.templateSlug)
-    .maybeSingle()
+  const template = templateResult.data
 
   if (!template) {
     return NextResponse.json({ error: "Template not found" }, { status: 404 })

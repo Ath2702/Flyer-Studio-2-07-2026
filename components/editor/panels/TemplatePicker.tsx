@@ -8,23 +8,24 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { useEditorStore } from "@/lib/editor-store"
-import { getAllTemplates, getCustomerCardImageCandidates } from "@/lib/sample-templates"
-import type { TemplateDefinition } from "@/lib/types"
+import { getCustomerCardImageCandidates, getTemplates } from "@/lib/sample-templates"
+import { fetchSupabaseTemplates } from "@/lib/supabase-templates"
+import type { Lang, TemplateDefinition } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 const categories = ["all", "festival", "weekend", "combo", "match", "monsoon", "school"] as const
-
-function templatePanelPreviewSrc(src?: string | null) {
-  if (!src || src.startsWith("data:") || src.endsWith(".svg")) return src ?? undefined
-  return `/_next/image?url=${encodeURIComponent(src)}&w=320&q=72`
-}
+const TEMPLATE_BATCH_SIZE = 8
+const previewLanguages: ReadonlyArray<{ value: Lang; label: string }> = [
+  { value: "en", label: "English" },
+  { value: "hi", label: "हिन्दी" },
+  { value: "mr", label: "मराठी" },
+]
 
 function TemplatePanelPreview({ template }: { template: TemplateDefinition }) {
   const candidates = useMemo(() => getCustomerCardImageCandidates(template), [template])
   const [srcIndex, setSrcIndex] = useState(0)
   const [failed, setFailed] = useState(false)
   const currentSrc = candidates[srcIndex]
-  const previewSrc = templatePanelPreviewSrc(currentSrc)
 
   useEffect(() => {
     setSrcIndex(0)
@@ -42,15 +43,14 @@ function TemplatePanelPreview({ template }: { template: TemplateDefinition }) {
 
   return (
     <div data-testid="editor-template-preview" className="relative aspect-[4/3] w-28 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
-      {!failed && previewSrc ? (
+      {!failed && currentSrc ? (
         <Image
-          src={previewSrc}
+          src={currentSrc}
           alt={`${template.name} preview`}
           fill
           sizes="112px"
           loading="lazy"
           decoding="async"
-          unoptimized
           className="object-cover"
           onError={handleError}
         />
@@ -66,19 +66,66 @@ function TemplatePanelPreview({ template }: { template: TemplateDefinition }) {
 export function TemplatePicker() {
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState<(typeof categories)[number]>("all")
+  const [templatesVersion, setTemplatesVersion] = useState(0)
   const zones = useEditorStore((state) => state.zones)
   const updateZones = useEditorStore((state) => state.updateZones)
-  const templates = getAllTemplates()
+  const [previewLanguage, setPreviewLanguage] = useState<Lang>(zones?.language ?? "en")
+  const [visibleCount, setVisibleCount] = useState(TEMPLATE_BATCH_SIZE)
+  // Re-read localStorage-backed Supabase rows whenever the live fetch/version event lands.
+  void templatesVersion
+  const templates = getTemplates({
+    language: previewLanguage,
+    dynamic: true,
+  })
+
+  useEffect(() => {
+    let cancelled = false
+
+    fetchSupabaseTemplates()
+      .catch(() => [])
+      .finally(() => {
+        if (!cancelled) setTemplatesVersion((value) => value + 1)
+      })
+
+    const handleTemplatesChanged = () => setTemplatesVersion((value) => value + 1)
+    window.addEventListener("templates-changed", handleTemplatesChanged)
+    window.addEventListener("storage", handleTemplatesChanged)
+
+    return () => {
+      cancelled = true
+      window.removeEventListener("templates-changed", handleTemplatesChanged)
+      window.removeEventListener("storage", handleTemplatesChanged)
+    }
+  }, [])
+
+  const orderedTemplates = useMemo(() => {
+    const timestamp = (template: TemplateDefinition) => Date.parse(template.updated_at ?? template.created_at ?? "") || 0
+
+    return [...templates].sort((a, b) => {
+      const recentDelta = timestamp(b) - timestamp(a)
+      if (recentDelta !== 0) return recentDelta
+      if (a.is_supabase !== b.is_supabase) return a.is_supabase ? -1 : 1
+      return a.sort_order - b.sort_order
+    })
+  }, [templates])
 
   const filtered = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
-    return templates.filter((template) => {
+    return orderedTemplates.filter((template) => {
       const haystack = [template.name, template.description, template.category, ...template.tags].join(" ").toLowerCase()
       const categoryMatches = category === "all" || haystack.includes(category)
       const queryMatches = !normalizedQuery || haystack.includes(normalizedQuery)
       return categoryMatches && queryMatches
     })
-  }, [category, query, templates])
+  }, [category, query, orderedTemplates])
+
+  useEffect(() => {
+    setVisibleCount(TEMPLATE_BATCH_SIZE)
+  }, [category, query, previewLanguage, orderedTemplates.length])
+
+  const visibleTemplates = filtered.slice(0, visibleCount)
+  const hasMoreTemplates = visibleTemplates.length < filtered.length
+  const reachedEnd = filtered.length > 0 && !hasMoreTemplates
 
   return (
     <div data-editor-panel="templates" data-testid="panel-templates" className="grid gap-4 p-4">
@@ -86,7 +133,23 @@ export function TemplatePicker() {
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Templates</div>
         <h2 className="mt-1 text-lg font-bold">Choose a supermarket layout</h2>
       </header>
-      <Input placeholder="Search templates" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <div className="grid gap-2">
+        <Input placeholder="Search templates" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
+          Template preview language
+          <select
+            className="h-8 rounded-lg border border-border bg-background px-2 text-sm font-semibold text-foreground outline-none transition hover:border-primary focus:border-primary"
+            value={previewLanguage}
+            onChange={(event) => setPreviewLanguage(event.target.value as Lang)}
+          >
+            {previewLanguages.map((language) => (
+              <option key={language.value} value={language.value}>
+                {language.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       <div className="flex flex-wrap gap-2">
         {categories.map((item) => (
           <button
@@ -100,7 +163,7 @@ export function TemplatePicker() {
         ))}
       </div>
       <div className="grid gap-3">
-        {filtered.map((template) => {
+        {visibleTemplates.map((template) => {
           const current = zones?.templateSlug === template.slug
           return (
             <Card key={template.slug} data-testid="template-card" data-template-slug={template.slug} className={cn("gap-3 rounded-lg p-3", current && "ring-2 ring-primary")}>
@@ -127,7 +190,7 @@ export function TemplatePicker() {
                 onClick={() =>
                   updateZones((oldZones) => ({
                     ...template.defaultZones,
-                    language: oldZones.language,
+                    language: previewLanguage === "mr" ? "mr" : oldZones.language,
                     copyOverrides: oldZones.copyOverrides,
                     templateSlug: template.slug,
                     productGrid: {
@@ -143,6 +206,18 @@ export function TemplatePicker() {
             </Card>
           )
         })}
+        {hasMoreTemplates ? (
+          <Button type="button" variant="outline" onClick={() => setVisibleCount((count) => count + TEMPLATE_BATCH_SIZE)}>
+            Load more templates
+          </Button>
+        ) : null}
+        {reachedEnd ? (
+          <div className="mt-2 flex flex-col items-center justify-center pb-4 pt-2 text-center">
+            <div className="mb-3 h-1.5 w-14 rounded-full bg-primary/20 dark:bg-primary/10" />
+            <div className="text-sm font-bold text-muted-foreground">End of Templates</div>
+            <p className="mt-1 text-xs text-muted-foreground/70">You&apos;ve reached the bottom.</p>
+          </div>
+        ) : null}
       </div>
     </div>
   )

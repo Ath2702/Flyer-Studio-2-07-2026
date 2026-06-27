@@ -108,11 +108,6 @@ export function publicShortCacheJson(
 }
 
 export function publicStaticAssetHeaders(
-  options: PublicShortCacheOptions = {}
 ): Record<string, string> {
-  return publicShortCacheHeaders({
-    maxAge: options.maxAge ?? 300,
-    sMaxAge: options.sMaxAge ?? 3600,
-    staleWhileRevalidate: options.staleWhileRevalidate ?? 86400,
-  })
+  return { "Cache-Control": "public, max-age=31536000, immutable" }
 }

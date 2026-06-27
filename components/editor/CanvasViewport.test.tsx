@@ -152,8 +152,8 @@ describe("CanvasViewport", () => {
     expect(chrome.parentElement).toHaveClass("pointer-events-none", "z-30")
     expect(chrome).toHaveClass("pointer-events-auto")
     expect(chrome).not.toHaveClass("z-40")
-    expect(screen.getByTestId("canvas-fit-width")).toHaveClass("2xl:inline-flex")
-    expect(screen.getByTestId("canvas-actual-size")).toHaveClass("2xl:inline-flex")
+    expect(screen.getByTestId("canvas-fit-width")).toHaveClass("lg:inline-flex")
+    expect(screen.getByTestId("canvas-actual-size")).toHaveClass("lg:inline-flex")
   })
 
   it("updates visual zoom smoothly without changing the export canvas dimensions", () => {

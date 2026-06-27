@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { act, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { EditProductModal } from "@/components/editor/product/EditProductModal"
 import { makeDefaultProductState } from "@/lib/flyer"
@@ -45,9 +45,28 @@ const productGrid = {
   productIds: [product.id],
 } satisfies FlyerZones["productGrid"]
 
+function mockAnimationFrame() {
+  const callbacks: FrameRequestCallback[] = []
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    callbacks.push(callback)
+    return callbacks.length
+  })
+  vi.stubGlobal("cancelAnimationFrame", vi.fn())
+
+  return () => {
+    const pending = callbacks.splice(0)
+    pending.forEach((callback) => callback(0))
+  }
+}
+
 describe("EditProductModal image flow", () => {
   beforeEach(() => {
     localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it("commits lookup image choices immediately to flyer product state", async () => {
@@ -98,5 +117,49 @@ describe("EditProductModal image flow", () => {
 
     expect(screen.getByRole("switch", { name: "Use flyer price settings" })).toHaveTextContent("ON")
     expect(screen.getByRole("switch", { name: "Transparent card" })).toHaveTextContent("OFF")
+  })
+
+  it("coalesces live card background previews and stores the final color on save", () => {
+    const flushAnimationFrame = mockAnimationFrame()
+    const onChange = vi.fn()
+    render(
+      <EditProductModal
+        open
+        product={product}
+        state={makeDefaultProductState(product.id, 0)}
+        productGrid={productGrid}
+        pricingSettings={undefined}
+        language="en"
+        onOpenChange={() => undefined}
+        onChange={onChange}
+        onRemove={() => undefined}
+      />
+    )
+
+    const swatch = screen.getByLabelText("Card background color")
+    const previewCard = document.querySelector('[data-product-card="true"]') as HTMLElement
+
+    fireEvent.input(swatch, { target: { value: "#111111" } })
+    fireEvent.input(swatch, { target: { value: "#222222" } })
+    fireEvent.input(swatch, { target: { value: "#333333" } })
+
+    expect(previewCard).not.toHaveStyle({ background: "#333333" })
+    expect(onChange).not.toHaveBeenCalled()
+
+    act(() => {
+      flushAnimationFrame()
+    })
+
+    const updatedPreviewCard = document.querySelector('[data-product-card="true"]') as HTMLElement
+    expect(updatedPreviewCard).toHaveStyle({ background: "#333333" })
+    expect(onChange).not.toHaveBeenCalled()
+
+    fireEvent.change(swatch, { target: { value: "#333333" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }))
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
+      card_background_color: "#333333",
+      card_background_color_override: true,
+    }))
   })
 })

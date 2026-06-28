@@ -2,7 +2,7 @@
 
 A living document. The path from **today (1 friendly user)** to **500 paid users**, broken into the actual stages we'll go through. Update the "Last reviewed" line each time you re-read it.
 
-- Last reviewed: 2026-06-27
+- Last reviewed: 2026-06-28
 - Current stage: **Stage 0 — Pre-launch hardening (4-day window)**
 - Next milestone: **Wednesday — invite first trial user**
 - Updated growth target: **July: 50 users · August: ~150 users (50→100 paid) · September: 400 active.** This is fast — see "Aggressive scale path" below.
@@ -25,19 +25,21 @@ This is a normal early-stage state. **None of it blocks a 50-user trial.** It wi
 Goal: ship Wednesday without surprises. Single user already onboarded for feedback.
 
 ### Must-do before Wednesday
-- [ ] **Sentry free tier** for production errors. 30 minutes to wire `@sentry/nextjs`. Without this, you'll find out about bugs from users complaining on WhatsApp instead of seeing them.
-- [ ] **Supabase: enable daily backup** in the dashboard (Pro plan gives this; on Free, do a manual `pg_dump` export the day before launch and store it locally).
+- [x] **Sentry free tier** for production errors. Wired production-only `@sentry/nextjs`; deployment still needs `NEXT_PUBLIC_SENTRY_DSN` and optional `SENTRY_AUTH_TOKEN`.
+- [ ] **Supabase: enable daily backup** in the dashboard (Pro plan gives this; on Free, do a manual `pg_dump` export the day before launch and store it locally). Exact path: Supabase Dashboard -> Project Settings -> Backups -> confirm daily backups are enabled for the production project.
+- [x] **Shared rate limiter** using Supabase `rate_limit_events` + `rate_limit_check()` RPC, with in-memory fallback on RPC failure/timeout. No Redis.
 - [ ] **One feedback channel** — a single Google Form or Tally link pinned in the app footer ("Send feedback"). Otherwise feedback scatters across WhatsApp, SMS, calls and you lose half of it.
 - [ ] **Deploy a Vercel "preview" branch separate from main** so the trial user never sees mid-fix code. Promote to production only after smoke-testing on preview.
 - [ ] **Resolve the 5 bug/UX fixes Codex is finishing** (color pipeline, blue product label, badge position, template load-more + Marathi preview, chevron crop / Custom price tag).
 
 ### Should-do (worth the time if you have it)
 - [ ] **Smoke-test checklist** (5 minutes per deploy): sign up → create flyer from template → load basket → switch to Marathi → export PNG → WhatsApp share. If any step breaks, don't promote.
-- [ ] **Delete the unused Redis/cache-hardening files** from earlier (`app/api/templates/public/`, `lib/server/redis-cache.ts`, etc.) so they don't ship as dead routes. Or commit them properly with env vars wired — pick one.
-- [ ] **Add a maintenance banner toggle** (single env var like `MAINTENANCE_BANNER`). If something breaks in production, you can warn users in 30 seconds without a redeploy.
+- [x] **Keep Redis/cache-hardening dormant**: no Redis env vars and no production route imports from the Redis cache-aside/invalidation files. The files remain for the August cache pass.
+- [x] **Add a maintenance banner toggle** (`MAINTENANCE_BANNER`). If something breaks in production, you can warn users in 30 seconds without a redeploy.
+- [x] **Add a simple `/status` page** backed by `/api/health`, cached for 30 seconds.
 
 ### Skip for now (don't do this yet)
-- ❌ Migrating rate limiter to Supabase/Redis — only matters at higher concurrency.
+- ❌ Enabling Redis-backed rate limiting or cache — Supabase-backed rate limiting is enough for this launch window.
 - ❌ Enabling the Redis cache layer — no real traffic to cache yet; turning it on adds a moving part with no measurable gain.
 - ❌ API gateway (Kong/Envoy/Apigee) — wrong tool for a single Next.js app.
 - ❌ Microservices split — wrong scale problem.
@@ -201,6 +203,12 @@ The big jump is Supabase Team plan ($599 ENT/Team tier) when you outgrow Pro. Wa
 - **2026-06-27** — Skipped Kong/Envoy/Apigee gateway: wrong tool at this scale (single Next.js app, Vercel edge already handles routing/TLS/abuse-protection).
 - **2026-06-27** — Redis cache stays dormant until traffic justifies it; turning it on with no load would add a moving part with no measurable gain.
 - **2026-06-27** — Sticking with Supabase + Vercel managed services; no self-hosting planned through Stage 3.
+- **2026-06-28** — Task 1 / Sentry: added `@sentry/nextjs@8.55.2` with production-only DSN gating, 10% traces, 0% replay, and manual Next config wrapping. Deferred replay and source-map upload unless deployment supplies Sentry org/project/token.
+- **2026-06-28** — Task 2 / rate limiting: moved shared limiter to Supabase RPC/table with a 180 ms fallback to the existing in-memory limiter. Deliberately deferred Redis/Upstash to August.
+- **2026-06-28** — Task 3 / connection hygiene: kept Supabase client usage as-is, parallelized independent body-parse/rate-limit work in hot mutations, and documented the port `6543` Transaction pooler deployment requirement. No ORM or connection library added.
+- **2026-06-28** — Task 4 / observability: added JSON-line API logging, `/api/health`, public `/status`, and `MAINTENANCE_BANNER`. Deferred external statuspage.io.
+- **2026-06-28** — Task 5 / backups: added manual `pg_dump | gzip` backup script and restore drill doc. Dashboard backup enablement still requires owner verification in Supabase.
+- **2026-06-28** — Task 6 / load measurement: added preview-only k6 script and docs. Did not add k6 as an npm dependency.
 
 ---
 

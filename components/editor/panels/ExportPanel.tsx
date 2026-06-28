@@ -105,7 +105,7 @@ export function ExportPanel() {
   const limitReached = entitlements.plan === "growth" && entitlements.clean_exports_remaining === 0
   const planNote =
     entitlements.plan === "starter"
-      ? "Clean export enabled. Starter plan is limited to 5 customized templates."
+      ? "Free includes 1 flyer template and 1 watermarked export per month."
       : limitReached
         ? "You have used your clean exports. You can still export with watermark or upgrade."
         : "Clean export enabled."
@@ -141,7 +141,7 @@ export function ExportPanel() {
           <Eye /> Preview before export
         </Button>
         <div className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
-          Demo plan: <span className="font-bold uppercase text-foreground">{state.plan}</span>. Payment is not connected in this MVP.
+          Current plan: <span className="font-bold uppercase text-foreground">{state.plan === "starter" ? "free" : state.plan}</span>
         </div>
       </Card>
     </div>

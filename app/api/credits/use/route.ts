@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { withNoStore } from "@/lib/server/cache-control"
+import { withLogging } from "@/lib/server/logger"
 import { consumeCredit } from "@/lib/credits"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -32,4 +33,4 @@ async function consumeCreditHandler() {
   return NextResponse.json({ success: true, watermark: result.state.watermark })
 }
 
-export const POST = withNoStore(consumeCreditHandler)
+export const POST = withLogging(withNoStore(consumeCreditHandler))

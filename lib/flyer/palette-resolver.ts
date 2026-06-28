@@ -232,11 +232,11 @@ function firstColor(...values: unknown[]): string | undefined {
   return undefined
 }
 
-function resolveTemplate(zones: FlyerZones, template?: TemplateDefinition | null): TemplateDefinition | undefined {
+export function resolveTemplate(zones: FlyerZones, template?: TemplateDefinition | null): TemplateDefinition | undefined {
   return template ?? (zones.templateSlug ? getTemplateBySlug(zones.templateSlug) : undefined)
 }
 
-function resolveTemplateStyle(zones: FlyerZones, template?: TemplateDefinition): TemplateStyle {
+export function resolveTemplateStyle(zones: FlyerZones, template?: TemplateDefinition): TemplateStyle {
   return normalizeTemplatePalette(
     zones.style_json ??
       template?.style_json ??
@@ -437,11 +437,11 @@ function stylePrice(style: TemplateStyle, custom: PaletteSeed): string {
   return DEFAULT_RETAIL_PALETTE.price_badge_color
 }
 
-function templateDefaultGridBackground(template: TemplateDefinition | undefined, style: TemplateStyle): string {
+export function templateDefaultGridBackground(template: TemplateDefinition | undefined, style: TemplateStyle): string {
   return colorOr(template?.defaultZones.productGrid.productAreaBackground, style.product_area_background_color ?? style.grid_bg)
 }
 
-function templateDefaultFooterBackground(template: TemplateDefinition | undefined, style: TemplateStyle): string {
+export function templateDefaultFooterBackground(template: TemplateDefinition | undefined, style: TemplateStyle): string {
   return colorOr(template?.defaultZones.footer.backgroundColor, style.footer_background_color ?? style.footer_bg)
 }
 
@@ -453,7 +453,7 @@ function templateDefaultCardBackground(template: TemplateDefinition | undefined,
   return colorOr(template?.defaultZones.productGrid.globalCardBackground ?? template?.defaultZones.productGrid.cardBackground, style.card_bg)
 }
 
-function hasCustomColor(current: unknown, templateDefault: unknown, styleDefault: unknown): boolean {
+export function hasCustomColor(current: unknown, templateDefault: unknown, styleDefault: unknown): boolean {
   const normalized = optionalColor(current)
   if (!normalized) return false
   return !sameColor(normalized, templateDefault) && !sameColor(normalized, styleDefault)

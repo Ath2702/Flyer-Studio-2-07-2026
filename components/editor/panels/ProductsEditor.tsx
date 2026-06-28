@@ -382,10 +382,12 @@ export function ProductsEditor() {
         <PricePositionControl
           value={globalPricing.price_block_position}
           onChange={(price_block_position) => applyGlobalPricing({ price_block_position })}
+          onReset={() => applyGlobalPricing({ price_block_position: undefined })}
         />
         <BadgePositionControl
           value={globalPricing.offer_badge_block_position}
           onChange={(offer_badge_block_position) => applyGlobalPricing({ offer_badge_block_position })}
+          onReset={() => applyGlobalPricing({ offer_badge_block_position: undefined })}
         />
       </section>
 

@@ -1,33 +1,23 @@
 import { NextResponse } from "next/server"
 
 import { isDevPreview } from "@/lib/server/env-guard"
+import { getSupabaseAdmin } from "@/lib/supabase/admin"
 
 export { isDevPreview }
 
-// Shared, edge-safe request guards: in-memory rate limiting + JSON body-size caps.
+// Shared request guards: Supabase-backed rate limiting with in-memory fallback
+// + JSON body-size caps.
 // Every expensive/public API route should use these so the 413/429 contract and
 // the keying strategy are uniform across the app.
 //
-// PRODUCTION LIMITATION (documented, not hidden): the rate-limit counters live in
-// process memory. They reset on deploy/restart and are NOT shared across
-// serverless instances, so traffic spread across instances can exceed a limit.
-// They still stop the common single-client abuse case and give every route a
-// consistent guard. For real production hardening, back `rateLimit()` with a
-// shared store (Supabase `rate_limit_events` table/RPC or Redis). See
-// artifacts/security-audit-pre-deploy/security-report.md for the migration plan.
-
 type Bucket = { count: number; resetAt: number }
 
 const buckets = new Map<string, Bucket>()
+const RATE_LIMIT_RPC_TIMEOUT_MS = 180
 
 export type RateLimitResult = { limited: boolean; retryAfterSeconds: number }
 
-/**
- * Fixed-window in-memory rate limit. `namespace` separates endpoints so one
- * route's traffic never consumes another's budget; `key` is the per-caller
- * identity (user id when authenticated, else client IP).
- */
-export function rateLimit(
+function inMemoryRateLimit(
   namespace: string,
   key: string,
   options: { limit: number; windowMs: number }
@@ -48,6 +38,64 @@ export function rateLimit(
 
   current.count += 1
   return { limited: false, retryAfterSeconds }
+}
+
+function normalizeRpcRow(data: unknown): RateLimitResult | null {
+  const row = Array.isArray(data) ? data[0] : data
+  if (!row || typeof row !== "object") return null
+  const record = row as Record<string, unknown>
+  const retryAfterSeconds = Number(record.retry_after_seconds)
+  return {
+    limited: record.limited === true,
+    retryAfterSeconds: Number.isFinite(retryAfterSeconds) ? Math.max(1, retryAfterSeconds) : 1,
+  }
+}
+
+function reportRateLimitFallback(error: unknown) {
+  if (process.env.NODE_ENV !== "production") return
+  void import("@sentry/nextjs").then((Sentry) => {
+    Sentry.captureException(error, {
+      tags: { component: "rate_limit", fallback: "memory" },
+    })
+  }).catch(() => undefined)
+}
+
+/**
+ * Fixed-window rate limit. `namespace` separates endpoints so one route's
+ * traffic never consumes another's budget; `key` is the per-caller identity
+ * (user id when authenticated, else client IP).
+ */
+export async function rateLimit(
+  namespace: string,
+  key: string,
+  options: { limit: number; windowMs: number }
+): Promise<RateLimitResult> {
+  const supabase = getSupabaseAdmin()
+  if (!supabase) return inMemoryRateLimit(namespace, key, options)
+
+  try {
+    const timeout = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error("rate_limit_check timed out")), RATE_LIMIT_RPC_TIMEOUT_MS)
+    })
+
+    const response = await Promise.race([
+      supabase.rpc("rate_limit_check", {
+        namespace,
+        key,
+        limit_count: options.limit,
+        window_ms: options.windowMs,
+      }),
+      timeout,
+    ])
+
+    if (response.error) throw new Error(response.error.message)
+    const result = normalizeRpcRow(response.data)
+    if (!result) throw new Error("rate_limit_check returned an invalid payload")
+    return result
+  } catch (error) {
+    reportRateLimitFallback(error)
+    return inMemoryRateLimit(namespace, key, options)
+  }
 }
 
 /** Best-effort client IP from common proxy headers. */

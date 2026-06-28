@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { matchImageBank } from "@/lib/matching"
 import { imageBank } from "@/lib/sample-data"
 import { withNoStore } from "@/lib/server/cache-control"
+import { withLogging } from "@/lib/server/logger"
 import {
   getClientIp,
   isDevPreview,
@@ -28,7 +29,7 @@ async function matchImages(request: Request) {
     rateKey = userResult.user.id
   }
 
-  const limited = rateLimit("match-images", rateKey, { limit: 30, windowMs: 60_000 })
+  const limited = await rateLimit("match-images", rateKey, { limit: 30, windowMs: 60_000 })
   if (limited.limited) return rateLimitResponse(limited)
 
   const parsed = await readJsonWithLimit<unknown>(request, MAX_BODY_CHARS)
@@ -45,4 +46,4 @@ async function matchImages(request: Request) {
   return NextResponse.json(matchImageBank(items, imageBank))
 }
 
-export const POST = withNoStore(matchImages)
+export const POST = withLogging(withNoStore(matchImages))

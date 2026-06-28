@@ -28,4 +28,16 @@ describe("static public cache config", () => {
     })
     expect(headers.map((entry) => entry.source)).not.toContain("/api/image-bank/:path*")
   })
+
+  it("allows the remote image hosts used by template cards", async () => {
+    const nextConfig = (await import("../next.config.mjs")).default as {
+      images?: { remotePatterns?: Array<{ protocol?: string; hostname?: string }> }
+    }
+
+    expect(nextConfig.images?.remotePatterns).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ protocol: "https", hostname: "images.unsplash.com" }),
+      ])
+    )
+  })
 })

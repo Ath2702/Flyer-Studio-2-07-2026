@@ -52,7 +52,7 @@ export function ProductRow({ product, onChange, onDelete, onSwapImage }: Product
     }
 
     setRemovingBg(true)
-    toast.info("Background removal skipped for demo; raw image kept")
+    toast.info("Background removal is not available yet; raw image kept")
     setRemovingBg(false)
   }
 

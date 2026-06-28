@@ -11,7 +11,14 @@
 import { extractSwatches, type ExtractOptions } from "@/lib/palette/extract"
 import { selectPaletteRoles, type PaletteRoleReport, type RoleOptions } from "@/lib/palette/roles"
 import { isPaletteWrapper, type PaletteSource } from "@/lib/palette/wrapper"
-import type { FlyerZones, TemplateStyle } from "@/lib/types"
+import {
+  hasCustomColor,
+  resolveTemplate,
+  resolveTemplateStyle,
+  templateDefaultFooterBackground,
+  templateDefaultGridBackground,
+} from "@/lib/flyer/palette-resolver"
+import type { FlyerZones, TemplateDefinition, TemplateStyle } from "@/lib/types"
 
 // Logical precedence buckets used by the engine + debug report. Distinct from the
 // persisted `PaletteSource` strings on the wrapper (which this maps from).
@@ -57,18 +64,51 @@ export interface RegenerateDecision {
  * saved, hand-curated, or user-edited-into a wrapper, this returns false — so an
  * auto extraction can never clobber a user override or a curated template palette.
  */
-export function describeRegenerateDecision(zones: FlyerZones | null | undefined): RegenerateDecision {
+export function describeRegenerateDecision(
+  zones: FlyerZones | null | undefined,
+  templateOverride?: TemplateDefinition | null
+): RegenerateDecision {
   const heroSrc = zones?.hero?.backgroundImage ?? null
   const source = classifyPaletteSource(zones?.style_json)
 
   if (!zones) return { regenerate: false, reason: "no zones", heroSrc, source }
   if (!heroSrc) return { regenerate: false, reason: "no hero image to extract from", heroSrc, source }
+  if (zones.productGrid.productAreaBackgroundOverride === true || zones.footer.footerBackgroundOverride === true) {
+    return {
+      regenerate: false,
+      reason: "explicit grid/footer surface override present - auto extraction suppressed to protect it",
+      heroSrc,
+      source,
+    }
+  }
   if (isPaletteWrapper(zones.style_json)) {
     return {
       regenerate: false,
       reason: `palette already established (${source}) — auto extraction suppressed to protect it`,
       heroSrc,
       source,
+    }
+  }
+  const template = resolveTemplate(zones, templateOverride)
+  if (template) {
+    const style = resolveTemplateStyle(zones, template)
+    const gridAlreadyCustomized = hasCustomColor(
+      zones.productGrid.productAreaBackground,
+      templateDefaultGridBackground(template, style),
+      style.grid_bg
+    )
+    const footerAlreadyCustomized = hasCustomColor(
+      zones.footer.backgroundColor,
+      templateDefaultFooterBackground(template, style),
+      style.footer_bg
+    )
+    if (gridAlreadyCustomized || footerAlreadyCustomized) {
+      return {
+        regenerate: false,
+        reason: "grid/footer already differ from the template default - treating as customized, not raw",
+        heroSrc,
+        source,
+      }
     }
   }
   return {
@@ -79,8 +119,11 @@ export function describeRegenerateDecision(zones: FlyerZones | null | undefined)
   }
 }
 
-export function shouldRegenerateHeroPalette(zones: FlyerZones | null | undefined): boolean {
-  return describeRegenerateDecision(zones).regenerate
+export function shouldRegenerateHeroPalette(
+  zones: FlyerZones | null | undefined,
+  templateOverride?: TemplateDefinition | null
+): boolean {
+  return describeRegenerateDecision(zones, templateOverride).regenerate
 }
 
 export interface HeroPaletteDescription {

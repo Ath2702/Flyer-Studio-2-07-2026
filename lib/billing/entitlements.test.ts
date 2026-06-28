@@ -9,7 +9,7 @@ import {
   normalizeEntitlementState,
   readLocalEntitlementState,
   resolveAILabAccess,
-  setLocalDemoPlan,
+  setLocalPlan,
   useAILabEntitlement,
 } from "@/lib/billing/entitlements"
 
@@ -19,20 +19,46 @@ describe("billing entitlements", () => {
     vi.spyOn(window, "dispatchEvent")
   })
 
-  it("allows clean exports and blocks draft creation if limit of 5 is reached on Starter plan", () => {
-    const underLimit = getEntitlements(normalizeEntitlementState({ plan: "starter", flyersCount: 4 }))
-    const atLimit = getEntitlements(normalizeEntitlementState({ plan: "starter", flyersCount: 5 }))
+  it("allows one Free flyer template and one watermarked export per month", () => {
+    const freeState = normalizeEntitlementState({ plan: "starter", flyersCount: 0, watermarked_exports_used: 0 })
+    const underLimit = getEntitlements(freeState)
+    const atTemplateLimit = getEntitlements(normalizeEntitlementState({ plan: "starter", flyersCount: 1, watermarked_exports_used: 0 }))
+    const atExportLimit = getEntitlements(normalizeEntitlementState({ plan: "starter", flyersCount: 0, watermarked_exports_used: 1 }))
 
+    expect(freeState.watermarked_exports_limit).toBe(1)
     expect(underLimit.can_create_draft).toBe(true)
-    expect(underLimit.can_export_clean_png).toBe(true)
-    expect(underLimit.can_export_clean_pdf).toBe(true)
-    expect(underLimit.watermark_required_on_preview).toBe(false)
-    expect(underLimit.watermark_required_on_export).toBe(false)
+    expect(underLimit.can_export_clean_png).toBe(false)
+    expect(underLimit.can_export_clean_pdf).toBe(false)
+    expect(underLimit.can_export_watermarked).toBe(true)
+    expect(underLimit.can_share_whatsapp).toBe(true)
+    expect(underLimit.watermark_required_on_preview).toBe(true)
+    expect(underLimit.watermark_required_on_export).toBe(true)
 
-    expect(atLimit.can_create_draft).toBe(false)
-    expect(atLimit.can_export_clean_png).toBe(true)
-    expect(atLimit.can_export_clean_pdf).toBe(true)
-    expect(atLimit.export_limit_message).toContain("reached the limit of 5 customized templates")
+    expect(atTemplateLimit.can_create_draft).toBe(false)
+    expect(atTemplateLimit.draft_limit_message).toContain("1 flyer template")
+
+    expect(atExportLimit.can_create_draft).toBe(true)
+    expect(atExportLimit.can_export_watermarked).toBe(false)
+    expect(atExportLimit.can_share_whatsapp).toBe(false)
+    expect(atExportLimit.export_limit_message).toContain("1 watermarked export")
+  })
+
+  it("gives every Free account the same one-template monthly limit", () => {
+    const formerDemoEmail = getEntitlements(normalizeEntitlementState({
+      plan: "starter",
+      flyersCount: 99,
+      accountEmail: "Demo@ShelfSnap.App",
+    }))
+    const regular = getEntitlements(normalizeEntitlementState({
+      plan: "starter",
+      flyersCount: 99,
+      accountEmail: "owner@example.com",
+    }))
+
+    expect(formerDemoEmail.can_create_draft).toBe(false)
+    expect(formerDemoEmail.draft_limit_message).toContain("1 flyer template")
+    expect(regular.can_create_draft).toBe(false)
+    expect(regular.draft_limit_message).toContain("1 flyer template")
   })
 
   it("allows Growth clean exports under 10 and blocks at 10", () => {
@@ -62,10 +88,10 @@ describe("billing entitlements", () => {
     expect(entitlements.watermark_required_on_preview).toBe(false)
   })
 
-  it("defaults local/demo users to Starter and increments only successful export usage", () => {
+  it("defaults local users to Starter and increments only successful export usage", () => {
     expect(readLocalEntitlementState().plan).toBe("starter")
 
-    setLocalDemoPlan("growth")
+    setLocalPlan("growth")
     incrementExportUsage("clean")
 
     expect(JSON.parse(localStorage.getItem(BILLING_ENTITLEMENT_STORAGE_KEY) ?? "{}")).toMatchObject({
@@ -79,13 +105,13 @@ describe("billing entitlements", () => {
   it("exposes AI Lab only to Pro users with local daily credit counts", async () => {
     expect(AI_LAB_ENABLED_PLANS).toEqual(["pro"])
 
-    setLocalDemoPlan("growth")
+    setLocalPlan("growth")
     const growth = renderHook(() => useAILabEntitlement())
 
     await waitFor(() => expect(growth.result.current.canAccess).toBe(false))
     growth.unmount()
 
-    setLocalDemoPlan("pro")
+    setLocalPlan("pro")
     const pro = renderHook(() => useAILabEntitlement())
 
     await waitFor(() => expect(pro.result.current.canAccess).toBe(true))
@@ -95,7 +121,7 @@ describe("billing entitlements", () => {
 
   it("unlocks the AI Lab UI for a non-Pro user under dev preview", async () => {
     vi.stubEnv("NEXT_PUBLIC_DEV_PREVIEW", "1")
-    setLocalDemoPlan("starter")
+    setLocalPlan("starter")
     const devUser = renderHook(() => useAILabEntitlement())
 
     await waitFor(() => expect(devUser.result.current.canAccess).toBe(true))

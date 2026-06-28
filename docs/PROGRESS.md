@@ -1,6 +1,23 @@
 # Progress
 
-Last updated: 2026-06-25
+Last updated: 2026-06-28
+
+## Pre-launch hardening: Sentry, Supabase rate limit, logging, backup drill - 2026-06-28
+
+- Added `@sentry/nextjs@8.55.2` manually for Next 14.2.35 using `sentry.client.config.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts`, and the existing `instrumentation.ts`. Enabled only in production when `NEXT_PUBLIC_SENTRY_DSN` is set; traces sample at 10%, replay remains 0%.
+- Replaced the shared request guard's in-memory-only limiter with Supabase RPC `rate_limit_check()` backed by migration `20260628013000_rate_limit_events.sql`. RPC failures/timeouts fall back to the existing in-memory limiter and report to Sentry in production.
+- Added Vercel Cron route `/api/cron/cleanup-rate-limits` plus `vercel.json` hourly schedule to delete rate-limit rows older than 24 hours. Requires `CRON_SECRET` in production.
+- Removed active Redis cache/invalidation imports from production API routes so `lib/server/redis-cache.ts`, `cache-keys.ts`, and `cache-invalidation.ts` remain dormant for August.
+- Added `lib/server/logger.ts` JSON-line logging and wrapped all `app/api` routes with `withLogging`.
+- Added `/api/health`, public `/status`, and `MAINTENANCE_BANNER` support across the authenticated app layout.
+- Added `scripts/backup-supabase.sh`, `scripts/README.md`, `docs/RESTORE.md`, `scripts/loadtest.k6.js`, and ignored `backups/`.
+
+Verification:
+- `npx tsc --noEmit --pretty false` passed in about 7s.
+- Focused route/guard suite passed: 13 files / 63 tests in about 29.5s.
+- Full Vitest suite passed in 4 shards, single worker: shard 1 103.5s (36 files / 265 tests), shard 2 101.0s (36 / 280), shard 3 102.4s (35 / 243), shard 4 101.3s (35 / 195). Total: 142 files / 983 tests.
+- `npm run build` skipped because port 3000 had an existing `node` listener, per launch-hardening guardrail.
+- Connection-hygiene timing fixture for independent rate-limit/body-prep waits: sequential average 95.1ms, parallel average 47.5ms on this Windows run.
 
 ## Offer badges: Buy 1 Get 1 type, purple default, per-product chip selector - 2026-06-25
 

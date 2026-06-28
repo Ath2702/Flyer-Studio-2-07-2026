@@ -123,7 +123,7 @@ export function TemplateCard({
     event.preventDefault()
 
     if (!entitlements.can_create_draft) {
-      toast.error(entitlements.export_limit_message || "You have reached the limit of 5 customized templates on the Free plan. Please upgrade to customize more.")
+      toast.error(entitlements.draft_limit_message || "You have used your 1 flyer template credit for this month. Please upgrade to customize more.")
       return
     }
 
@@ -148,7 +148,7 @@ export function TemplateCard({
         }
       }
     } catch {
-      // Offline/demo mode keeps the existing slug-based template flow.
+      // Offline fallback keeps the existing slug-based template flow.
     } finally {
       window.clearTimeout(timeoutId)
     }

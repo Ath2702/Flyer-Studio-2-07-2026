@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { imageBank } from "@/lib/sample-data"
 import { matchImageBank } from "@/lib/matching"
 import { withNoStore } from "@/lib/server/cache-control"
+import { withLogging } from "@/lib/server/logger"
 import {
   getClientIp,
   isDevPreview,
@@ -55,7 +56,7 @@ async function bulkInsertInventory(request: Request) {
     rateKey = user.id
   }
 
-  const limited = rateLimit("inventory-bulk-insert", rateKey, { limit: 20, windowMs: 60_000 })
+  const limited = await rateLimit("inventory-bulk-insert", rateKey, { limit: 20, windowMs: 60_000 })
   if (limited.limited) return rateLimitResponse(limited)
 
   const matches = matchImageBank(products, imageBank)
@@ -107,4 +108,4 @@ async function bulkInsertInventory(request: Request) {
   })
 }
 
-export const POST = withNoStore(bulkInsertInventory)
+export const POST = withLogging(withNoStore(bulkInsertInventory))

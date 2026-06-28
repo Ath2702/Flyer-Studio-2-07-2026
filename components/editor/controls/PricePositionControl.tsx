@@ -1,8 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
-import { Tag } from "lucide-react"
+import { RotateCcw, Tag } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
 import { clampPriceBlockPosition } from "@/lib/discount"
 import type { PricingSettings } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -14,9 +15,10 @@ const DEFAULT_VISUAL_PRICE_BLOCK_POSITION: PriceBlockPosition = { x: 8, y: 24 }
 interface PricePositionControlProps {
   value?: Partial<PriceBlockPosition> | null
   onChange: (value: PriceBlockPosition) => void
+  onReset?: () => void
 }
 
-export function PricePositionControl({ value, onChange }: PricePositionControlProps) {
+export function PricePositionControl({ value, onChange, onReset }: PricePositionControlProps) {
   const padRef = useRef<HTMLDivElement>(null)
   const rafRef = useRef<number | null>(null)
   const latestPositionRef = useRef<PriceBlockPosition>(DEFAULT_VISUAL_PRICE_BLOCK_POSITION)
@@ -65,6 +67,19 @@ export function PricePositionControl({ value, onChange }: PricePositionControlPr
     },
     [commitPosition]
   )
+
+  const resetPosition = useCallback(() => {
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+    rafRef.current = null
+    latestPositionRef.current = DEFAULT_VISUAL_PRICE_BLOCK_POSITION
+    setDragging(false)
+    setVisualPosition(DEFAULT_VISUAL_PRICE_BLOCK_POSITION)
+    if (onReset) {
+      onReset()
+      return
+    }
+    onChange(DEFAULT_VISUAL_PRICE_BLOCK_POSITION)
+  }, [onChange, onReset])
 
   const updateFromPointer = useCallback(
     (event: Pick<PointerEvent<HTMLDivElement>, "clientX" | "clientY">, immediate = false) => {
@@ -146,9 +161,21 @@ export function PricePositionControl({ value, onChange }: PricePositionControlPr
           }}
         />
       </div>
-        <p className="min-w-0 flex-1 self-center text-[11px] leading-snug text-muted-foreground">
-          Moves sale price + MRP together. Offer badge stays fixed.
-        </p>
+        <div className="flex min-w-0 flex-1 flex-col gap-2 self-center">
+          <p className="text-[11px] leading-snug text-muted-foreground">
+            Moves sale price + MRP together. Offer badge stays fixed.
+          </p>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
+            className="rounded-full"
+            aria-label="Reset price position"
+            onClick={resetPosition}
+          >
+            <RotateCcw className="size-3.5" aria-hidden />
+          </Button>
+        </div>
       </div>
     </div>
   )

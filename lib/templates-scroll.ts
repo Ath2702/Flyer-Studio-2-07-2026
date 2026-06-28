@@ -15,6 +15,7 @@ export type TemplatesViewState = {
   productCategory: string | null
   quickFilter: string | null
   languageFilter: string
+  visibleCount?: number
   tab: string
 }
 

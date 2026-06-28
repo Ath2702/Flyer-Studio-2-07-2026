@@ -2,11 +2,7 @@ import { NextResponse } from "next/server"
 
 import { resolveImageBankThumbnailUrl } from "@/lib/image-bank-thumbnails"
 import { withNoStore } from "@/lib/server/cache-control"
-import {
-  IMAGE_LIBRARY_CACHE_TTL_SECONDS,
-  imageLibraryCacheKey,
-} from "@/lib/server/cache-keys"
-import { cacheAsideJson } from "@/lib/server/redis-cache"
+import { withLogging } from "@/lib/server/logger"
 import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -75,8 +71,8 @@ async function loadUserImageLibraryRows(
   }
 }
 
-// User-derived image_bank rows are private, but the expensive fanout can be
-// cached per authenticated user in Redis.
+// User-derived image_bank rows are private and must read live from Supabase for
+// launch; the Redis cache-aside helper stays dormant until the August scale pass.
 async function getUserImageLibrary(request: Request) {
   const supabase = await getServerSupabase()
   if (!supabase) {
@@ -89,15 +85,11 @@ async function getUserImageLibrary(request: Request) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
   }
 
-  const limit429 = rateLimit("image-bank-library", user.id || getClientIp(request), { limit: 60, windowMs: 60_000 })
+  const limit429 = await rateLimit("image-bank-library", user.id || getClientIp(request), { limit: 60, windowMs: 60_000 })
   if (limit429.limited) return rateLimitResponse(limit429)
 
   try {
-    const payload = await cacheAsideJson(
-      imageLibraryCacheKey(user.id),
-      IMAGE_LIBRARY_CACHE_TTL_SECONDS,
-      () => loadUserImageLibraryRows(supabase, user.id)
-    )
+    const payload = await loadUserImageLibraryRows(supabase, user.id)
     const normalizedPayload = {
       results: normalizeImageLibraryRows(payload.results),
       count: payload.count,
@@ -111,4 +103,4 @@ async function getUserImageLibrary(request: Request) {
   }
 }
 
-export const GET = withNoStore(getUserImageLibrary)
+export const GET = withLogging(withNoStore(getUserImageLibrary))

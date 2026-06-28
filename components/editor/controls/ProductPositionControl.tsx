@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
-import { ImageIcon } from "lucide-react"
+import { ImageIcon, RotateCcw } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -201,8 +201,15 @@ export function ProductPositionControl({ value, onChange }: ProductPositionContr
           <p className="text-[11px] leading-snug text-muted-foreground">
             Move the product image inside the card.
           </p>
-          <Button type="button" size="sm" variant="outline" className="h-7 w-fit px-2 text-[11px]" onClick={resetPosition}>
-            Reset position
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
+            className="rounded-full"
+            aria-label="Reset product image position"
+            onClick={resetPosition}
+          >
+            <RotateCcw className="size-3.5" aria-hidden />
           </Button>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { withNoStore } from "@/lib/server/cache-control"
+import { withLogging } from "@/lib/server/logger"
 import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -62,7 +63,7 @@ async function legacyFacets(
 // user-contributed `source=upload` rows, so brand/category facets are not provably
 // system-only. Candidate for a public short cache in a later phase once proven.
 async function getImageBankFacets(request: Request) {
-  const limit429 = rateLimit("image-bank-facets", getClientIp(request), { limit: 300, windowMs: 60_000 })
+  const limit429 = await rateLimit("image-bank-facets", getClientIp(request), { limit: 300, windowMs: 60_000 })
   if (limit429.limited) return rateLimitResponse(limit429)
 
   const supabase = await getServerSupabase()
@@ -92,4 +93,4 @@ async function getImageBankFacets(request: Request) {
   return NextResponse.json(fallback)
 }
 
-export const GET = withNoStore(getImageBankFacets)
+export const GET = withLogging(withNoStore(getImageBankFacets))

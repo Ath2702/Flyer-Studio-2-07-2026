@@ -3,7 +3,6 @@
 import { useEffect, useRef } from "react"
 
 import { shouldRegenerateHeroPalette } from "@/lib/flyer/palette-extraction"
-import { looksLikeFlyerUuid } from "@/lib/flyer-db"
 import { applyPaletteToZones } from "@/lib/palette/apply-to-zones"
 import { readHeroPixels } from "@/lib/palette/hero-pixels"
 import type { PaletteWrapper } from "@/lib/palette/wrapper"
@@ -16,10 +15,12 @@ import { useEditorStore } from "@/lib/editor-store"
 // palette, so the grid/footer match the hero (e.g. a purple Flash-Sale hero gets
 // a purple footer) instead of an unrelated template-family default.
 //
-// Strict guards keep this safe — it never runs for a saved flyer, a dirty flyer,
-// an AI Lab flyer, or any flyer that already carries a palette (curated, user, or
-// previously hero-extracted). Failures (CORS-tainted hero, offline) are silent and
-// simply leave the existing family/curated palette in place.
+// Strict guards keep this safe — it never runs for a dirty flyer, a local draft,
+// an AI Lab flyer, explicit surface overrides, or any flyer that already carries
+// a palette (curated, user, or previously hero-extracted). Failures (CORS-tainted
+// hero, offline) are silent and simply leave the existing family/curated palette
+// in place. Legacy flat-style flyers whose grid/footer already differ from the
+// template defaults are also treated as customized and left untouched.
 
 function hasStoredLocalDraft(flyerId: string): boolean {
   if (typeof window === "undefined") return false
@@ -41,8 +42,9 @@ export function HeroPaletteAutoSync({ flyerId }: { flyerId: string }) {
 
   useEffect(() => {
     if (typeof window === "undefined") return
-    // Never auto-touch saved remote flyers or AI Lab flyers — they own their palette.
-    if (looksLikeFlyerUuid(flyerId) || flyerId.startsWith("ai-")) return
+    // AI Lab flyers own their palette. Remote template flyers may still be raw
+    // flat/family colors, so let the pure decision guard below choose.
+    if (flyerId.startsWith("ai-")) return
     if (hasStoredLocalDraft(flyerId)) return
 
     const store = useEditorStore.getState()

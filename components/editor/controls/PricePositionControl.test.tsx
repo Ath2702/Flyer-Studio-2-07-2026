@@ -21,12 +21,14 @@ describe("PricePositionControl", () => {
     expect(icon).toHaveClass("text-[#F59E0B]")
   })
 
-  it("keeps the compact single-square UI without presets or reset clutter", () => {
+  it("keeps the compact single-square UI without presets and uses an icon-only reset", () => {
     const onChange = vi.fn()
-    render(<PricePositionControl value={{ x: 0, y: 0 }} onChange={onChange} />)
+    const onReset = vi.fn()
+    render(<PricePositionControl value={{ x: 0, y: 0 }} onChange={onChange} onReset={onReset} />)
 
     expect(screen.queryByLabelText("Quick price positions")).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Reset position" })).not.toBeInTheDocument()
+    const reset = screen.getByRole("button", { name: "Reset price position" })
+    expect(reset).toHaveTextContent("")
     expect(screen.getByTestId("price-position-pad")).toHaveClass("h-24")
     expect(screen.getByTestId("price-position-dot")).toHaveTextContent("")
   })
@@ -69,5 +71,17 @@ describe("PricePositionControl", () => {
     expect(setPointerCapture).toHaveBeenCalledWith(7)
     expect(releasePointerCapture).toHaveBeenCalledWith(7)
     expect(onChange).toHaveBeenLastCalledWith({ x: 80, y: 75 })
+  })
+
+  it("resets to the unset stacked default without committing an explicit position", () => {
+    const onChange = vi.fn()
+    const onReset = vi.fn()
+    render(<PricePositionControl value={{ x: 66, y: 77 }} onChange={onChange} onReset={onReset} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset price position" }))
+
+    expect(onReset).toHaveBeenCalledTimes(1)
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.getByTestId("price-position-dot")).toHaveStyle({ left: "8%", top: "24%" })
   })
 })

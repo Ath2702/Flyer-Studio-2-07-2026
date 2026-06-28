@@ -234,6 +234,15 @@ describe("GridEditor quick layouts", () => {
 
     expect(screen.getByTestId("quick-layout-preview-cell-banner-breaker-1")).toHaveClass("border-[#ED1648]/70")
     expect(screen.getByTestId("quick-layout-preview-cell-mosaic-2")).toHaveClass("border-[#ED1648]/70")
+
+    for (const layout of QUICK_GRID_LAYOUTS) {
+      const cells = screen.getAllByTestId(new RegExp(`quick-layout-preview-cell-${layout.id}-`))
+      expect(cells).toHaveLength(15)
+      cells.forEach((cell) => {
+        expect(cell).toHaveClass("bg-[#ED1648]/12")
+        expect(cell).not.toHaveClass("bg-transparent")
+      })
+    }
   })
 
   it("uses emerald styling for the applied quick layout state", () => {

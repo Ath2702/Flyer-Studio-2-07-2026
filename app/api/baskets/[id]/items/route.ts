@@ -3,7 +3,7 @@ import { NextResponse } from "next/server"
 import { MAX_ITEMS_PER_BASKET } from "@/lib/baskets"
 import { prepareBasketItemBatchRows, type BasketItemBatchInput } from "@/lib/basket-item-batch"
 import { withNoStore } from "@/lib/server/cache-control"
-import { invalidateImageLibraryCacheForUser } from "@/lib/server/cache-invalidation"
+import { withLogging } from "@/lib/server/logger"
 import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -34,7 +34,6 @@ async function getOwnedBasket(id: string) {
       store_id: basket.store_id as string,
       name: basket.name as string,
     },
-    userId: user.id as string,
   }
 }
 
@@ -80,12 +79,13 @@ async function addBasketItems(request: Request, context: { params: Promise<{ id:
   const params = await context.params
   const ctx = await getOwnedBasket(params.id)
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
-  const { supabase, basket, userId } = ctx
+  const { supabase, basket } = ctx
 
-  const limited = rateLimit("basket-items-add", basket.store_id, { limit: 120, windowMs: 60_000 })
+  const [limited, parsed] = await Promise.all([
+    rateLimit("basket-items-add", basket.store_id, { limit: 120, windowMs: 60_000 }),
+    readJsonWithLimit<Record<string, unknown>>(request, MAX_ITEMS_BODY_CHARS),
+  ])
   if (limited.limited) return rateLimitResponse(limited)
-
-  const parsed = await readJsonWithLimit<Record<string, unknown>>(request, MAX_ITEMS_BODY_CHARS)
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status })
   const body = parsed.data
 
@@ -160,7 +160,6 @@ async function addBasketItems(request: Request, context: { params: Promise<{ id:
   }
 
   const added = insertedItems?.length ?? prepared.rows.length
-  await invalidateImageLibraryCacheForUser(userId)
 
   return NextResponse.json(
     {
@@ -175,4 +174,4 @@ async function addBasketItems(request: Request, context: { params: Promise<{ id:
   )
 }
 
-export const POST = withNoStore(addBasketItems)
+export const POST = withLogging(withNoStore(addBasketItems))

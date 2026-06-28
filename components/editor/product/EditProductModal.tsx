@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ImagePlus, Upload, Loader2 } from "lucide-react"
+import { ImagePlus, Loader2, RefreshCw, Upload } from "lucide-react"
 import dynamic from "next/dynamic"
 
 import { ProductCard } from "@/components/editor/canvas/ProductCard"
@@ -33,6 +33,7 @@ import { resolveProductCardBackground } from "@/lib/product-card-background"
 import { resolveProductImage } from "@/lib/resolve-product-image"
 import { DEFAULT_PRODUCT_CARD_BACKGROUND, DEFAULT_PRODUCT_IMAGE_SCALE, normalizeProductControls } from "@/lib/product-controls"
 import { syncFlyerProductToInventory } from "@/lib/inventory-sync"
+import type { ProductPick } from "@/lib/image-bank-api"
 import type { FlyerZones, Lang, PricingSettings, Product, ProductState } from "@/lib/types"
 
 const ProductLookupDialog = dynamic(() => import("@/components/product-lookup/ProductLookupDialog").then((mod) => mod.ProductLookupDialog), { ssr: false })
@@ -163,6 +164,7 @@ export function EditProductModal({
 }: EditProductModalProps) {
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false)
   const [lookupOpen, setLookupOpen] = useState(false)
+  const [replaceLookupOpen, setReplaceLookupOpen] = useState(false)
   const [isRemovingBg, setIsRemovingBg] = useState(false)
   const [bgProgress, setBgProgress] = useState<number | null>(null)
   const [isProcessingUpload, setIsProcessingUpload] = useState(false)
@@ -216,6 +218,22 @@ export function EditProductModal({
     const nextState = normalizeProductControls(updater(activeDraft), activeProduct)
     setDraft(nextState)
     onChange(nextState)
+  }
+
+  function replaceProductFromPick(pick: ProductPick) {
+    commit((current) => {
+      const withImage = applyProductImageOverride(current, pick.image_url)
+      return {
+        ...withImage,
+        image_bank_id: pick.id,
+        override: {
+          ...withImage.override,
+          name: pick.display_name,
+          sale_price: pick.price ?? current.override.sale_price,
+          regular_price: pick.mrp ?? current.override.regular_price,
+        },
+      }
+    })
   }
 
   function updateOverride(override: Partial<ProductState["override"]>) {
@@ -417,11 +435,14 @@ export function EditProductModal({
                 />
               </div>
 
-              <div className="flex gap-2">
+              <div className="grid gap-2 sm:grid-cols-2">
                 <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => setLookupOpen(true)}>
                   <ImagePlus /> Change Image
                 </Button>
-                <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => uploadInputRef.current?.click()} disabled={isProcessingUpload}>
+                <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => setReplaceLookupOpen(true)}>
+                  <RefreshCw /> Replace Product
+                </Button>
+                <Button type="button" variant="outline" size="sm" className="flex-1 sm:col-span-2" onClick={() => uploadInputRef.current?.click()} disabled={isProcessingUpload}>
                   <Upload /> Upload
                 </Button>
                 <input
@@ -732,6 +753,12 @@ export function EditProductModal({
         onPick={(pick) => {
           commitImage((current) => applyProductImageOverride(current, pick.image_url))
         }}
+      />
+
+      <ProductLookupDialog
+        open={replaceLookupOpen}
+        onOpenChange={setReplaceLookupOpen}
+        onPick={replaceProductFromPick}
       />
 
       <AlertDialog open={confirmRemoveOpen} onOpenChange={setConfirmRemoveOpen}>

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TemplatesBrowser } from "@/components/templates-browser/TemplatesBrowser"
@@ -16,12 +16,14 @@ vi.mock("next/navigation", () => ({
 describe("TemplatesBrowser", () => {
   beforeEach(() => {
     localStorage.clear()
+    sessionStorage.clear()
   })
 
   afterEach(() => {
     push.mockClear()
     replace.mockClear()
     localStorage.clear()
+    sessionStorage.clear()
   })
 
   it("shows the store setup banner only while required store profile fields are incomplete", async () => {
@@ -64,5 +66,27 @@ describe("TemplatesBrowser", () => {
     expect(screen.queryByText("Create a flyer from a saved basket in one flow.")).toBeNull()
     expect(screen.queryByRole("button", { name: "Open AI Lab" })).toBeNull()
     expect(screen.getAllByTestId("template-card").length).toBeGreaterThan(0)
+  })
+
+  it("renders templates in load-more batches and resets the visible count when search changes", async () => {
+    render(<TemplatesBrowser />)
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId("template-card")).toHaveLength(8)
+    })
+    expect(screen.queryByText("End of Templates")).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "Load more templates" }))
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId("template-card").length).toBeGreaterThan(8)
+    })
+
+    fireEvent.change(screen.getByPlaceholderText("Search templates..."), { target: { value: " " } })
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId("template-card")).toHaveLength(8)
+    })
+    expect(screen.queryByText("End of Templates")).not.toBeInTheDocument()
   })
 })

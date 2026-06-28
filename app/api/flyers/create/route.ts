@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { createDemoFlyer } from "@/lib/sample-data"
 import { getTemplateBySlug } from "@/lib/sample-templates"
 import { withNoStore } from "@/lib/server/cache-control"
+import { withLogging } from "@/lib/server/logger"
 import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -26,7 +27,7 @@ async function createFlyer(request: Request) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
   }
 
-  const limited = rateLimit("flyers-create", user.id, { limit: 20, windowMs: 60_000 })
+  const limited = await rateLimit("flyers-create", user.id, { limit: 20, windowMs: 60_000 })
   if (limited.limited) return rateLimitResponse(limited)
 
   const parsed = await readJsonWithLimit<CreateFlyerBody>(request, MAX_CREATE_BODY_CHARS)
@@ -91,4 +92,4 @@ async function createFlyer(request: Request) {
   return NextResponse.json({ flyerId: flyer.id })
 }
 
-export const POST = withNoStore(createFlyer)
+export const POST = withLogging(withNoStore(createFlyer))

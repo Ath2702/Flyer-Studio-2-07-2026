@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 
 import { MAX_ITEMS_PER_BASKET, type BasketItemInput } from "@/lib/baskets"
 import { withNoStore } from "@/lib/server/cache-control"
-import { invalidateImageLibraryCacheForUser } from "@/lib/server/cache-invalidation"
+import { withLogging } from "@/lib/server/logger"
 import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -36,7 +36,6 @@ async function getOwnedBasket(id: string) {
       created_at: basket.created_at as string,
       preview_image_url: (basket.preview_image_url as string | null) ?? null,
     },
-    userId: user.id as string,
   }
 }
 
@@ -91,9 +90,9 @@ async function updateBasket(request: Request, props: { params: Promise<{ id: str
   const { id } = await props.params
   const ctx = await getOwnedBasket(id)
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
-  const { supabase, basket, userId } = ctx
+  const { supabase, basket } = ctx
 
-  const limited = rateLimit("baskets-update", basket.store_id, { limit: 60, windowMs: 60_000 })
+  const limited = await rateLimit("baskets-update", basket.store_id, { limit: 60, windowMs: 60_000 })
   if (limited.limited) return rateLimitResponse(limited)
 
   const parsed = await readJsonWithLimit<{ name?: unknown; items?: unknown }>(request, MAX_BASKET_BODY_CHARS)
@@ -143,7 +142,6 @@ async function updateBasket(request: Request, props: { params: Promise<{ id: str
       .update({ preview_image_url: preview })
       .eq("id", basket.id)
     if (previewError) return NextResponse.json({ error: previewError.message }, { status: 500 })
-    await invalidateImageLibraryCacheForUser(userId)
   }
 
   return NextResponse.json({ ok: true })
@@ -153,19 +151,17 @@ async function deleteBasket(_request: Request, props: { params: Promise<{ id: st
   const { id } = await props.params
   const ctx = await getOwnedBasket(id)
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
-  const { supabase, basket, userId } = ctx
+  const { supabase, basket } = ctx
 
-  const limited = rateLimit("baskets-delete", basket.store_id, { limit: 60, windowMs: 60_000 })
+  const limited = await rateLimit("baskets-delete", basket.store_id, { limit: 60, windowMs: 60_000 })
   if (limited.limited) return rateLimitResponse(limited)
 
   const { error } = await supabase.from("baskets").delete().eq("id", basket.id)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  await invalidateImageLibraryCacheForUser(userId)
-
   return NextResponse.json({ ok: true })
 }
 
-export const GET = withNoStore(getBasket)
-export const PUT = withNoStore(updateBasket)
-export const DELETE = withNoStore(deleteBasket)
+export const GET = withLogging(withNoStore(getBasket))
+export const PUT = withLogging(withNoStore(updateBasket))
+export const DELETE = withLogging(withNoStore(deleteBasket))

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 
 import { MAX_BASKETS_PER_STORE, MAX_ITEMS_PER_BASKET, type BasketItemInput } from "@/lib/baskets"
 import { withNoStore } from "@/lib/server/cache-control"
-import { invalidateImageLibraryCacheForUser } from "@/lib/server/cache-invalidation"
+import { withLogging } from "@/lib/server/logger"
 import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -124,12 +124,13 @@ function sanitizeItems(items: unknown): BasketItemInput[] {
 async function createBasket(request: Request) {
   const ctx = await getCurrentStore({ autoCreate: true })
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
-  const { supabase, store, user } = ctx
+  const { supabase, store } = ctx
 
-  const limited = rateLimit("baskets-create", store.id, { limit: 30, windowMs: 60_000 })
+  const [limited, parsed] = await Promise.all([
+    rateLimit("baskets-create", store.id, { limit: 30, windowMs: 60_000 }),
+    readJsonWithLimit<{ name?: unknown; items?: unknown }>(request, MAX_BASKET_BODY_CHARS),
+  ])
   if (limited.limited) return rateLimitResponse(limited)
-
-  const parsed = await readJsonWithLimit<{ name?: unknown; items?: unknown }>(request, MAX_BASKET_BODY_CHARS)
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status })
   const body = parsed.data
 
@@ -185,10 +186,8 @@ async function createBasket(request: Request) {
     }
   }
 
-  await invalidateImageLibraryCacheForUser(user.id)
-
   return NextResponse.json({ basket }, { status: 201 })
 }
 
-export const GET = withNoStore(listBaskets)
-export const POST = withNoStore(createBasket)
+export const GET = withLogging(withNoStore(listBaskets))
+export const POST = withLogging(withNoStore(createBasket))

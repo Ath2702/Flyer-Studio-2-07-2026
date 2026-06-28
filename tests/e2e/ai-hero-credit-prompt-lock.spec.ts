@@ -63,7 +63,7 @@ test.describe("AI hero generation credit and prompt lock", () => {
 
     await page.addInitScript(() => {
       window.localStorage.setItem(
-        "alphenta_demo_billing_entitlements_v1",
+        "alphenta_billing_entitlements_v1",
         JSON.stringify({ plan: "pro", clean_exports_used: 0, watermarked_exports_used: 0 })
       )
     })
@@ -94,7 +94,7 @@ test.describe("AI hero generation credit and prompt lock", () => {
     await createBasketDirectly(supabaseAdmin, authenticatedUser.storeId, testData)
     await page.addInitScript(() => {
       window.localStorage.setItem(
-        "alphenta_demo_billing_entitlements_v1",
+        "alphenta_billing_entitlements_v1",
         JSON.stringify({ plan: "pro", clean_exports_used: 0, watermarked_exports_used: 0 })
       )
     })

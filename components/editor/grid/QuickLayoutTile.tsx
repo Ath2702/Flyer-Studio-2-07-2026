@@ -2,7 +2,7 @@
 
 import { Check } from "lucide-react"
 
-import { getCardSizeKind, type GridLayoutCell, type QuickGridLayoutId } from "@/lib/grid-layouts"
+import { type GridLayoutCell, type QuickGridLayoutId } from "@/lib/grid-layouts"
 import { cn } from "@/lib/utils"
 
 interface QuickLayoutTileProps {
@@ -38,16 +38,11 @@ export function QuickLayoutTile({ id, label, description, previewCells, selected
         }}
       >
         {previewCells.map((cell) => {
-          const sizeKind = getCardSizeKind(cell)
-          const isFeature = sizeKind === "large" || sizeKind === "wide" || sizeKind === "tall"
           return (
             <span
               key={cell.slot_index}
               data-testid={`quick-layout-preview-cell-${id}-${cell.slot_index}`}
-              className={cn(
-                "absolute rounded-[3px] border border-[#ED1648]/70",
-                isFeature ? "bg-[#ED1648]/15 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.55)]" : "bg-transparent"
-              )}
+              className="absolute rounded-[3px] border border-[#ED1648]/70 bg-[#ED1648]/12 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.55)]"
               style={{
                 left: `${cell.x * 100}%`,
                 top: `${cell.y * 100}%`,

@@ -3,31 +3,18 @@ import { createClient } from "@supabase/supabase-js"
 
 import { withNoStore } from "@/lib/server/cache-control"
 import { fetchWithTimeout } from "@/lib/server/fetch-timeout"
+import { withLogging } from "@/lib/server/logger"
+import { rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 // Background removal calls the PAID remove.bg API and uploads with the service-role key,
 // so this route must require an authenticated user and be rate-limited — otherwise anyone
 // with the URL can run up cost and write to storage.
 const MAX_FILE_BYTES = 12 * 1024 * 1024 // 12 MB
-const RATE_LIMIT = 10
-const RATE_WINDOW_MS = 60_000
-const rateLimits = new Map<string, { count: number; resetAt: number }>()
 
 // Local Playwright/dev convenience only. NEXT_PUBLIC_DEV_PREVIEW must never be set in production.
 function isDevPreview() {
   return process.env.NEXT_PUBLIC_DEV_PREVIEW === "1"
-}
-
-function isRateLimited(key: string) {
-  const now = Date.now()
-  const current = rateLimits.get(key)
-  if (!current || current.resetAt <= now) {
-    rateLimits.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS })
-    return false
-  }
-  if (current.count >= RATE_LIMIT) return true
-  current.count += 1
-  return false
 }
 
 async function authenticate() {
@@ -46,9 +33,8 @@ async function authenticate() {
 async function removeBackground(request: Request) {
   const auth = await authenticate()
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
-  if (isRateLimited(auth.rateKey)) {
-    return NextResponse.json({ error: "Rate limit exceeded. Please wait a moment." }, { status: 429 })
-  }
+  const limited = await rateLimit("remove-bg", auth.rateKey, { limit: 10, windowMs: 60_000 })
+  if (limited.limited) return rateLimitResponse(limited)
 
   const apiKey = process.env.REMOVE_BG_API_KEY
   if (!apiKey) {
@@ -114,4 +100,4 @@ async function removeBackground(request: Request) {
   return NextResponse.json({ url: urlData.publicUrl })
 }
 
-export const POST = withNoStore(removeBackground)
+export const POST = withLogging(withNoStore(removeBackground))

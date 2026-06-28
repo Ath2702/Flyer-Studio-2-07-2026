@@ -1,39 +1,84 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { getClientIp, rateLimit, readJsonWithLimit } from "@/lib/server/request-guards"
+import { getSupabaseAdmin } from "@/lib/supabase/admin"
+
+vi.mock("@/lib/supabase/admin", () => ({
+  getSupabaseAdmin: vi.fn(),
+}))
 
 describe("rateLimit", () => {
-  it("allows requests up to the limit then blocks within the window", () => {
+  beforeEach(() => {
+    vi.mocked(getSupabaseAdmin).mockReturnValue(null)
+  })
+
+  it("allows requests up to the limit then blocks within the window on the fallback path", async () => {
     const ns = `test-${Math.random()}`
     const key = "user-1"
     const opts = { limit: 3, windowMs: 60_000 }
 
-    expect(rateLimit(ns, key, opts).limited).toBe(false)
-    expect(rateLimit(ns, key, opts).limited).toBe(false)
-    expect(rateLimit(ns, key, opts).limited).toBe(false)
-    const blocked = rateLimit(ns, key, opts)
+    expect((await rateLimit(ns, key, opts)).limited).toBe(false)
+    expect((await rateLimit(ns, key, opts)).limited).toBe(false)
+    expect((await rateLimit(ns, key, opts)).limited).toBe(false)
+    const blocked = await rateLimit(ns, key, opts)
     expect(blocked.limited).toBe(true)
     expect(blocked.retryAfterSeconds).toBeGreaterThan(0)
   })
 
-  it("keys are isolated by namespace and key", () => {
+  it("keys are isolated by namespace and key on the fallback path", async () => {
     const opts = { limit: 1, windowMs: 60_000 }
-    expect(rateLimit("ns-a", "k", opts).limited).toBe(false)
-    expect(rateLimit("ns-b", "k", opts).limited).toBe(false) // different namespace, fresh budget
-    expect(rateLimit("ns-a", "other", opts).limited).toBe(false) // different key, fresh budget
-    expect(rateLimit("ns-a", "k", opts).limited).toBe(true) // ns-a/k already used
+    expect((await rateLimit("ns-a", "k", opts)).limited).toBe(false)
+    expect((await rateLimit("ns-b", "k", opts)).limited).toBe(false) // different namespace, fresh budget
+    expect((await rateLimit("ns-a", "other", opts)).limited).toBe(false) // different key, fresh budget
+    expect((await rateLimit("ns-a", "k", opts)).limited).toBe(true) // ns-a/k already used
   })
 
-  it("resets after the window elapses", () => {
+  it("resets after the window elapses on the fallback path", async () => {
     const ns = `reset-${Math.random()}`
-    expect(rateLimit(ns, "k", { limit: 1, windowMs: 1 }).limited).toBe(false)
+    expect((await rateLimit(ns, "k", { limit: 1, windowMs: 1 })).limited).toBe(false)
     // Window of 1ms — by the next call the bucket has expired.
     return new Promise<void>((resolve) => {
-      setTimeout(() => {
-        expect(rateLimit(ns, "k", { limit: 1, windowMs: 1 }).limited).toBe(false)
+      setTimeout(async () => {
+        expect((await rateLimit(ns, "k", { limit: 1, windowMs: 1 })).limited).toBe(false)
         resolve()
       }, 5)
     })
+  })
+
+  it("uses the Supabase RPC when the admin client is configured", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: [{ count: 7, limited: true, retry_after_seconds: 12 }],
+      error: null,
+    })
+    vi.mocked(getSupabaseAdmin).mockReturnValue({ rpc } as never)
+
+    const result = await rateLimit("image-bank-search", "203.0.113.7", {
+      limit: 5,
+      windowMs: 60_000,
+    })
+
+    expect(rpc).toHaveBeenCalledWith("rate_limit_check", {
+      namespace: "image-bank-search",
+      key: "203.0.113.7",
+      limit_count: 5,
+      window_ms: 60_000,
+    })
+    expect(result).toEqual({ limited: true, retryAfterSeconds: 12 })
+  })
+
+  it("falls back to the in-memory limiter when the Supabase RPC fails", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: null,
+      error: { message: "connection timeout" },
+    })
+    vi.mocked(getSupabaseAdmin).mockReturnValue({ rpc } as never)
+    const ns = `rpc-fallback-${Math.random()}`
+
+    const first = await rateLimit(ns, "user-1", { limit: 1, windowMs: 60_000 })
+    const second = await rateLimit(ns, "user-1", { limit: 1, windowMs: 60_000 })
+
+    expect(first.limited).toBe(false)
+    expect(second.limited).toBe(true)
   })
 })
 

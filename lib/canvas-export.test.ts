@@ -6,7 +6,6 @@ import {
   captureFlyerCanvas,
   exportFlyerAsJpg,
   exportFlyerAsPdf,
-  exportFlyerAsPng,
   exportFlyerImage,
   exportFlyerPdf,
   shareFlyerToWhatsApp,
@@ -389,45 +388,45 @@ describe("canvas export", () => {
     expect(document.body).not.toHaveClass("export-rendering")
   })
 
-  it("allows clean exports on Starter plan", async () => {
+  it("watermarks Starter plan exports", async () => {
     addCanvas()
-    mocks.toPng.mockResolvedValue("data:image/png;base64,clean")
+    mocks.toPng.mockResolvedValue("data:image/png;base64,watermarked")
 
     const result = await captureFlyerCanvas("png")
 
-    expect(result).toBe("data:image/png;base64,clean")
+    expect(result).toBe("data:image/png;base64,watermarked")
     expect(mocks.toPng).toHaveBeenCalled()
-  })
-
-  it("captures and counts a Starter clean export", async () => {
-    addCanvas()
-    mocks.toPng.mockResolvedValue("data:image/png;base64,clean")
-
-    const result = await captureFlyerCanvas("png")
-
-    expect(result).toBe("data:image/png;base64,clean")
     expect(JSON.parse(localStorage.getItem(BILLING_ENTITLEMENT_STORAGE_KEY) ?? "{}")).toMatchObject({
       plan: "starter",
-      clean_exports_used: 1,
+      watermarked_exports_used: 1,
     })
   })
 
-  it("allows repeated Starter PNG, JPG, and PDF exports", async () => {
+  it("blocks forced clean exports on Starter plan", async () => {
     addCanvas()
-    localStorage.setItem(BILLING_ENTITLEMENT_STORAGE_KEY, JSON.stringify({ plan: "starter", clean_exports_used: 12, watermarked_exports_used: 0 }))
     mocks.toPng.mockResolvedValue("data:image/png;base64,clean")
-    mocks.toJpeg.mockResolvedValue("data:image/jpeg;base64,clean")
 
-    await exportFlyerAsPng({ filename: "weekend-big-deals-en.png" })
-    await exportFlyerAsJpg({ filename: "weekend-big-deals-en.jpg" })
-    await exportFlyerAsPdf({ filename: "weekend-big-deals-en.pdf", paperSize: "A4" })
+    const result = await captureFlyerCanvas("png", 3, { watermarkMode: "clean" })
 
-    expect(mocks.toPng).toHaveBeenCalled()
-    expect(mocks.toJpeg).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({ quality: 0.92, backgroundColor: "#ffffff" }))
-    expect(mocks.save).toHaveBeenCalledWith("weekend-big-deals-en.pdf")
+    expect(result).toBeNull()
+    expect(mocks.toPng).not.toHaveBeenCalled()
+    expect(mocks.toastError).toHaveBeenCalledWith(expect.stringContaining("Free exports include a Flyer Studio watermark"))
+  })
+
+  it("blocks Starter exports after the monthly watermarked export is used", async () => {
+    addCanvas()
+    localStorage.setItem(BILLING_ENTITLEMENT_STORAGE_KEY, JSON.stringify({ plan: "starter", clean_exports_used: 12, watermarked_exports_used: 1 }))
+    mocks.toPng.mockResolvedValue("data:image/png;base64,watermarked")
+
+    const result = await captureFlyerCanvas("png")
+
+    expect(result).toBeNull()
+    expect(mocks.toPng).not.toHaveBeenCalled()
+    expect(mocks.toastError).toHaveBeenCalledWith(expect.stringContaining("1 watermarked export"))
     expect(JSON.parse(localStorage.getItem(BILLING_ENTITLEMENT_STORAGE_KEY) ?? "{}")).toMatchObject({
       plan: "starter",
-      clean_exports_used: 15,
+      clean_exports_used: 12,
+      watermarked_exports_used: 1,
     })
   })
 

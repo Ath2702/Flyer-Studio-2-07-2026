@@ -18,6 +18,8 @@ describe("BadgePositionControl", () => {
 
     expect(screen.getByTestId("badge-position-icon")).toHaveClass("text-[#4B1D83]")
     expect(screen.getByTestId("badge-position-dot")).toHaveClass("bg-[#4B1D83]")
+    const reset = screen.getByRole("button", { name: "Reset badge position" })
+    expect(reset).toHaveTextContent("")
   })
 
   it("shows the default top-right badge location when unset", () => {
@@ -39,5 +41,17 @@ describe("BadgePositionControl", () => {
     fireEvent.pointerDown(pad, { clientX: -50, clientY: 220, pointerId: 2 })
 
     expect(onChange).toHaveBeenLastCalledWith({ x: 0, y: 100 })
+  })
+
+  it("resets to the unset top-right default without committing an explicit position", () => {
+    const onChange = vi.fn()
+    const onReset = vi.fn()
+    render(<BadgePositionControl value={{ x: 15, y: 80 }} onChange={onChange} onReset={onReset} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset badge position" }))
+
+    expect(onReset).toHaveBeenCalledTimes(1)
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.getByTestId("badge-position-dot")).toHaveStyle({ left: "92%", top: "12%" })
   })
 })

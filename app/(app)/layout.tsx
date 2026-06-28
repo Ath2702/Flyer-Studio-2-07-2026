@@ -27,8 +27,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     }
   }
 
+  const maintenanceBanner = process.env.MAINTENANCE_BANNER?.trim()
+
   return (
-    <AppShell>
+    <AppShell maintenanceBanner={maintenanceBanner || undefined}>
       <PageTransition>{children}</PageTransition>
     </AppShell>
   )

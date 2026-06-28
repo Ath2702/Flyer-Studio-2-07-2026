@@ -39,6 +39,7 @@ const PRODUCT_FILTERS = PRODUCT_CATEGORIES.filter((category) => category.value !
   value: category.value,
   label: category.shortLabel,
 }))
+const TEMPLATE_BATCH_SIZE = 8
 
 function normalizeTab(value: string | null): TemplatesTab {
   if (value === "flyers") return "flyers"
@@ -169,6 +170,10 @@ export function TemplatesBrowser() {
   const [productCategory, setProductCategory] = useState<string | null>(saved?.productCategory ?? null)
   const [quickFilter, setQuickFilter] = useState<string | null>(saved?.quickFilter ?? null)
   const [languageFilter, setLanguageFilter] = useState<TemplateLanguageFilter>((saved?.languageFilter as TemplateLanguageFilter) ?? "en")
+  const [visibleCount, setVisibleCount] = useState(
+    saved?.visibleCount ?? ((saved?.scrollY ?? 0) > 0 ? Number.MAX_SAFE_INTEGER : TEMPLATE_BATCH_SIZE)
+  )
+  const didMountVisibleReset = useRef(false)
   // Bumped on AI-template / storage events so the memoized list re-reads localStorage.
   const [refreshKey, setRefreshKey] = useState(0)
   // `hydrated` stays false through the server render AND the first client render, so both
@@ -206,6 +211,18 @@ export function TemplatesBrowser() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignType, productCategory, quickFilter, languageFilter, query, refreshKey, hydrated])
 
+  useEffect(() => {
+    if (!didMountVisibleReset.current) {
+      didMountVisibleReset.current = true
+      return
+    }
+    setVisibleCount(TEMPLATE_BATCH_SIZE)
+  }, [campaignType, productCategory, quickFilter, languageFilter, query])
+
+  const visibleTemplates = filtered.slice(0, visibleCount)
+  const hasMoreTemplates = visibleTemplates.length < filtered.length
+  const reachedEnd = filtered.length > 0 && !hasMoreTemplates
+
   // Snapshot scroll + filters before opening a template, so returning restores them.
   const persistView = useCallback(() => {
     saveTemplatesViewState({
@@ -215,9 +232,10 @@ export function TemplatesBrowser() {
       productCategory,
       quickFilter,
       languageFilter,
+      visibleCount,
       tab: activeTab,
     })
-  }, [query, campaignType, productCategory, quickFilter, languageFilter, activeTab])
+  }, [query, campaignType, productCategory, quickFilter, languageFilter, visibleCount, activeTab])
 
   // Restore the saved scroll position once the (possibly dynamic) template grid has
   // painted. Direct visits with no saved state are untouched and start at the top.
@@ -294,10 +312,17 @@ export function TemplatesBrowser() {
             onLanguageChange={(value) => setLanguageFilter(value as TemplateLanguageFilter)}
           />
           <div className="stagger-reveal mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5">
-            {filtered.map((template, index) => (
+            {visibleTemplates.map((template, index) => (
               <TemplateCard key={template.slug} template={template} priority={index < 4} onBeforeNavigate={persistView} />
             ))}
-            {filtered.length ? (
+            {hasMoreTemplates ? (
+              <div className="col-span-full mt-4 flex justify-center">
+                <Button type="button" variant="outline" onClick={() => setVisibleCount((count) => count + TEMPLATE_BATCH_SIZE)}>
+                  Load more templates
+                </Button>
+              </div>
+            ) : null}
+            {reachedEnd ? (
               <div className="col-span-full mt-8 flex flex-col items-center justify-center pb-16 pt-4 text-center animate-rise-in">
                 <div className="mb-4 h-1.5 w-16 rounded-full bg-primary/20 dark:bg-primary/10" />
                 <div className="text-sm font-bold text-muted-foreground">End of Templates</div>

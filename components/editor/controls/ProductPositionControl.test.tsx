@@ -95,7 +95,9 @@ describe("ProductPositionControl", () => {
     fireEvent.pointerMove(pad, { clientX: 0, clientY: 0, pointerId: 10 })
     flushAnimationFrame()
 
-    fireEvent.click(screen.getByRole("button", { name: "Reset position" }))
+    const reset = screen.getByRole("button", { name: "Reset product image position" })
+    expect(reset).toHaveTextContent("")
+    fireEvent.click(reset)
 
     expect(onChange).toHaveBeenLastCalledWith({ x: 0, y: 0 })
     expect(screen.getByTestId("product-position-pad")).toHaveAttribute("aria-valuetext", "0 percent right, 0 percent down")

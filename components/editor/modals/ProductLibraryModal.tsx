@@ -1,16 +1,31 @@
 "use client"
 
-import { SafeProductImage } from "@/components/common/SafeProductImage"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { resolveProductImage } from "@/lib/resolve-product-image"
+import dynamic from "next/dynamic"
+
+import type { ProductPick } from "@/lib/image-bank-api"
 import { sampleProducts } from "@/lib/sample-data"
 import { useEditorStore } from "@/lib/editor-store"
 import { insertProductIntoSlot } from "@/lib/product-controls"
+import type { Product } from "@/lib/types"
+
+const ProductLookupDialog = dynamic(() => import("@/components/product-lookup/ProductLookupDialog").then((mod) => mod.ProductLookupDialog), { ssr: false })
 
 interface ProductLibraryModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   slotIndex?: number | null
+}
+
+function productFromPick(pick: ProductPick): Product {
+  return {
+    id: `bank-${pick.id}`,
+    name: pick.display_name,
+    image_url: pick.image_url,
+    sale_price: pick.price ?? 0,
+    regular_price: pick.mrp ?? null,
+    image_bank_id: pick.id,
+    image_source: "bank",
+  }
 }
 
 export function ProductLibraryModal({ open, onOpenChange, slotIndex = null }: ProductLibraryModalProps) {
@@ -21,8 +36,8 @@ export function ProductLibraryModal({ open, onOpenChange, slotIndex = null }: Pr
   const productGrid = useEditorStore((state) => state.zones?.productGrid)
   const updateZones = useEditorStore((state) => state.updateZones)
 
-  function addProduct(productId: string) {
-    const product = products.find((item) => item.id === productId) ?? sampleProducts.find((item) => item.id === productId)
+  function addProduct(product: Product) {
+    const productId = product.id
     if (product && !products.some((item) => item.id === product.id)) {
       setProducts([...products, product])
     }
@@ -63,33 +78,5 @@ export function ProductLibraryModal({ open, onOpenChange, slotIndex = null }: Pr
     onOpenChange(false)
   }
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Product Library</DialogTitle>
-          <DialogDescription>Pick an item to place it into the flyer grid.</DialogDescription>
-        </DialogHeader>
-        <div className="grid max-h-[60vh] gap-2 overflow-y-auto sm:grid-cols-2">
-          {products.map((product) => (
-            <button
-              key={product.id}
-              type="button"
-              className="grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border p-2 text-left hover:bg-muted"
-              onClick={() => addProduct(product.id)}
-            >
-              <SafeProductImage src={resolveProductImage(product)} alt={product.name} fallbackName={product.name} className="size-14 rounded-md" />
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">{product.name}</span>
-                <span className="text-xs text-muted-foreground">Rs {product.sale_price}</span>
-              </span>
-              <span className="inline-flex h-8 items-center justify-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground">
-                Add
-              </span>
-            </button>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
+  return <ProductLookupDialog open={open} onOpenChange={onOpenChange} onPick={(pick) => addProduct(productFromPick(pick))} />
 }

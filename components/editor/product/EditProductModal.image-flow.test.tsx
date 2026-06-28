@@ -5,12 +5,52 @@ import { EditProductModal } from "@/components/editor/product/EditProductModal"
 import { makeDefaultProductState } from "@/lib/flyer"
 import type { FlyerZones, Product, ProductState } from "@/lib/types"
 
+type MockPick = {
+  id: string
+  display_name: string
+  image_url: string
+  thumb_url?: string | null
+  price: number | null
+  mrp: number | null
+}
+
 vi.mock("@/components/product-lookup/ProductLookupDialog", () => ({
-  ProductLookupDialog: ({ open, onPick }: { open: boolean; onPick?: (pick: { image_url: string }) => void }) =>
+  ProductLookupDialog: ({ open, onPick }: { open: boolean; onPick?: (pick: MockPick) => void }) =>
     open ? (
-      <button type="button" data-testid="mock-pick-tata-tea" onClick={() => onPick?.({ image_url: "tata-tea-image" })}>
-        Pick Tata Tea
-      </button>
+      <div>
+        <button
+          type="button"
+          data-testid="mock-pick-tata-tea"
+          onClick={() =>
+            onPick?.({
+              id: "tata-tea-gold",
+              display_name: "Tata Tea Gold",
+              image_url: "tata-tea-image",
+              thumb_url: "tata-tea-thumb",
+              price: 45,
+              mrp: 55,
+            })
+          }
+        >
+          Pick Tata Tea
+        </button>
+        <button
+          type="button"
+          data-testid="mock-pick-unpriced-tea"
+          onClick={() =>
+            onPick?.({
+              id: "unpriced-tea",
+              display_name: "Unpriced Tea",
+              image_url: "unpriced-tea-image",
+              thumb_url: null,
+              price: null,
+              mrp: null,
+            })
+          }
+        >
+          Pick Unpriced Tea
+        </button>
+      </div>
     ) : null,
 }))
 
@@ -69,7 +109,7 @@ describe("EditProductModal image flow", () => {
     vi.unstubAllGlobals()
   })
 
-  it("commits lookup image choices immediately to flyer product state", async () => {
+  it("keeps Change Image image-only even when the lookup result has product details", async () => {
     const onChange = vi.fn()
 
     render(
@@ -89,15 +129,90 @@ describe("EditProductModal image flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Change Image" }))
     fireEvent.click(await screen.findByTestId("mock-pick-tata-tea"))
 
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        custom_image_url: "tata-tea-image",
-        image_url: undefined,
-        override: expect.objectContaining({
-          custom_image_url: "tata-tea-image",
-        }),
-      } satisfies Partial<ProductState>)
+    const nextState = onChange.mock.calls[0]?.[0] as ProductState
+    expect(nextState.custom_image_url).toBe("tata-tea-image")
+    expect(nextState.image_url).toBeUndefined()
+    expect(nextState.image_bank_id).toBeUndefined()
+    expect(nextState.override).toEqual(expect.objectContaining({ custom_image_url: "tata-tea-image" }))
+    expect(nextState.override.name).toBeUndefined()
+    expect(nextState.override.sale_price).toBeUndefined()
+    expect(nextState.override.regular_price).toBeUndefined()
+  })
+
+  it("replaces product name, prices, image, and image-bank id together", async () => {
+    const onChange = vi.fn()
+
+    render(
+      <EditProductModal
+        open
+        product={product}
+        state={makeDefaultProductState(product.id, 0)}
+        productGrid={productGrid}
+        pricingSettings={undefined}
+        language="en"
+        onOpenChange={() => undefined}
+        onChange={onChange}
+        onRemove={() => undefined}
+      />
     )
+
+    fireEvent.click(screen.getByRole("button", { name: "Replace Product" }))
+    fireEvent.click(await screen.findByTestId("mock-pick-tata-tea"))
+
+    expect(screen.getByLabelText("Product Name")).toHaveValue("Tata Tea Gold")
+    expect(screen.getByLabelText("Sale Price - price customer pays")).toHaveValue(45)
+    expect(screen.getByLabelText("MRP - original printed/regular price")).toHaveValue(55)
+
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }))
+
+    const nextState = onChange.mock.calls.at(-1)?.[0] as ProductState
+    expect(nextState.image_bank_id).toBe("tata-tea-gold")
+    expect(nextState.custom_image_url).toBe("tata-tea-image")
+    expect(nextState.override).toEqual(expect.objectContaining({
+      custom_image_url: "tata-tea-image",
+      name: "Tata Tea Gold",
+      sale_price: 45,
+      regular_price: 55,
+    }))
+  })
+
+  it("preserves typed prices when a replacement lookup result has no price data", async () => {
+    const onChange = vi.fn()
+    const baseState = makeDefaultProductState(product.id, 0)
+
+    render(
+      <EditProductModal
+        open
+        product={product}
+        state={{
+          ...baseState,
+          override: {
+            ...baseState.override,
+            sale_price: 88,
+            regular_price: 101,
+          },
+        }}
+        productGrid={productGrid}
+        pricingSettings={undefined}
+        language="en"
+        onOpenChange={() => undefined}
+        onChange={onChange}
+        onRemove={() => undefined}
+      />
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Replace Product" }))
+    fireEvent.click(await screen.findByTestId("mock-pick-unpriced-tea"))
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }))
+
+    const nextState = onChange.mock.calls.at(-1)?.[0] as ProductState
+    expect(nextState.image_bank_id).toBe("unpriced-tea")
+    expect(nextState.override).toEqual(expect.objectContaining({
+      custom_image_url: "unpriced-tea-image",
+      name: "Unpriced Tea",
+      sale_price: 88,
+      regular_price: 101,
+    }))
   })
 
   it("uses clear ON/OFF switches for product feature toggles", () => {

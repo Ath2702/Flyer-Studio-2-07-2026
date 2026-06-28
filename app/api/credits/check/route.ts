@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { withNoStore } from "@/lib/server/cache-control"
+import { withLogging } from "@/lib/server/logger"
 import { resolveCreditsForUser } from "@/lib/credits"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -32,4 +33,4 @@ async function getCredits() {
   })
 }
 
-export const GET = withNoStore(getCredits)
+export const GET = withLogging(withNoStore(getCredits))

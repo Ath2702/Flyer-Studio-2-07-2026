@@ -1,4 +1,5 @@
 import { classifyExportImageUrl, redactExportImageUrl } from "@/lib/export/export-image-preflight"
+import { withLogging } from "@/lib/server/logger"
 
 const ALLOWED_EXPORT_IMAGE_HOSTS = new Set([
   "images.unsplash.com",
@@ -19,7 +20,7 @@ function isAllowedExportImageUrl(url: string) {
   }
 }
 
-export async function GET(request: Request) {
+async function proxyExportImage(request: Request) {
   const requestUrl = new URL(request.url)
   const rawUrl = requestUrl.searchParams.get("url")
 
@@ -72,3 +73,5 @@ export async function GET(request: Request) {
     return Response.json({ error: "Image proxy failed." }, { status: 502 })
   }
 }
+
+export const GET = withLogging(proxyExportImage)

@@ -198,7 +198,9 @@ describe("generate-template route", () => {
       const response = await POST(requestBody({ theme: `Diwali Sale ${index}`, storeId: "store-1" }) as never)
       if (response.status === 429) {
         limited = true
-        await expect(response.json()).resolves.toEqual({ error: "Rate limit exceeded" })
+        await expect(response.json()).resolves.toEqual({
+          error: "Rate limit exceeded. Please slow down and try again.",
+        })
         break
       }
     }

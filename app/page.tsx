@@ -37,7 +37,7 @@ export default function Home() {
                 Open templates
               </Link>
               <Link href="/login" className="rounded-full bg-white px-8 py-3.5 text-sm font-black text-slate-950 transition-all duration-300 hover:scale-105 hover:bg-slate-100 hover:shadow-xl">
-                Start demo
+                Start free
               </Link>
             </div>
           </div>

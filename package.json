@@ -22,6 +22,7 @@
     "@hookform/resolvers": "^5.4.0",
     "@imgly/background-removal": "^1.4.5",
     "@imgly/background-removal-data": "^1.4.5",
+    "@sentry/nextjs": "8.55.2",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.107.0",
     "@testing-library/jest-dom": "^6.9.1",

@@ -191,7 +191,7 @@ export function TopNavHeader() {
   )
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, maintenanceBanner }: { children: ReactNode; maintenanceBanner?: string }) {
   const pathname = usePathname()
   const isStudioRoute = pathname.startsWith("/studio")
   const [sidebarCollapsed, setSidebarCollapsed] = useState(isStudioRoute)
@@ -207,6 +207,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="min-h-screen bg-background text-foreground transition-colors duration-300">
         <DesktopAppSidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((current) => !current)} />
         <div className={cn("flex min-h-screen flex-col transition-[padding] duration-200 ease-out", sidebarCollapsed ? "md:pl-20" : "md:pl-64")}>
+          {maintenanceBanner ? (
+            <div className="border-b border-amber-300 bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-950">
+              {maintenanceBanner}
+            </div>
+          ) : null}
           {!isStudioRoute && <TopNavHeader />}
           <MobileAppHeader />
           <main className={cn("flex-1", isStudioRoute ? "p-0" : "p-4 lg:p-5")}>{children}</main>

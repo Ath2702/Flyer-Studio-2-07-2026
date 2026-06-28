@@ -3,6 +3,8 @@ import { NextResponse } from "next/server"
 import { imageBank } from "@/lib/sample-data"
 import { matchImageBank } from "@/lib/matching"
 import { withNoStore } from "@/lib/server/cache-control"
+import { withLogging } from "@/lib/server/logger"
+import { rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 interface PosProduct {
@@ -14,26 +16,10 @@ interface PosProduct {
 
 const MAX_PRODUCTS = 100
 const MAX_BODY_LENGTH = 50_000
-const RATE_LIMIT = 15
-const RATE_WINDOW_MS = 60_000
-
-const rateLimits = new Map<string, { count: number; resetAt: number }>()
 
 // Local Playwright/dev convenience only. NEXT_PUBLIC_DEV_PREVIEW must never be set in production.
 function isDevPreview() {
   return process.env.NEXT_PUBLIC_DEV_PREVIEW === "1"
-}
-
-function isRateLimited(key: string) {
-  const now = Date.now()
-  const current = rateLimits.get(key)
-  if (!current || current.resetAt <= now) {
-    rateLimits.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS })
-    return false
-  }
-  if (current.count >= RATE_LIMIT) return true
-  current.count += 1
-  return false
 }
 
 function isValidProduct(product: unknown): product is PosProduct {
@@ -118,9 +104,8 @@ async function ingestPosProducts(request: Request) {
   const ownership = await verifyStoreOwnership(auth, payload.storeId)
   if (ownership) return NextResponse.json({ error: ownership.error }, { status: ownership.status })
 
-  if (isRateLimited(auth.rateKey)) {
-    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 })
-  }
+  const limited = await rateLimit("pos-products", auth.rateKey, { limit: 15, windowMs: 60_000 })
+  if (limited.limited) return rateLimitResponse(limited)
 
   const matches = matchImageBank(payload.products, imageBank)
   const matched = matches.filter((match) => match.image_url).length
@@ -133,4 +118,4 @@ async function ingestPosProducts(request: Request) {
   })
 }
 
-export const POST = withNoStore(ingestPosProducts)
+export const POST = withLogging(withNoStore(ingestPosProducts))

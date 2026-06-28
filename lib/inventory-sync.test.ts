@@ -43,6 +43,12 @@ describe("resolveFlyerInventoryInput", () => {
     expect(input.image_bank_id).toBe("bank-parle-g")
   })
 
+  it("prefers a replacement state's image-bank id over the base product link", () => {
+    const input = resolveFlyerInventoryInput(baseProduct({ image_bank_id: "bank-parle-g" }), stateWith({ name: "Tata Tea Gold" }, { image_bank_id: "tata-tea-gold" }))
+
+    expect(input.image_bank_id).toBe("tata-tea-gold")
+  })
+
   it("keeps an explicit product category instead of inferring", () => {
     const input = resolveFlyerInventoryInput(baseProduct({ category: "festive-combo" }), undefined)
     expect(input.category).toBe("festive-combo")

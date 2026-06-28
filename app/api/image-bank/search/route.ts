@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { resolveImageBankThumbnailUrl } from "@/lib/image-bank-thumbnails"
 import { withNoStore } from "@/lib/server/cache-control"
+import { withLogging } from "@/lib/server/logger"
 import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -47,14 +48,6 @@ function normalizeSource(value: string | null) {
 // public short cache only after proving it returns system rows exclusively.
 async function searchImageBank(request: Request) {
   // Public/intended read, but it hits a relatively expensive RPC — cap per IP.
-  const limit429 = rateLimit("image-bank-search", getClientIp(request), { limit: 120, windowMs: 60_000 })
-  if (limit429.limited) return rateLimitResponse(limit429)
-
-  const supabase = await getServerSupabase()
-  if (!supabase) {
-    return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
-  }
-
   const url = new URL(request.url)
   const rawQuery = clean(url.searchParams.get("q"))
   const q = rawQuery.length >= 2 ? rawQuery : ""
@@ -67,6 +60,15 @@ async function searchImageBank(request: Request) {
   const limit = Number.isFinite(limitParam) ? Math.min(Math.max(1, Math.floor(limitParam)), MAX_LIMIT) : DEFAULT_LIMIT
   const offsetParam = Number(url.searchParams.get("offset") ?? "0")
   const offset = Number.isFinite(offsetParam) && offsetParam > 0 ? Math.floor(offsetParam) : 0
+
+  const [limit429, supabase] = await Promise.all([
+    rateLimit("image-bank-search", getClientIp(request), { limit: 120, windowMs: 60_000 }),
+    getServerSupabase(),
+  ])
+  if (limit429.limited) return rateLimitResponse(limit429)
+  if (!supabase) {
+    return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
+  }
 
   const { data, error } = await supabase.rpc("search_product_images", {
     q: q || null,
@@ -138,4 +140,4 @@ async function searchImageBank(request: Request) {
   })
 }
 
-export const GET = withNoStore(searchImageBank)
+export const GET = withLogging(withNoStore(searchImageBank))

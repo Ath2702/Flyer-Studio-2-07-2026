@@ -328,6 +328,7 @@ export interface ProductState {
   slot_index?: number
   image_url?: string | null
   custom_image_url?: string | null
+  image_bank_id?: string | null
   hidden?: boolean
   removed_from_flyer?: boolean
   card_background_color?: string

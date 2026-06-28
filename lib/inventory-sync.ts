@@ -36,7 +36,7 @@ export function resolveFlyerInventoryInput(product: Product, state?: ProductStat
   const category = clean(product.category) ?? inferProductCategory(name)
 
   return {
-    image_bank_id: clean(product.image_bank_id),
+    image_bank_id: clean(state?.image_bank_id) ?? clean(product.image_bank_id),
     sku: clean(product.sku),
     barcode: clean(product.barcode),
     name,

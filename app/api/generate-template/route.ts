@@ -5,6 +5,8 @@ import { MARATHI_CTA } from "@/lib/marathi-copy-bank"
 import { buildPaletteWrapper } from "@/lib/palette/wrapper"
 import { withNoStore } from "@/lib/server/cache-control"
 import { fetchWithTimeout } from "@/lib/server/fetch-timeout"
+import { withLogging } from "@/lib/server/logger"
+import { rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 import { normalizeTemplatePalette } from "@/lib/template-palette"
 import type { Lang, TemplateCopyBlock } from "@/lib/types"
@@ -86,26 +88,10 @@ function buildDefaultCopy(blueprint: TemplateBlueprint, includeMarathi: boolean)
 
 const MAX_BODY_LENGTH = 10_000
 const MAX_THEME_LENGTH = 180
-const RATE_LIMIT = 5
-const RATE_WINDOW_MS = 60_000
-
-const rateLimits = new Map<string, { count: number; resetAt: number }>()
 
 // Local Playwright/dev convenience only. NEXT_PUBLIC_DEV_PREVIEW must never be set in production.
 function isDevPreview() {
   return process.env.NEXT_PUBLIC_DEV_PREVIEW === "1"
-}
-
-function isRateLimited(key: string) {
-  const now = Date.now()
-  const current = rateLimits.get(key)
-  if (!current || current.resetAt <= now) {
-    rateLimits.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS })
-    return false
-  }
-  if (current.count >= RATE_LIMIT) return true
-  current.count += 1
-  return false
 }
 
 async function authenticate() {
@@ -187,9 +173,8 @@ async function generateTemplate(req: NextRequest) {
   const ownership = await verifyStoreOwnership(auth, body.storeId?.trim())
   if (ownership) return NextResponse.json({ error: ownership.error }, { status: ownership.status })
 
-  if (isRateLimited(auth.rateKey)) {
-    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 })
-  }
+  const limited = await rateLimit("generate-template", auth.rateKey, { limit: 5, windowMs: 60_000 })
+  if (limited.limited) return rateLimitResponse(limited)
 
   const { theme, productSlots = 6, targetLanguages } = body
   const languages = normalizeTargetLanguages(targetLanguages)
@@ -363,4 +348,4 @@ The colors should match the theme's vibe. The hero_image_prompt should be vivid,
   })
 }
 
-export const POST = withNoStore(generateTemplate)
+export const POST = withLogging(withNoStore(generateTemplate))

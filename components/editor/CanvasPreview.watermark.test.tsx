@@ -24,12 +24,12 @@ describe("CanvasPreview watermark entitlements", () => {
     seedEditor()
   })
 
-  it("does not render the preview watermark for Starter", () => {
+  it("renders the preview watermark for Free", () => {
     seedPlan("starter")
 
     render(<CanvasPreview />)
 
-    expect(screen.queryByTestId("flyer-watermark")).toBeNull()
+    expect(screen.getByTestId("flyer-watermark")).toBeInTheDocument()
   })
 
   it("does not render the preview watermark for Growth or Pro", () => {

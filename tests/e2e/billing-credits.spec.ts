@@ -2,18 +2,16 @@ import { expect, test } from "../helpers/e2e-fixtures"
 import { getStoreByOwnerId } from "../helpers/supabase-test-client"
 
 test.describe("billing and AI credits", () => {
-  test("shows demo plan state and decrements backend credit usage through the credits API", async ({
+  test("shows live plan pricing and decrements backend credit usage through the credits API", async ({
     page,
     supabaseAdmin,
     authenticatedUser,
   }) => {
     await page.goto("/billing")
     await expect(page.getByRole("heading", { name: /pick a plan/i })).toBeVisible()
-    await page.getByTestId("demo-plan-growth").click()
-
-    await expect.poll(async () =>
-      page.evaluate(() => window.localStorage.getItem("alphenta_demo_billing_entitlements_v1"))
-    ).toContain('"plan":"growth"')
+    await expect(page.getByText("Rs. 1,499")).toBeVisible()
+    await expect(page.getByText("Upgrade to Growth")).toBeVisible()
+    await expect(page.getByText(/demo plan switcher/i)).toBeHidden()
 
     const update = await supabaseAdmin
       .from("stores")

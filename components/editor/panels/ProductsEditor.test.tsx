@@ -349,7 +349,9 @@ describe("ProductsEditor", () => {
 
     expect(screen.getByText("Product image position")).toBeInTheDocument()
     expect(screen.getByText("Move the product image inside the card.")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Reset position" })).toBeInTheDocument()
+    const reset = screen.getByRole("button", { name: "Reset product image position" })
+    expect(reset).toBeInTheDocument()
+    expect(reset).toHaveTextContent("")
     expect(screen.getByTestId("product-position-pad")).toBeInTheDocument()
   })
 
@@ -382,10 +384,31 @@ describe("ProductsEditor", () => {
     render(<ProductsEditor />)
 
     expect(screen.getByTestId("product-position-pad")).toHaveAttribute("aria-valuetext", "12 percent right, -6 percent down")
-    fireEvent.click(screen.getByRole("button", { name: "Reset position" }))
+    fireEvent.click(screen.getByRole("button", { name: "Reset product image position" }))
 
     expect(useEditorStore.getState().zones?.productGrid.product_image_position).toEqual({ x: 0, y: 0 })
     expect(screen.getByTestId("product-position-pad")).toHaveAttribute("aria-valuetext", "0 percent right, 0 percent down")
+  })
+
+  it("resets price and badge positions back to their unset defaults", () => {
+    const zones = productPanelZones()
+    zones.pricing_settings = {
+      ...normalizePricingSettings(zones.pricing_settings, zones.productGrid),
+      price_block_position: { x: 62, y: 28 },
+      offer_badge_block_position: { x: 18, y: 82 },
+    }
+    useEditorStore.getState().init("products-panel-position-reset-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<ProductsEditor />)
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset price position" }))
+    expect(useEditorStore.getState().zones?.pricing_settings?.price_block_position).toBeUndefined()
+    expect(screen.getByTestId("price-position-dot")).toHaveStyle({ left: "8%", top: "24%" })
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset badge position" }))
+    expect(useEditorStore.getState().zones?.pricing_settings?.offer_badge_block_position).toBeUndefined()
+    expect(screen.getByTestId("badge-position-dot")).toHaveStyle({ left: "92%", top: "12%" })
   })
 
   it("uses a safe default when old flyers have no product image position", () => {

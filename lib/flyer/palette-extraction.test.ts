@@ -53,6 +53,45 @@ describe("shouldRegenerateHeroPalette", () => {
     expect(shouldRegenerateHeroPalette(freshTemplateZones())).toBe(true)
   })
 
+  it("regenerates for a saved template flyer that still only has pre-set flat family colors", () => {
+    const zones = freshTemplateZones()
+    zones.style_json = {
+      ...DEFAULT_RETAIL_PALETTE,
+      product_area_background_color: "#FFF8E1",
+      footer_bg: "#7A120F",
+    }
+    expect(classifyPaletteSource(zones.style_json)).toBe("family_fallback")
+    expect(shouldRegenerateHeroPalette(zones)).toBe(true)
+  })
+
+  it("does NOT regenerate a saved flat-style flyer whose current surfaces already differ from the template defaults", () => {
+    const zones = freshTemplateZones()
+    zones.style_json = {
+      ...DEFAULT_RETAIL_PALETTE,
+      product_area_background_color: "#FFF8E1",
+      footer_bg: "#7A120F",
+    }
+    zones.productGrid.productAreaBackground = "#123456"
+    zones.footer.backgroundColor = "#654321"
+    delete zones.productGrid.productAreaBackgroundOverride
+    delete zones.footer.footerBackgroundOverride
+
+    expect(classifyPaletteSource(zones.style_json)).toBe("family_fallback")
+    expect(shouldRegenerateHeroPalette(zones, sampleTemplates[0])).toBe(false)
+    expect(describeRegenerateDecision(zones, sampleTemplates[0]).reason).toMatch(/template default/i)
+  })
+
+  it("does NOT regenerate over explicit product-grid or footer surface overrides", () => {
+    const zones = freshTemplateZones()
+    zones.productGrid.productAreaBackgroundOverride = true
+    expect(shouldRegenerateHeroPalette(zones)).toBe(false)
+
+    zones.productGrid.productAreaBackgroundOverride = false
+    zones.footer.footerBackgroundOverride = true
+    expect(shouldRegenerateHeroPalette(zones)).toBe(false)
+    expect(describeRegenerateDecision(zones).reason).toMatch(/override/i)
+  })
+
   it("does NOT regenerate once a hero-extracted palette wrapper is present (no stale leakage / no re-clobber)", () => {
     const zones = freshTemplateZones()
     zones.style_json = buildPaletteWrapper({ palette: DEFAULT_RETAIL_PALETTE, source: "hero-auto" })

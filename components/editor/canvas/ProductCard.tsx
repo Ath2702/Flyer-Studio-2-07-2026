@@ -196,15 +196,15 @@ function ProductCardComponent({
   const priceStackTop = PRICE_STACK_TOP_BY_VARIANT[sizeVariant] ?? PRICE_STACK_TOP_BY_VARIANT.medium
   const showNameStrip = showName && Boolean(name)
   const pricePosition = priceBlockPosition ? clampPriceBlockPosition(priceBlockPosition) : null
-  const priceBlockStyle = isModernChevron
-    ? ({ left: 0, top: 0 } as const)
-    : !pricePosition
-      ? ({ left: 8, top: priceStackTop } as const)
-      : ({
-          left: `${pricePosition.x}%`,
-          top: `${pricePosition.y}%`,
-          transform: `translate(-${pricePosition.x}%, -${pricePosition.y}%)`,
-        } as const)
+  const priceBlockStyle = !pricePosition
+    ? isModernChevron
+      ? ({ left: 0, top: 0 } as const)
+      : ({ left: 8, top: priceStackTop } as const)
+    : ({
+        left: `${pricePosition.x}%`,
+        top: `${pricePosition.y}%`,
+        transform: `translate(-${pricePosition.x}%, -${pricePosition.y}%)`,
+      } as const)
   const offerBadgePosition = offerBadgeBlockPosition ? clampOfferBadgeBlockPosition(offerBadgeBlockPosition) : null
   const offerBadgePositionStyle = (defaultInset: number) =>
     offerBadgePosition

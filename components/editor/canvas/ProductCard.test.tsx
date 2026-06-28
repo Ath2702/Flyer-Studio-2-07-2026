@@ -186,7 +186,11 @@ describe("ProductCard pricing display", () => {
       />
     )
 
-    expect(screen.getByTestId("price-block")).toHaveStyle({ left: "0px", top: "0px" })
+    expect(screen.getByTestId("price-block")).toHaveStyle({
+      left: "18%",
+      top: "22%",
+      transform: "translate(-18%, -22%)",
+    })
     expect(screen.getByTestId("price-strip")).toHaveAttribute("data-price-style", "modern_chevron")
     // Chevron is scaled up (1.15x base) and pulled flush into the corner (no top/left gap).
     expect(screen.getByTestId("price-strip").style.transform).toContain("scale(1.15")
@@ -201,6 +205,13 @@ describe("ProductCard pricing display", () => {
       width: "34px",
       height: "34px",
     })
+  })
+
+  it("keeps Modern Chevron flush at the top-left only when no explicit price position is set", () => {
+    render(<ProductCard {...baseProps} pricingContainerStyle="modern_chevron" />)
+
+    expect(screen.getByTestId("price-block")).toHaveStyle({ left: "0px", top: "0px" })
+    expect(screen.getByTestId("price-strip").style.transform).toContain("translate(-4px, -4px)")
   })
 
   it("keeps Modern Chevron compact in small quick-layout cards so corner badges are not clipped", () => {

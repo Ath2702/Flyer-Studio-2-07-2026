@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { fetchAccountAccess, useAccountAccess } from "@/lib/billing/account-access"
 import { useLocalEntitlements } from "@/lib/billing/entitlements"
 import { exportFlyerAsJpg, exportFlyerAsPdf, exportFlyerAsPng, exportPreparingMessage, shareFlyerToWhatsApp } from "@/lib/canvas-export"
 import { useEditorStore } from "@/lib/editor-store"
@@ -18,7 +19,9 @@ export function ExportPanel() {
   const [pixelRatio, setPixelRatio] = useState(3)
   const [previewing, setPreviewing] = useState(false)
   const [exporting, setExporting] = useState<"png" | "jpg" | "pdf" | "share" | null>(null)
+  const [upgradeMessage, setUpgradeMessage] = useState<string | null>(null)
   const { state, entitlements } = useLocalEntitlements()
+  const { access } = useAccountAccess()
   const flyerId = useEditorStore((state) => state.flyerId)
   const zones = useEditorStore((state) => state.zones)
   const productStates = useEditorStore((state) => state.productStates)
@@ -44,11 +47,37 @@ export function ExportPanel() {
     return recordFlyerExportMetadata(flyerId, { action: "downloaded", format, snapshot: currentSnapshot() })
   }
 
-  async function runDownload(format: FlyerExportFormat, action: () => Promise<boolean>) {
+  async function resolveServerExportMode() {
+    setUpgradeMessage(null)
+    const freshAccess = await fetchAccountAccess()
+    if (!freshAccess.canExport) {
+      const message = freshAccess.message ?? "Please upgrade your plan to export flyers."
+      setUpgradeMessage(message)
+      toast.error(message)
+      return null
+    }
+
+    if (freshAccess.status === "trial") return "server-clean" as const
+
+    const creditResponse = await fetch("/api/credits/use", { method: "POST", cache: "no-store" })
+    const payload = await creditResponse.json().catch(() => null) as { error?: string; watermark?: boolean } | null
+    if (!creditResponse.ok) {
+      const message = payload?.error ?? "Upgrade your plan to export more flyers."
+      setUpgradeMessage(message)
+      toast.error(message)
+      return null
+    }
+
+    return payload?.watermark ? "server-watermark" as const : "server-clean" as const
+  }
+
+  async function runDownload(format: FlyerExportFormat, action: (watermarkMode: "server-clean" | "server-watermark") => Promise<boolean>) {
     if (exporting) return
     setExporting(format)
     try {
-      const success = await action()
+      const watermarkMode = await resolveServerExportMode()
+      if (!watermarkMode) return
+      const success = await action(watermarkMode)
       if (!success) return
       const recorded = await recordDownloaded(format)
       if (!recorded) {
@@ -64,15 +93,15 @@ export function ExportPanel() {
   }
 
   async function exportPng() {
-    await runDownload("png", () => exportFlyerAsPng({ filename: exportFilename(filenameTitle, lang, "png"), pixelRatio }))
+    await runDownload("png", (watermarkMode) => exportFlyerAsPng({ filename: exportFilename(filenameTitle, lang, "png"), pixelRatio, watermarkMode, countUsage: false }))
   }
 
   async function exportJpg() {
-    await runDownload("jpg", () => exportFlyerAsJpg({ filename: exportFilename(filenameTitle, lang, "jpg"), pixelRatio }))
+    await runDownload("jpg", (watermarkMode) => exportFlyerAsJpg({ filename: exportFilename(filenameTitle, lang, "jpg"), pixelRatio, watermarkMode, countUsage: false }))
   }
 
   async function exportPdf() {
-    await runDownload("pdf", () => exportFlyerAsPdf({ filename: exportFilename(filenameTitle, lang, "pdf"), paperSize, pixelRatio }))
+    await runDownload("pdf", (watermarkMode) => exportFlyerAsPdf({ filename: exportFilename(filenameTitle, lang, "pdf"), paperSize, pixelRatio, watermarkMode, countUsage: false }))
   }
 
   function preview() {
@@ -83,7 +112,9 @@ export function ExportPanel() {
     if (exporting) return
     setExporting("share")
     try {
-      const result = await shareFlyerToWhatsApp({ filename: exportFilename(filenameTitle, lang, "jpg"), title, pixelRatio: Math.min(pixelRatio, 2) })
+      const watermarkMode = await resolveServerExportMode()
+      if (!watermarkMode) return
+      const result = await shareFlyerToWhatsApp({ filename: exportFilename(filenameTitle, lang, "jpg"), title, pixelRatio: Math.min(pixelRatio, 2), watermarkMode, countUsage: false })
       if (!result) return
       const recorded = await recordFlyerExportMetadata(flyerId, {
         action: result === "shared" ? "shared" : "downloaded",
@@ -109,6 +140,8 @@ export function ExportPanel() {
       : limitReached
         ? "You have used your clean exports. You can still export with watermark or upgrade."
         : "Clean export enabled."
+  const exportBlocked = access ? !access.canExport : false
+  const exportBlockedTitle = exportBlocked ? "Upgrade to export" : undefined
 
   return (
     <div data-editor-panel="export" data-testid="panel-export" className="grid gap-4 p-4">
@@ -118,19 +151,27 @@ export function ExportPanel() {
         <p className="mt-1 text-xs font-semibold text-muted-foreground">{planNote}</p>
       </header>
       <Card className="gap-3 rounded-lg p-4">
-        <Button type="button" data-testid="export-whatsapp-png" className="bg-green-600 hover:bg-green-700" onClick={exportPng} disabled={Boolean(exporting)}>
+        {upgradeMessage ? (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
+            <div>{upgradeMessage}</div>
+            <Button type="button" size="sm" className="mt-2 h-8 bg-amber-900 text-white hover:bg-amber-800" onClick={() => { window.location.href = "/billing" }}>
+              View plans
+            </Button>
+          </div>
+        ) : null}
+        <Button type="button" data-testid="export-whatsapp-png" className="bg-green-600 hover:bg-green-700" onClick={exportPng} disabled={Boolean(exporting) || exportBlocked} title={exportBlockedTitle}>
           {exporting === "png" ? <Loader2 className="animate-spin" /> : <Download />}
           {exporting === "png" ? exportPreparingMessage("png") : "Download PNG"}
         </Button>
-        <Button type="button" data-testid="export-whatsapp-jpg" variant="outline" onClick={exportJpg} disabled={Boolean(exporting)}>
+        <Button type="button" data-testid="export-whatsapp-jpg" variant="outline" onClick={exportJpg} disabled={Boolean(exporting) || exportBlocked} title={exportBlockedTitle}>
           {exporting === "jpg" ? <Loader2 className="animate-spin" /> : <Download />}
           {exporting === "jpg" ? exportPreparingMessage("jpg") : "Download JPG"}
         </Button>
-        <Button type="button" data-testid="export-print-pdf" className="bg-black hover:bg-black/85" onClick={exportPdf} disabled={Boolean(exporting)}>
+        <Button type="button" data-testid="export-print-pdf" className="bg-black hover:bg-black/85" onClick={exportPdf} disabled={Boolean(exporting) || exportBlocked} title={exportBlockedTitle}>
           {exporting === "pdf" ? <Loader2 className="animate-spin" /> : <Download />}
           {exporting === "pdf" ? exportPreparingMessage("pdf") : "Download PDF"}
         </Button>
-        <Button type="button" data-testid="export-whatsapp-share" variant="outline" onClick={() => void shareToWhatsApp()} disabled={Boolean(exporting)}>
+        <Button type="button" data-testid="export-whatsapp-share" variant="outline" onClick={() => void shareToWhatsApp()} disabled={Boolean(exporting) || exportBlocked} title={exportBlockedTitle}>
           {exporting === "share" ? <Loader2 className="animate-spin" /> : <Share2 />}
           {exporting === "share" ? exportPreparingMessage("share") : "Share on WhatsApp"}
         </Button>

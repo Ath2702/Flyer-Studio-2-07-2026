@@ -19,6 +19,9 @@ describe("billing page copy", () => {
     expect(text).toContain("Watermark on preview and export")
     expect(text).toContain("Watermarked WhatsApp sharing")
     expect(text).toContain("Clean PNG/PDF export locked")
+    expect(text).toContain("Switch to Free Plan")
+    expect(text).toContain("Downgrade to Free")
+    expect(text).toContain("NEXT_PUBLIC_SUPPORT_WHATSAPP")
 
     expect(text).toContain("10 clean exports per month")
     expect(text).toContain("Limited templates and hero images")

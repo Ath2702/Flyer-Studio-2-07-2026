@@ -2,23 +2,23 @@ import { NextResponse } from "next/server"
 
 import { withNoStore } from "@/lib/server/cache-control"
 import { withLogging } from "@/lib/server/logger"
+import { requireAccountCapability, requireAuth } from "@/lib/server/request-guards"
 import { consumeCredit } from "@/lib/credits"
-import { getServerSupabase } from "@/lib/supabase/server"
+import { isUnlimitedDemoAccount } from "@/lib/billing/demo-account"
 
 // Mutates credit balance — never cache.
 async function consumeCreditHandler() {
-  const supabase = await getServerSupabase()
-  if (!supabase) {
-    return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+
+  if (isUnlimitedDemoAccount(auth.user.email)) {
+    return NextResponse.json({ success: true, watermark: false })
   }
 
-  const { data: userResult } = await supabase.auth.getUser()
-  const user = userResult.user
-  if (!user) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
-  }
+  const account = await requireAccountCapability(auth.supabase, auth.user.id, "canExport", auth.user.email)
+  if (!account.ok) return account.response
 
-  const result = await consumeCredit(supabase, user.id)
+  const result = await consumeCredit(auth.supabase, auth.user.id)
 
   if (!result.ok) {
     if (result.reason === "not_found") {

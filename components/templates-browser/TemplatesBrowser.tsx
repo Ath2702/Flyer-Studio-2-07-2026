@@ -8,12 +8,11 @@ import { toast } from "sonner"
 import { CompactTemplateFilters } from "@/components/templates-browser/CategoryFilter"
 import { TemplateCard } from "@/components/templates-browser/TemplateCard"
 import { TabsHeader, type TemplatesTab } from "@/components/templates-browser/TabsHeader"
-import { Badge } from "@/components/ui/badge"
+import { MyFlyersView } from "@/components/flyers/MyFlyersView"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { isStoreProfileComplete } from "@/lib/is-store-profile-complete"
-import { sampleFlyers } from "@/lib/sample-data"
 import { AI_TEMPLATES_KEY, getTemplates, getTemplateVisibilityDiagnostics, type TemplateLanguageFilter } from "@/lib/sample-templates"
 import { fetchSupabaseTemplates } from "@/lib/supabase-templates"
 import { loadTemplatesViewState, saveTemplatesViewState } from "@/lib/templates-scroll"
@@ -222,6 +221,29 @@ export function TemplatesBrowser() {
   const visibleTemplates = filtered.slice(0, visibleCount)
   const hasMoreTemplates = visibleTemplates.length < filtered.length
   const reachedEnd = filtered.length > 0 && !hasMoreTemplates
+  const loadMoreRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!hasMoreTemplates) return
+    const node = loadMoreRef.current
+    if (!node) return
+
+    if (typeof IntersectionObserver === "undefined") {
+      setVisibleCount((count) => Math.min(filtered.length, count + TEMPLATE_BATCH_SIZE))
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return
+        setVisibleCount((count) => Math.min(filtered.length, count + TEMPLATE_BATCH_SIZE))
+      },
+      { rootMargin: "480px 0px" }
+    )
+
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [filtered.length, hasMoreTemplates, visibleCount])
 
   // Snapshot scroll + filters before opening a template, so returning restores them.
   const persistView = useCallback(() => {
@@ -316,10 +338,14 @@ export function TemplatesBrowser() {
               <TemplateCard key={template.slug} template={template} priority={index < 4} onBeforeNavigate={persistView} />
             ))}
             {hasMoreTemplates ? (
-              <div className="col-span-full mt-4 flex justify-center">
-                <Button type="button" variant="outline" onClick={() => setVisibleCount((count) => count + TEMPLATE_BATCH_SIZE)}>
-                  Load more templates
-                </Button>
+              <div
+                ref={loadMoreRef}
+                data-testid="template-load-sentinel"
+                className="col-span-full flex h-14 items-center justify-center text-muted-foreground"
+                aria-live="polite"
+              >
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+                <span className="sr-only">Loading more templates</span>
               </div>
             ) : null}
             {reachedEnd ? (
@@ -334,21 +360,7 @@ export function TemplatesBrowser() {
       ) : null}
 
       {activeTab === "flyers" ? (
-        <div className="stagger-reveal grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {sampleFlyers.map((flyer) => (
-            <Card key={flyer.id} className="transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10">
-              <CardContent className="p-4">
-                <div className="aspect-video rounded-[8px] bg-gradient-to-br from-black to-[#ff3038]" />
-                <div className="mt-3 font-semibold">{flyer.title}</div>
-                <Badge className="mt-2">{flyer.status}</Badge>
-                <div className="mt-3 flex gap-2">
-                  <Button size="sm">Edit</Button>
-                  <Button size="sm" variant="outline">Duplicate</Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <MyFlyersView variant="embedded" />
       ) : null}
 
       {activeTab === "shelf-tags" ? (

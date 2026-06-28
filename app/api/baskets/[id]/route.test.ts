@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { GET, PUT } from "@/app/api/baskets/[id]/route"
+import { resolveAccountAccess } from "@/lib/server/account-gate"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 vi.mock("@/lib/supabase/server", () => ({
   getServerSupabase: vi.fn(),
 }))
+vi.mock("@/lib/server/account-gate", () => ({ resolveAccountAccess: vi.fn() }))
 
 // Minimal supabase mock: auth.getUser + from("baskets").select().eq().maybeSingle()
 function mockSupabase(opts: { userId: string | null; basketOwnerId: string | null }) {
@@ -39,6 +41,17 @@ function params(id = "basket-1") {
 describe("baskets/[id] ownership + guards", () => {
   beforeEach(() => {
     vi.mocked(getServerSupabase).mockReset()
+    vi.mocked(resolveAccountAccess).mockReset()
+    vi.mocked(resolveAccountAccess).mockResolvedValue({
+      status: "active",
+      canUseEditor: true,
+      canExport: true,
+      canDownload: true,
+      canPreview: true,
+      trialCreditsRemaining: 0,
+      trialDaysRemaining: 0,
+      lockoutCountdownDays: 0,
+    })
   })
 
   it("GET returns 403 when the basket belongs to another user", async () => {

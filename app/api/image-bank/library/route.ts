@@ -3,7 +3,7 @@ import { NextResponse } from "next/server"
 import { resolveImageBankThumbnailUrl } from "@/lib/image-bank-thumbnails"
 import { withNoStore } from "@/lib/server/cache-control"
 import { withLogging } from "@/lib/server/logger"
-import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
+import { getClientIp, rateLimit, rateLimitResponse, requireAccountCapability } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 type ServerSupabase = NonNullable<ReturnType<typeof getServerSupabase>>
@@ -84,6 +84,9 @@ async function getUserImageLibrary(request: Request) {
   if (!user) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
   }
+
+  const account = await requireAccountCapability(supabase, user.id, "canPreview")
+  if (!account.ok) return account.response
 
   const limit429 = await rateLimit("image-bank-library", user.id || getClientIp(request), { limit: 60, windowMs: 60_000 })
   if (limit429.limited) return rateLimitResponse(limit429)

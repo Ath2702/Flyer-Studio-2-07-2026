@@ -3,7 +3,7 @@ import { NextResponse } from "next/server"
 import { MAX_ITEMS_PER_BASKET, type BasketItemInput } from "@/lib/baskets"
 import { withNoStore } from "@/lib/server/cache-control"
 import { withLogging } from "@/lib/server/logger"
-import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
+import { rateLimit, rateLimitResponse, readJsonWithLimit, requireAccountCapability } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 const MAX_BASKET_BODY_CHARS = 256 * 1024
@@ -26,6 +26,9 @@ async function getOwnedBasket(id: string) {
 
   const ownerId = (basket as { stores?: { owner_id?: string } }).stores?.owner_id
   if (ownerId !== user.id) return { error: "Forbidden" as const, status: 403 }
+
+  const account = await requireAccountCapability(supabase, user.id, "canPreview")
+  if (!account.ok) return { error: account.access?.message ?? "Account access restricted", status: account.response.status }
 
   return {
     supabase,

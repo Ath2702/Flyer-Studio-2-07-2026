@@ -113,7 +113,7 @@ describe("auth forms", () => {
         password: "password123",
       })
       expect(from).toHaveBeenCalledWith("stores")
-      expect(insert).toHaveBeenCalledWith({
+      expect(insert).toHaveBeenCalledWith(expect.objectContaining({
         owner_id: "user-1",
         name: "Signup Mart",
         currency: "INR",
@@ -122,7 +122,14 @@ describe("auth forms", () => {
         default_language: "en",
         brand_primary_color: "#ED1648",
         brand_accent_color: "#FFD700",
-      })
+        signup_source: "direct",
+        account_status: "approved",
+        trial_credits_total: 3,
+        trial_credits_used: 0,
+        trial_started_at: expect.any(String),
+        trial_expires_at: expect.any(String),
+        approved_at: expect.any(String),
+      }))
       expect(JSON.parse(localStorage.getItem("shelfsnap_store_profile_v1") ?? "{}")).toMatchObject({
         name: "Signup Mart",
         email: "owner@example.com",

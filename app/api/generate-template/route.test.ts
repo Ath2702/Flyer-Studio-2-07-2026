@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { POST } from "@/app/api/generate-template/route"
 import { consumeCredit } from "@/lib/credits"
+import { resolveAccountAccess } from "@/lib/server/account-gate"
 
 const supabaseMocks = vi.hoisted(() => ({
   getServerSupabase: vi.fn(),
@@ -14,6 +15,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/credits", () => ({
   consumeCredit: vi.fn(),
 }))
+vi.mock("@/lib/server/account-gate", () => ({ resolveAccountAccess: vi.fn() }))
 
 describe("generate-template route", () => {
   const originalKey = process.env.GEMINI_API_KEY
@@ -23,6 +25,17 @@ describe("generate-template route", () => {
     vi.restoreAllMocks()
     supabaseMocks.getServerSupabase.mockReset()
     vi.mocked(consumeCredit).mockReset()
+    vi.mocked(resolveAccountAccess).mockReset()
+    vi.mocked(resolveAccountAccess).mockResolvedValue({
+      status: "active",
+      canUseEditor: true,
+      canExport: true,
+      canDownload: true,
+      canPreview: true,
+      trialCreditsRemaining: 0,
+      trialDaysRemaining: 0,
+      lockoutCountdownDays: 0,
+    })
     vi.mocked(consumeCredit).mockResolvedValue({
       ok: true,
       state: {
@@ -55,7 +68,7 @@ describe("generate-template route", () => {
     user = { id: "user-1" },
     store = { id: "store-1", owner_id: "user-1" },
   }: {
-    user?: { id: string } | null
+    user?: { id: string; email?: string } | null
     store?: { id: string; owner_id?: string } | null
   } = {}) {
     const storesQuery = {
@@ -187,6 +200,22 @@ describe("generate-template route", () => {
       hero_image_url: expect.stringContaining("https://image.pollinations.ai/prompt/"),
     })
     expect(consumeCredit).toHaveBeenCalledWith(expect.anything(), "user-1")
+  })
+
+  it("does not consume monthly credits for the demo account", async () => {
+    mockSupabase({ user: { id: "demo-user", email: "demo@shelfsnap.app" }, store: { id: "store-1", owner_id: "demo-user" } })
+    mockGemini()
+
+    const response = await POST(
+      requestBody({ theme: "Client Demo Sale", productSlots: 6, storeId: "store-1" }) as never
+    )
+
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toMatchObject({
+      slug: "diwali-mega-sale",
+      product_slots: 6,
+    })
+    expect(consumeCredit).not.toHaveBeenCalled()
   })
 
   it("rate limits repeated requests for the same authenticated user", async () => {

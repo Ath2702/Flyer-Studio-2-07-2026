@@ -21,6 +21,34 @@ interface StoreCreditsRow {
   credits_reset_at: string | null
 }
 
+export interface TrialCreditState {
+  trialCreditsTotal: number
+  trialCreditsUsed: number
+  trialCreditsRemaining: number
+  trialTemplatesUsed: string[]
+  trialExpiresAt: string | null
+}
+
+interface StoreTrialCreditsRow {
+  id: string
+  account_status: string | null
+  plan: string | null
+  plan_expires_at: string | null
+  trial_credits_total: number | null
+  trial_credits_used: number | null
+  trial_started_at: string | null
+  trial_expires_at: string | null
+  trial_templates_used: string[] | null
+}
+
+export type ConsumeTrialCreditResult =
+  | { ok: true; alreadyUsed: boolean; state: TrialCreditState }
+  | {
+      ok: false
+      reason: "not_found" | "account_blocked" | "not_trial" | "trial_expired" | "trial_exhausted"
+      state: TrialCreditState | null
+    }
+
 function deriveRemaining(plan: Plan, creditsUsed: number): { remaining: number; canExport: boolean } {
   const limits = PLAN_LIMITS[plan]
   if (limits.unlimited || limits.creditsPerMonth === Infinity) {
@@ -29,6 +57,41 @@ function deriveRemaining(plan: Plan, creditsUsed: number): { remaining: number; 
   const remaining = Math.max(0, limits.creditsPerMonth - creditsUsed)
   return { remaining, canExport: remaining > 0 }
 }
+
+function cleanCount(value: number | null | undefined) {
+  return Number.isFinite(value) && Number(value) > 0 ? Math.floor(Number(value)) : 0
+}
+
+function cleanLimit(value: number | null | undefined) {
+  return Number.isFinite(value) && Number(value) > 0 ? Math.floor(Number(value)) : 3
+}
+
+function cleanTemplateList(value: string[] | null | undefined) {
+  return Array.isArray(value) ? value.filter((item) => typeof item === "string" && item.trim()) : []
+}
+
+function isFuture(value: string | null | undefined) {
+  return Boolean(value && new Date(value).getTime() > Date.now())
+}
+
+function isPaidPlanActive(plan: Plan, expiresAt: string | null | undefined) {
+  return plan !== "starter" && isFuture(expiresAt)
+}
+
+function trialState(row: StoreTrialCreditsRow, used = cleanCount(row.trial_credits_used)): TrialCreditState {
+  const total = cleanLimit(row.trial_credits_total)
+  return {
+    trialCreditsTotal: total,
+    trialCreditsUsed: used,
+    trialCreditsRemaining: Math.max(0, total - used),
+    trialTemplatesUsed: cleanTemplateList(row.trial_templates_used),
+    trialExpiresAt: row.trial_expires_at ?? null,
+  }
+}
+
+// Manual plan upgrades are intentionally admin-only. Supabase dashboard examples:
+// UPDATE stores SET plan = 'growth', plan_expires_at = now() + interval '1 month', account_status = 'approved' WHERE owner_id = '<user-uuid>';
+// UPDATE stores SET plan = 'pro', plan_expires_at = now() + interval '1 month', account_status = 'approved' WHERE owner_id = '<user-uuid>';
 
 export async function resolveCreditsForUser(
   supabase: SupabaseClient,
@@ -110,4 +173,71 @@ export async function consumeCredit(
   }
 
   return { ok: true, state }
+}
+
+export async function consumeTrialCredit(
+  supabase: SupabaseClient,
+  userId: string,
+  templateId: string
+): Promise<ConsumeTrialCreditResult> {
+  const normalizedTemplateId = templateId.trim()
+  if (!normalizedTemplateId) return { ok: false, reason: "not_trial", state: null }
+
+  const { data, error } = await supabase
+    .from("stores")
+    .select("id, account_status, plan, plan_expires_at, trial_credits_total, trial_credits_used, trial_started_at, trial_expires_at, trial_templates_used")
+    .eq("owner_id", userId)
+    .maybeSingle()
+
+  if (error || !data) return { ok: false, reason: "not_found", state: null }
+
+  const row = data as StoreTrialCreditsRow
+  const plan: Plan = isPlan(row.plan) ? row.plan : "starter"
+  const state = trialState(row)
+
+  if (row.account_status === "pending_approval" || row.account_status === "locked" || row.account_status === "suspended") {
+    return { ok: false, reason: "account_blocked", state }
+  }
+
+  if (isPaidPlanActive(plan, row.plan_expires_at)) {
+    return { ok: true, alreadyUsed: true, state }
+  }
+
+  if (plan !== "starter" || !row.trial_expires_at || !row.trial_started_at) {
+    return { ok: false, reason: "not_trial", state }
+  }
+
+  if (!isFuture(row.trial_expires_at)) {
+    return { ok: false, reason: "trial_expired", state }
+  }
+
+  const templatesUsed = cleanTemplateList(row.trial_templates_used)
+  if (templatesUsed.includes(normalizedTemplateId)) {
+    return { ok: true, alreadyUsed: true, state: { ...state, trialTemplatesUsed: templatesUsed } }
+  }
+
+  if (state.trialCreditsRemaining <= 0) {
+    return { ok: false, reason: "trial_exhausted", state: { ...state, trialCreditsRemaining: 0 } }
+  }
+
+  const nextUsed = state.trialCreditsUsed + 1
+  const nextTemplates = [...templatesUsed, normalizedTemplateId]
+  await supabase
+    .from("stores")
+    .update({
+      trial_credits_used: nextUsed,
+      trial_templates_used: nextTemplates,
+    })
+    .eq("id", row.id)
+
+  return {
+    ok: true,
+    alreadyUsed: false,
+    state: {
+      ...state,
+      trialCreditsUsed: nextUsed,
+      trialCreditsRemaining: Math.max(0, state.trialCreditsTotal - nextUsed),
+      trialTemplatesUsed: nextTemplates,
+    },
+  }
 }

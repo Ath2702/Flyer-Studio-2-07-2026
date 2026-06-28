@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js"
 import { withNoStore } from "@/lib/server/cache-control"
 import { fetchWithTimeout } from "@/lib/server/fetch-timeout"
 import { withLogging } from "@/lib/server/logger"
-import { rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
+import { rateLimit, rateLimitResponse, requireAccountCapability } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 // Background removal calls the PAID remove.bg API and uploads with the service-role key,
@@ -25,6 +25,9 @@ async function authenticate() {
 
   const { data: userResult } = await supabase.auth.getUser()
   if (!userResult.user) return { error: "Not authenticated" as const, status: 401 as const }
+
+  const account = await requireAccountCapability(supabase, userResult.user.id, "canUseEditor")
+  if (!account.ok) return { error: account.access?.message ?? "Account access restricted", status: account.response.status }
 
   return { rateKey: userResult.user.id, userId: userResult.user.id }
 }

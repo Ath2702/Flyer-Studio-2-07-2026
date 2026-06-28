@@ -9,6 +9,7 @@ import {
   rateLimit,
   rateLimitResponse,
   readJsonWithLimit,
+  requireAccountCapability,
 } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -52,6 +53,8 @@ async function bulkInsertInventory(request: Request) {
       data: { user },
     } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
+    const account = await requireAccountCapability(supabase, user.id, "canUseEditor")
+    if (!account.ok) return account.response
     userId = user.id
     rateKey = user.id
   }

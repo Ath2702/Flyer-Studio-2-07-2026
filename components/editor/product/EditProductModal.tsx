@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
 import { getProductPriceValues, normalizePricingSettings, resolveProductPricingSettings } from "@/lib/discount"
+import { useAccountAccess } from "@/lib/billing/account-access"
 import { makeDefaultProductState } from "@/lib/flyer"
 import { saveLocalImage } from "@/lib/image-storage"
 import { applyProductImageOverride, resetProductImageOverride } from "@/lib/normalize-product-state"
@@ -169,6 +170,7 @@ export function EditProductModal({
   const [bgProgress, setBgProgress] = useState<number | null>(null)
   const [isProcessingUpload, setIsProcessingUpload] = useState(false)
   const uploadInputRef = useRef<HTMLInputElement>(null)
+  const { access } = useAccountAccess()
 
   const initialDraft = useMemo(() => {
     if (!product || !state) return null
@@ -201,7 +203,14 @@ export function EditProductModal({
 
   // Edits stay in the local draft until the shopkeeper presses Save Changes,
   // so Cancel always leaves the flyer untouched.
+  function ensureCanEditProducts(message = "Please upgrade your plan to edit products") {
+    if (!access || access.canUseEditor) return true
+    toast.error(message)
+    return false
+  }
+
   function commit(updater: (current: ProductState) => ProductState) {
+    if (!ensureCanEditProducts()) return
     setDraft((current) => (current ? normalizeProductControls(updater(current), activeProduct) : current))
   }
 
@@ -215,6 +224,7 @@ export function EditProductModal({
   }
 
   function commitImage(updater: (current: ProductState) => ProductState) {
+    if (!ensureCanEditProducts("Please upgrade your plan to edit products")) return
     const nextState = normalizeProductControls(updater(activeDraft), activeProduct)
     setDraft(nextState)
     onChange(nextState)
@@ -271,6 +281,7 @@ export function EditProductModal({
   }
 
   function saveAndClose() {
+    if (!ensureCanEditProducts()) return
     const nextState = normalizeProductControls(activeDraft, activeProduct)
     onChange(nextState)
     // Remember the edited price / MRP / name / unit / image on store inventory so

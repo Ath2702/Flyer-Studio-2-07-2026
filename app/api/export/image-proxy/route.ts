@@ -1,5 +1,6 @@
 import { classifyExportImageUrl, redactExportImageUrl } from "@/lib/export/export-image-preflight"
 import { withLogging } from "@/lib/server/logger"
+import { requireAccountCapability, requireAuth } from "@/lib/server/request-guards"
 
 const ALLOWED_EXPORT_IMAGE_HOSTS = new Set([
   "images.unsplash.com",
@@ -21,6 +22,12 @@ function isAllowedExportImageUrl(url: string) {
 }
 
 async function proxyExportImage(request: Request) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+
+  const account = await requireAccountCapability(auth.supabase, auth.user.id, "canExport", auth.user.email)
+  if (!account.ok) return account.response
+
   const requestUrl = new URL(request.url)
   const rawUrl = requestUrl.searchParams.get("url")
 

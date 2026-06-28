@@ -2,6 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { GET } from "@/app/api/export/image-proxy/route"
 
+const serverMocks = vi.hoisted(() => ({
+  getServerSupabase: vi.fn(),
+}))
+
+const accountGateMocks = vi.hoisted(() => ({
+  resolveAccountAccess: vi.fn(),
+}))
+
+vi.mock("@/lib/supabase/server", () => ({
+  getServerSupabase: serverMocks.getServerSupabase,
+}))
+
+vi.mock("@/lib/server/account-gate", () => ({
+  resolveAccountAccess: accountGateMocks.resolveAccountAccess,
+}))
+
 function requestFor(url: string) {
   return new Request(`http://localhost/api/export/image-proxy?url=${encodeURIComponent(url)}`)
 }
@@ -9,6 +25,21 @@ function requestFor(url: string) {
 describe("export image proxy route", () => {
   beforeEach(() => {
     vi.unstubAllGlobals()
+    serverMocks.getServerSupabase.mockReset()
+    accountGateMocks.resolveAccountAccess.mockReset()
+    serverMocks.getServerSupabase.mockReturnValue({
+      auth: { getUser: vi.fn(async () => ({ data: { user: { id: "user-1" } } })) },
+    })
+    accountGateMocks.resolveAccountAccess.mockResolvedValue({
+      status: "active",
+      canUseEditor: true,
+      canExport: true,
+      canDownload: true,
+      canPreview: true,
+      trialCreditsRemaining: 0,
+      trialDaysRemaining: 0,
+      lockoutCountdownDays: 0,
+    })
   })
 
   it("serves known public Supabase storage images with immutable cache headers", async () => {

@@ -6,8 +6,16 @@ const supabaseMocks = vi.hoisted(() => ({
   getServerSupabase: vi.fn(),
 }))
 
+const accountGateMocks = vi.hoisted(() => ({
+  resolveAccountAccess: vi.fn(),
+}))
+
 vi.mock("@/lib/supabase/server", () => ({
   getServerSupabase: supabaseMocks.getServerSupabase,
+}))
+
+vi.mock("@/lib/server/account-gate", () => ({
+  resolveAccountAccess: accountGateMocks.resolveAccountAccess,
 }))
 
 describe("flyer render route", () => {
@@ -16,6 +24,17 @@ describe("flyer render route", () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     supabaseMocks.getServerSupabase.mockReset()
+    accountGateMocks.resolveAccountAccess.mockReset()
+    accountGateMocks.resolveAccountAccess.mockResolvedValue({
+      status: "active",
+      canUseEditor: true,
+      canExport: true,
+      canDownload: true,
+      canPreview: true,
+      trialCreditsRemaining: 0,
+      trialDaysRemaining: 0,
+      lockoutCountdownDays: 0,
+    })
     delete process.env.NEXT_PUBLIC_DEV_PREVIEW
   })
 

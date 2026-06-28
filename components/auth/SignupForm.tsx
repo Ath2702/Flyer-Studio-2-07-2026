@@ -22,6 +22,7 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 const PREFILL_STORAGE_KEY = "alphenta.prefillSampleProducts";
+const TRIAL_LENGTH_MS = 3 * 24 * 60 * 60 * 1000;
 
 function getPasswordStrength(password: string): {
   score: number;
@@ -42,6 +43,17 @@ function getPasswordStrength(password: string): {
     { label: "Strong", color: "bg-green-500" },
   ];
   return { score, ...levels[score] };
+}
+
+function getSignupSource() {
+  if (typeof window === "undefined") return "direct";
+  const source = new URLSearchParams(window.location.search).get("source");
+  return source === "social" || source === "onsite" ? source : "direct";
+}
+
+function authCallbackUrl(next = "/templates") {
+  const params = new URLSearchParams({ next, source: getSignupSource() });
+  return `${window.location.origin}/auth/callback?${params.toString()}`;
 }
 
 export function SignupForm() {
@@ -94,15 +106,31 @@ export function SignupForm() {
       return;
     }
 
-    const { error: signInError } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
+    try {
+      const { data, error: signInError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: authCallbackUrl("/templates?welcome=1"),
+        },
+      });
 
-    if (signInError) {
-      setError(signInError.message);
+      if (signInError) {
+        console.error("[Auth] Google signup failed to start", signInError);
+        setError(signInError.message);
+        setSubmitting(false);
+        setLoadingOverlay(false);
+        return;
+      }
+
+      if (!data?.url) {
+        console.error("[Auth] Google signup did not return a redirect URL.");
+        setError("Google sign-up could not start. Check Supabase Google provider settings and try again.");
+        setSubmitting(false);
+        setLoadingOverlay(false);
+      }
+    } catch (oauthError) {
+      console.error("[Auth] Google signup redirect failed", oauthError);
+      setError("Google sign-up could not open. Please allow redirects/popups and try again.");
       setSubmitting(false);
       setLoadingOverlay(false);
     }
@@ -146,6 +174,9 @@ export function SignupForm() {
     }
 
     if (data.user) {
+      const signupSource = getSignupSource();
+      const now = new Date();
+      const accountStatus = signupSource === "onsite" ? "pending_approval" : "approved";
       await supabase.from("stores").insert({
         owner_id: data.user.id,
         name: values.storeName,
@@ -155,6 +186,13 @@ export function SignupForm() {
         default_language: "en",
         brand_primary_color: "#ED1648",
         brand_accent_color: "#FFD700",
+        signup_source: signupSource,
+        account_status: accountStatus,
+        trial_credits_total: 3,
+        trial_credits_used: 0,
+        trial_started_at: now.toISOString(),
+        trial_expires_at: new Date(now.getTime() + TRIAL_LENGTH_MS).toISOString(),
+        approved_at: accountStatus === "approved" ? now.toISOString() : null,
       });
     }
 

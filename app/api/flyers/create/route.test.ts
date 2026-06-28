@@ -1,11 +1,13 @@
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { POST } from "@/app/api/flyers/create/route"
+import { resolveAccountAccess } from "@/lib/server/account-gate"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 vi.mock("@/lib/supabase/server", () => ({
   getServerSupabase: vi.fn(),
 }))
+vi.mock("@/lib/server/account-gate", () => ({ resolveAccountAccess: vi.fn() }))
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -23,6 +25,20 @@ async function waitForCondition(condition: () => boolean) {
 }
 
 describe("POST /api/flyers/create", () => {
+  beforeEach(() => {
+    vi.mocked(resolveAccountAccess).mockReset()
+    vi.mocked(resolveAccountAccess).mockResolvedValue({
+      status: "active",
+      canUseEditor: true,
+      canExport: true,
+      canDownload: true,
+      canPreview: true,
+      trialCreditsRemaining: 0,
+      trialDaysRemaining: 0,
+      lockoutCountdownDays: 0,
+    })
+  })
+
   it("starts the independent store and template lookups before awaiting either result", async () => {
     const events: string[] = []
     const storeLookup = deferred<{ data: { id: string }; error: null }>()

@@ -44,7 +44,7 @@ describe("My Flyers page", () => {
     render(<FlyersPage />)
 
     expect(await screen.findByRole("heading", { name: "My Flyers" })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "No flyers yet" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "No flyers yet" })).toBeInTheDocument()
     expect(screen.getByText("Pick a template or use AI Lab to create your first flyer.")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Browse Templates" })).toHaveAttribute("href", "/templates")
     expect(screen.getByRole("link", { name: "Open AI Lab" })).toHaveAttribute("href", "/ai-lab")

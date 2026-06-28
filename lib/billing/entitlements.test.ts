@@ -43,8 +43,8 @@ describe("billing entitlements", () => {
     expect(atExportLimit.export_limit_message).toContain("1 watermarked export")
   })
 
-  it("gives every Free account the same one-template monthly limit", () => {
-    const formerDemoEmail = getEntitlements(normalizeEntitlementState({
+  it("gives the demo account unlimited Free-plan demo credits", () => {
+    const demo = getEntitlements(normalizeEntitlementState({
       plan: "starter",
       flyersCount: 99,
       accountEmail: "Demo@ShelfSnap.App",
@@ -55,8 +55,15 @@ describe("billing entitlements", () => {
       accountEmail: "owner@example.com",
     }))
 
-    expect(formerDemoEmail.can_create_draft).toBe(false)
-    expect(formerDemoEmail.draft_limit_message).toContain("1 flyer template")
+    expect(demo.can_create_draft).toBe(true)
+    expect(demo.can_export_clean_png).toBe(true)
+    expect(demo.can_export_clean_pdf).toBe(true)
+    expect(demo.can_export_watermarked).toBe(true)
+    expect(demo.can_share_whatsapp).toBe(true)
+    expect(demo.watermark_required_on_preview).toBe(false)
+    expect(demo.watermark_required_on_export).toBe(false)
+    expect(demo.clean_exports_remaining).toBe("unlimited")
+    expect(demo.draft_limit_message).toBeUndefined()
     expect(regular.can_create_draft).toBe(false)
     expect(regular.draft_limit_message).toContain("1 flyer template")
   })

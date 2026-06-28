@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { withNoStore } from "@/lib/server/cache-control"
 import { withLogging } from "@/lib/server/logger"
+import { resolveAccountAccess } from "@/lib/server/account-gate"
 import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -45,6 +46,10 @@ async function authorizeFlyer(flyerId: string) {
 
   const ownerId = (flyer as { stores?: { owner_id?: string } }).stores?.owner_id
   if (ownerId !== user.id) return { error: "Forbidden" as const, status: 403 as const }
+
+  const access = await resolveAccountAccess(supabase, user.id, { accountEmail: user.email })
+  if (!access) return { error: "Store not found" as const, status: 404 as const }
+  if (!access.canExport) return { error: access.message ?? "Please upgrade your plan to export flyers.", status: 403 as const }
 
   return { rateKey: user.id }
 }

@@ -2,8 +2,10 @@
 
 import { useRouter } from "next/navigation"
 import { useState } from "react"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { fetchAccountAccess } from "@/lib/billing/account-access"
 
 interface UseTemplateButtonProps {
   templateSlug: string
@@ -19,6 +21,26 @@ export function UseTemplateButton({ templateSlug, templateName }: UseTemplateBut
     const controller = new AbortController()
     const timeoutId = window.setTimeout(() => controller.abort(), 5000)
     try {
+      const accountAccess = await fetchAccountAccess(controller.signal).catch(() => null)
+      if (accountAccess && !accountAccess.canUseEditor) {
+        toast.error(accountAccess.message || "Please upgrade your plan to edit flyers.")
+        return
+      }
+
+      if (accountAccess?.status === "trial") {
+        const trialResponse = await fetch("/api/trial/use-credit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({ templateSlug }),
+        })
+        if (!trialResponse.ok) {
+          const payload = await trialResponse.json().catch(() => null) as { error?: string } | null
+          toast.error(payload?.error ?? "Trial credits used up. Upgrade to continue.")
+          return
+        }
+      }
+
       const response = await fetch("/api/flyers/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

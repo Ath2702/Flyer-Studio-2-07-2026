@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Check, X } from "lucide-react"
+import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,17 +15,25 @@ import {
   type BillingPeriodKey,
   type BillingPlan,
 } from "@/lib/billing/plans"
+import { useAccountAccess } from "@/lib/billing/account-access"
 import { useLocalEntitlements } from "@/lib/billing/entitlements"
+import { getStoreProfile } from "@/lib/store-profile"
 import { cn } from "@/lib/utils"
 
 function formatInr(value: number) {
   return `Rs. ${value.toLocaleString("en-IN")}`
 }
 
-function contactForPlan(plan: BillingPlan) {
-  const subject = encodeURIComponent(`Upgrade to ${plan.name} plan`)
-  const body = encodeURIComponent(`Hi Flyer Studio team,\n\nI want to upgrade to the ${plan.name} plan.`)
-  window.location.href = `mailto:support@shelfsnap.app?subject=${subject}&body=${body}`
+const SUPPORT_WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "919876543210"
+
+function whatsappHref(message: string) {
+  const phone = SUPPORT_WHATSAPP_NUMBER.replace(/\D/g, "") || "919876543210"
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
+}
+
+function contactForPlan(plan: BillingPlan, periodLabel: string, userEmail: string | null | undefined, storeName: string) {
+  const message = `Hi, I want to upgrade to ${plan.name} (${periodLabel}). My email: ${userEmail || "not available"}. Store: ${storeName}.`
+  window.location.href = whatsappHref(message)
 }
 
 const PLAN_CARD_THEMES: Record<BillingPlan["id"], {
@@ -67,9 +76,32 @@ const PLAN_CARD_THEMES: Record<BillingPlan["id"], {
 
 export default function BillingPage() {
   const [period, setPeriod] = useState<BillingPeriodKey>("monthly")
-  const { state, entitlements } = useLocalEntitlements()
+  const [switchingFree, setSwitchingFree] = useState(false)
+  const { state, entitlements, setPlan } = useLocalEntitlements()
+  const { access, refresh } = useAccountAccess()
   const activePeriod = BILLING_PERIODS.find((p) => p.key === period) ?? BILLING_PERIODS[0]
   const currentPlan = entitlements.plan
+  const storeName = getStoreProfile().name || "My Store"
+
+  async function switchToFree(confirmDowngrade: boolean) {
+    if (confirmDowngrade && !window.confirm("Downgrade to Free? Your paid-plan clean export access will end.")) return
+    setSwitchingFree(true)
+    try {
+      const response = await fetch("/api/account/switch-to-free", { method: "POST", cache: "no-store" })
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null) as { error?: string } | null
+        toast.error(payload?.error ?? "Could not switch to Free plan.")
+        return
+      }
+      setPlan("starter")
+      await refresh()
+      toast.success("Switched to Free plan.")
+    } catch {
+      toast.error("Could not switch to Free plan. Please try again.")
+    } finally {
+      setSwitchingFree(false)
+    }
+  }
 
   return (
     <div className="mx-auto max-w-6xl animate-fade-in">
@@ -116,6 +148,9 @@ export default function BillingPage() {
           const showStrikethrough = period !== "monthly" && plan.id !== "starter"
           const isFree = plan.id === "starter"
           const isCurrent = currentPlan === plan.id
+          const isTrialExpired = access?.status === "trial_expired"
+          const freeCta = isTrialExpired ? "Switch to Free Plan" : currentPlan !== "starter" ? "Downgrade to Free" : "Current plan"
+          const freeDisabled = switchingFree || (currentPlan === "starter" && !isTrialExpired)
           const isAnnualPro = plan.id === "pro" && period === "annual"
           const theme = PLAN_CARD_THEMES[plan.id]
           const ringClass = isAnnualPro
@@ -202,12 +237,18 @@ export default function BillingPage() {
 
                 <Button
                   type="button"
-                  disabled={isCurrent || plan.ctaDisabled}
+                  disabled={isFree ? freeDisabled : isCurrent || plan.ctaDisabled}
                   variant={isCurrent || isAnnualPro ? "default" : "outline"}
                   className={cn("w-full", !isCurrent && (isAnnualPro ? "bg-[#ED1648] text-white hover:bg-[#c9123d]" : theme.button))}
-                  onClick={() => contactForPlan(plan)}
+                  onClick={() => {
+                    if (isFree) {
+                      void switchToFree(currentPlan !== "starter")
+                      return
+                    }
+                    contactForPlan(plan, activePeriod.label, state.accountEmail, storeName)
+                  }}
                 >
-                  {isCurrent ? "Current plan" : plan.cta}
+                  {isFree ? (switchingFree ? "Switching..." : freeCta) : isCurrent ? "Current plan" : plan.cta}
                 </Button>
               </CardContent>
             </Card>

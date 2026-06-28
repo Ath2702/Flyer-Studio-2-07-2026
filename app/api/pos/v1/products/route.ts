@@ -4,7 +4,7 @@ import { imageBank } from "@/lib/sample-data"
 import { matchImageBank } from "@/lib/matching"
 import { withNoStore } from "@/lib/server/cache-control"
 import { withLogging } from "@/lib/server/logger"
-import { rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
+import { rateLimit, rateLimitResponse, requireAccountCapability } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 interface PosProduct {
@@ -69,6 +69,9 @@ async function authenticate() {
   const { data: userResult } = await supabase.auth.getUser()
   const user = userResult.user
   if (!user) return { error: "Not authenticated" as const, status: 401 as const }
+
+  const account = await requireAccountCapability(supabase, user.id, "canUseEditor")
+  if (!account.ok) return { error: account.access?.message ?? "Account access restricted", status: account.response.status }
 
   return { dev: false as const, supabase, userId: user.id, rateKey: user.id }
 }

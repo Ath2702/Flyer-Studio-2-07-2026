@@ -2,23 +2,18 @@ import { NextResponse } from "next/server"
 
 import { withNoStore } from "@/lib/server/cache-control"
 import { withLogging } from "@/lib/server/logger"
+import { requireAccountCapability, requireAuth } from "@/lib/server/request-guards"
 import { resolveCreditsForUser } from "@/lib/credits"
-import { getServerSupabase } from "@/lib/supabase/server"
 
 // User-owned credit/plan state — never cache.
 async function getCredits() {
-  const supabase = await getServerSupabase()
-  if (!supabase) {
-    return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
-  }
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
 
-  const { data: userResult } = await supabase.auth.getUser()
-  const user = userResult.user
-  if (!user) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
-  }
+  const account = await requireAccountCapability(auth.supabase, auth.user.id, "canPreview", auth.user.email)
+  if (!account.ok) return account.response
 
-  const state = await resolveCreditsForUser(supabase, user.id)
+  const state = await resolveCreditsForUser(auth.supabase, auth.user.id)
   if (!state) {
     return NextResponse.json({ error: "Store not found" }, { status: 404 })
   }

@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { consumeCredit } from "@/lib/credits"
+import { isUnlimitedDemoAccount } from "@/lib/billing/demo-account"
 import { MARATHI_CTA } from "@/lib/marathi-copy-bank"
 import { buildPaletteWrapper } from "@/lib/palette/wrapper"
 import { withNoStore } from "@/lib/server/cache-control"
 import { fetchWithTimeout } from "@/lib/server/fetch-timeout"
 import { withLogging } from "@/lib/server/logger"
-import { rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
+import { rateLimit, rateLimitResponse, requireAccountCapability } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 import { normalizeTemplatePalette } from "@/lib/template-palette"
 import type { Lang, TemplateCopyBlock } from "@/lib/types"
@@ -104,7 +105,7 @@ async function authenticate() {
   const user = userResult.user
   if (!user) return { error: "Not authenticated" as const, status: 401 as const }
 
-  return { dev: false as const, supabase, userId: user.id, rateKey: user.id }
+  return { dev: false as const, supabase, userId: user.id, userEmail: user.email ?? null, rateKey: user.id }
 }
 
 async function readPayload(request: Request) {
@@ -173,6 +174,11 @@ async function generateTemplate(req: NextRequest) {
   const ownership = await verifyStoreOwnership(auth, body.storeId?.trim())
   if (ownership) return NextResponse.json({ error: ownership.error }, { status: ownership.status })
 
+  if (!auth.dev) {
+    const account = await requireAccountCapability(auth.supabase, auth.userId, "canUseEditor", auth.userEmail)
+    if (!account.ok) return account.response
+  }
+
   const limited = await rateLimit("generate-template", auth.rateKey, { limit: 5, windowMs: 60_000 })
   if (limited.limited) return rateLimitResponse(limited)
 
@@ -192,7 +198,7 @@ async function generateTemplate(req: NextRequest) {
     )
   }
 
-  if (!auth.dev) {
+  if (!auth.dev && !isUnlimitedDemoAccount(auth.userEmail)) {
     const creditResult = await consumeCredit(auth.supabase, auth.userId)
     if (!creditResult.ok) {
       if (creditResult.reason === "not_found") {

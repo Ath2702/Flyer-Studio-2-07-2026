@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server"
 
+import { resolveAccountAccess, type AccountAccess } from "@/lib/server/account-gate"
 import { isDevPreview } from "@/lib/server/env-guard"
 import { getSupabaseAdmin } from "@/lib/supabase/admin"
+import { getServerSupabase } from "@/lib/supabase/server"
 
 export { isDevPreview }
 
@@ -16,6 +18,22 @@ const buckets = new Map<string, Bucket>()
 const RATE_LIMIT_RPC_TIMEOUT_MS = 180
 
 export type RateLimitResult = { limited: boolean; retryAfterSeconds: number }
+type ServerSupabase = NonNullable<Awaited<ReturnType<typeof getServerSupabase>>>
+type AuthUser = {
+  id: string
+  email?: string | null
+  user_metadata?: Record<string, unknown> | null
+}
+
+export type AuthGuardResult =
+  | { ok: true; supabase: ServerSupabase; user: AuthUser }
+  | { ok: false; response: NextResponse }
+
+export type StoreGuardResult<TStore extends { id: string } = { id: string }> =
+  | { ok: true; store: TStore }
+  | { ok: false; response: NextResponse }
+
+export type AccountCapability = "canUseEditor" | "canExport" | "canDownload" | "canPreview"
 
 function inMemoryRateLimit(
   namespace: string,
@@ -114,6 +132,78 @@ export function rateLimitResponse(result: RateLimitResult): NextResponse {
     { error: "Rate limit exceeded. Please slow down and try again." },
     { status: 429, headers: { "Retry-After": String(result.retryAfterSeconds) } }
   )
+}
+
+export async function requireAuth(): Promise<AuthGuardResult> {
+  const supabase = await getServerSupabase()
+  if (!supabase) {
+    return { ok: false, response: NextResponse.json({ error: "Supabase not configured" }, { status: 500 }) }
+  }
+
+  const { data: userResult } = await supabase.auth.getUser()
+  const user = userResult.user as AuthUser | null
+  if (!user) {
+    return { ok: false, response: NextResponse.json({ error: "Not authenticated" }, { status: 401 }) }
+  }
+
+  return { ok: true, supabase, user }
+}
+
+export async function requireStore<TStore extends { id: string } = { id: string }>(
+  supabase: ServerSupabase,
+  userId: string,
+  select = "id"
+): Promise<StoreGuardResult<TStore>> {
+  const { data: store, error } = await supabase
+    .from("stores")
+    .select(select)
+    .eq("owner_id", userId)
+    .maybeSingle()
+
+  if (error) {
+    return { ok: false, response: NextResponse.json({ error: error.message }, { status: 500 }) }
+  }
+  if (!store) {
+    return { ok: false, response: NextResponse.json({ error: "Store not found" }, { status: 404 }) }
+  }
+
+  return { ok: true, store: store as TStore }
+}
+
+function accountDeniedMessage(access: AccountAccess, capability: AccountCapability) {
+  if (access.message) return access.message
+  if (capability === "canExport" || capability === "canDownload") return "Please upgrade your plan to export flyers."
+  if (capability === "canPreview") return "Your account cannot preview flyers right now."
+  return "Please upgrade your plan to edit flyers."
+}
+
+export async function requireAccountCapability(
+  supabase: ServerSupabase,
+  userId: string,
+  capability: AccountCapability,
+  accountEmail?: string | null
+): Promise<{ ok: true; access: AccountAccess } | { ok: false; response: NextResponse; access: AccountAccess | null }> {
+  const access = await resolveAccountAccess(supabase, userId, { accountEmail })
+  if (!access) {
+    return {
+      ok: false,
+      access: null,
+      response: NextResponse.json({ error: "Store not found" }, { status: 404 }),
+    }
+  }
+
+  if (!access[capability]) {
+    return {
+      ok: false,
+      access,
+      response: NextResponse.json(
+        { error: accountDeniedMessage(access, capability), accountAccess: access },
+        { status: 403 }
+      ),
+    }
+  }
+
+  return { ok: true, access }
 }
 
 export type BodyReadResult<T> =

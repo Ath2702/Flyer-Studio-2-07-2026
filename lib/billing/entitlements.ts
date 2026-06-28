@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 
 import { AI_LAB_CREDITS_CHANGED_EVENT, getEditsRemaining, getGenerationsRemaining } from "@/lib/ai-lab/credits"
+import { isUnlimitedDemoAccount, normalizeAccountEmail } from "@/lib/billing/demo-account"
 
 export type PlanId = "starter" | "growth" | "pro"
 
@@ -53,10 +54,6 @@ function cleanCount(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
 }
 
-function normalizeEmail(value: unknown) {
-  return typeof value === "string" && value.trim() ? value.trim().toLowerCase() : null
-}
-
 function remaining(used: number, limit: number | "unlimited") {
   if (limit === "unlimited") return "unlimited"
   return Math.max(0, limit - used)
@@ -76,7 +73,7 @@ export function normalizeEntitlementState(value: Partial<EntitlementState> = {})
     watermarked_exports_used: cleanCount(value.watermarked_exports_used),
     watermarked_exports_limit: PLAN_LIMITS[plan].watermarked_exports_limit,
     flyersCount: value.flyersCount,
-    accountEmail: normalizeEmail(value.accountEmail),
+    accountEmail: normalizeAccountEmail(value.accountEmail),
   }
 }
 
@@ -85,6 +82,20 @@ export function getEntitlements(state: EntitlementState): Entitlements {
   const cleanRemaining = remaining(normalized.clean_exports_used, normalized.clean_exports_limit)
 
   if (normalized.plan === "starter") {
+    if (isUnlimitedDemoAccount(normalized.accountEmail)) {
+      return {
+        plan: "starter",
+        can_create_draft: true,
+        can_export_clean_png: true,
+        can_export_clean_pdf: true,
+        can_export_watermarked: true,
+        can_share_whatsapp: true,
+        watermark_required_on_preview: false,
+        watermark_required_on_export: false,
+        clean_exports_remaining: "unlimited",
+      }
+    }
+
     const count = state.flyersCount ?? 0
     const canCreate = count < 1
     const canExportWatermarked = underLimit(normalized.watermarked_exports_used, normalized.watermarked_exports_limit)
@@ -189,7 +200,7 @@ export function useLocalEntitlements() {
         const { getBrowserSupabase } = await import("@/lib/supabase/client")
         const supabase = getBrowserSupabase()
         const { data } = supabase ? await supabase.auth.getUser() : { data: { user: null } }
-        if (!cancelled) setAccountEmail(normalizeEmail(data.user?.email))
+        if (!cancelled) setAccountEmail(normalizeAccountEmail(data.user?.email))
       } catch {
         if (!cancelled) setAccountEmail(null)
       }

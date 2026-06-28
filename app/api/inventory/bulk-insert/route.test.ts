@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { matchImageBank } from "@/lib/matching"
 import { POST } from "@/app/api/inventory/bulk-insert/route"
+import { resolveAccountAccess } from "@/lib/server/account-gate"
 
 const supabaseMocks = vi.hoisted(() => ({
   getServerSupabase: vi.fn(),
@@ -10,6 +11,7 @@ const supabaseMocks = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/server", () => ({
   getServerSupabase: supabaseMocks.getServerSupabase,
 }))
+vi.mock("@/lib/server/account-gate", () => ({ resolveAccountAccess: vi.fn() }))
 
 vi.mock("@/lib/sample-data", () => ({
   imageBank: [{ id: "image-1", canonical_name: "tomato", display_name: "Tomato", image_url: "/tomato.png" }],
@@ -23,6 +25,17 @@ describe("inventory bulk-insert route", () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     supabaseMocks.getServerSupabase.mockReset()
+    vi.mocked(resolveAccountAccess).mockReset()
+    vi.mocked(resolveAccountAccess).mockResolvedValue({
+      status: "active",
+      canUseEditor: true,
+      canExport: true,
+      canDownload: true,
+      canPreview: true,
+      trialCreditsRemaining: 0,
+      trialDaysRemaining: 0,
+      lockoutCountdownDays: 0,
+    })
     vi.mocked(matchImageBank).mockReturnValue([{ name: "Tomato", sku: "TOM-1", image_url: "/tomato.png", score: 1 }])
   })
 

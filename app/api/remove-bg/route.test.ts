@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { createClient } from "@supabase/supabase-js"
 import { POST } from "@/app/api/remove-bg/route"
+import { resolveAccountAccess } from "@/lib/server/account-gate"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 vi.mock("@supabase/supabase-js", () => ({
@@ -10,6 +11,7 @@ vi.mock("@supabase/supabase-js", () => ({
 vi.mock("@/lib/supabase/server", () => ({
   getServerSupabase: vi.fn(),
 }))
+vi.mock("@/lib/server/account-gate", () => ({ resolveAccountAccess: vi.fn() }))
 
 describe("remove-bg route", () => {
   const originalRemoveBgKey = process.env.REMOVE_BG_API_KEY
@@ -18,6 +20,17 @@ describe("remove-bg route", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    vi.mocked(resolveAccountAccess).mockReset()
+    vi.mocked(resolveAccountAccess).mockResolvedValue({
+      status: "active",
+      canUseEditor: true,
+      canExport: true,
+      canDownload: true,
+      canPreview: true,
+      trialCreditsRemaining: 0,
+      trialDaysRemaining: 0,
+      lockoutCountdownDays: 0,
+    })
     process.env.REMOVE_BG_API_KEY = "remove-bg-key"
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co"
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key"

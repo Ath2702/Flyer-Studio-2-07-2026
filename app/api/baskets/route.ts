@@ -3,7 +3,7 @@ import { NextResponse } from "next/server"
 import { MAX_BASKETS_PER_STORE, MAX_ITEMS_PER_BASKET, type BasketItemInput } from "@/lib/baskets"
 import { withNoStore } from "@/lib/server/cache-control"
 import { withLogging } from "@/lib/server/logger"
-import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
+import { rateLimit, rateLimitResponse, readJsonWithLimit, requireAccountCapability } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 // A full basket is ~15 small items; this comfortably bounds a legitimate payload
@@ -24,7 +24,11 @@ async function getCurrentStore({ autoCreate = false }: { autoCreate?: boolean } 
     .eq("owner_id", user.id)
     .maybeSingle()
 
-  if (store) return { supabase, store, user }
+  if (store) {
+    const account = await requireAccountCapability(supabase, user.id, "canPreview")
+    if (!account.ok) return { error: account.access?.message ?? "Account access restricted", status: account.response.status }
+    return { supabase, store, user }
+  }
 
   if (!autoCreate) return { error: "Store not found" as const, status: 404 }
 
@@ -44,6 +48,8 @@ async function getCurrentStore({ autoCreate = false }: { autoCreate?: boolean } 
   if (createError || !created) {
     return { error: createError?.message ?? "Could not create store", status: 500 }
   }
+  const account = await requireAccountCapability(supabase, user.id, "canPreview")
+  if (!account.ok) return { error: account.access?.message ?? "Account access restricted", status: account.response.status }
   return { supabase, store: created, user }
 }
 

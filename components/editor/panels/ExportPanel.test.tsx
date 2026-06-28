@@ -46,6 +46,29 @@ describe("ExportPanel history integration", () => {
   beforeEach(() => {
     localStorage.clear()
     vi.clearAllMocks()
+    vi.unstubAllGlobals()
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes("/api/account/status")) {
+          return new Response(JSON.stringify({
+            status: "active",
+            canUseEditor: true,
+            canExport: true,
+            canDownload: true,
+            canPreview: true,
+            trialCreditsRemaining: 0,
+            trialDaysRemaining: 0,
+            lockoutCountdownDays: 0,
+          }), { status: 200 })
+        }
+        if (url.includes("/api/credits/use")) {
+          return new Response(JSON.stringify({ success: true, watermark: false }), { status: 200 })
+        }
+        return new Response(JSON.stringify({ error: "Unexpected test URL" }), { status: 404 })
+      })
+    )
     document.body.className = ""
     useEditorStore.getState().init("export-panel-flyer", JSON.parse(JSON.stringify(sampleTemplates[0].defaultZones)))
     exportMocks.recordFlyerExportMetadata.mockResolvedValue(true)
@@ -64,7 +87,7 @@ describe("ExportPanel history integration", () => {
     expect(document.body).not.toHaveClass("flyer-previewing")
 
     fireEvent.click(screen.getByTestId("export-whatsapp-png"))
-    expect(exportMocks.exportFlyerAsPng).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(exportMocks.exportFlyerAsPng).toHaveBeenCalledTimes(1))
 
     await act(async () => {
       pending.resolve(true)

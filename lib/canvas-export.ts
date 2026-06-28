@@ -21,7 +21,7 @@ import {
 import { getPaperDimensions } from "@/lib/flyer"
 import type { PaperSize } from "@/lib/types"
 
-type WatermarkMode = "auto" | "clean"
+type WatermarkMode = "auto" | "clean" | "server-clean" | "server-watermark"
 type ExportImageFormat = "png" | "jpg"
 export type ExportPreparingKind = ExportImageFormat | "pdf" | "share"
 
@@ -281,6 +281,9 @@ export async function warmExportImages(
 }
 
 function resolveExportUsage(format: ExportImageFormat, watermarkMode: WatermarkMode): ExportUsageResolution | null {
+  if (watermarkMode === "server-clean") return { usageKind: "clean", forceWatermark: false }
+  if (watermarkMode === "server-watermark") return { usageKind: "watermarked", forceWatermark: true }
+
   const entitlements = getEntitlements(readLocalEntitlementState())
   const canExportClean = format === "png" ? entitlements.can_export_clean_png : entitlements.can_export_clean_png
 
@@ -538,35 +541,43 @@ export async function exportFlyerImage({
   format,
   filename,
   pixelRatio = 3,
+  watermarkMode = "auto",
+  countUsage = true,
 }: {
   format: "png" | "jpg"
   filename: string
   pixelRatio?: number
+  watermarkMode?: WatermarkMode
+  countUsage?: boolean
 }) {
-  const dataUrl = await captureFlyerCanvas(format, pixelRatio, { preparingKind: format })
+  const dataUrl = await captureFlyerCanvas(format, pixelRatio, { preparingKind: format, watermarkMode, countUsage })
   if (!dataUrl) return false
   downloadDataUrl(dataUrl, filename)
   return true
 }
 
-export async function exportFlyerAsPng({ filename, pixelRatio = 3 }: { filename: string; pixelRatio?: number }) {
-  return exportFlyerImage({ format: "png", filename, pixelRatio })
+export async function exportFlyerAsPng({ filename, pixelRatio = 3, watermarkMode = "auto", countUsage = true }: { filename: string; pixelRatio?: number; watermarkMode?: WatermarkMode; countUsage?: boolean }) {
+  return exportFlyerImage({ format: "png", filename, pixelRatio, watermarkMode, countUsage })
 }
 
-export async function exportFlyerAsJpg({ filename, pixelRatio = 3 }: { filename: string; pixelRatio?: number }) {
-  return exportFlyerImage({ format: "jpg", filename, pixelRatio })
+export async function exportFlyerAsJpg({ filename, pixelRatio = 3, watermarkMode = "auto", countUsage = true }: { filename: string; pixelRatio?: number; watermarkMode?: WatermarkMode; countUsage?: boolean }) {
+  return exportFlyerImage({ format: "jpg", filename, pixelRatio, watermarkMode, countUsage })
 }
 
 export async function exportFlyerPdf({
   filename,
   paperSize,
   pixelRatio = 3,
+  watermarkMode = "auto",
+  countUsage = true,
 }: {
   filename: string
   paperSize: PaperSize
   pixelRatio?: number
+  watermarkMode?: WatermarkMode
+  countUsage?: boolean
 }) {
-  const dataUrl = await captureFlyerCanvas("png", pixelRatio, { preparingKind: "pdf" })
+  const dataUrl = await captureFlyerCanvas("png", pixelRatio, { preparingKind: "pdf", watermarkMode, countUsage })
   if (!dataUrl) return false
 
   try {
@@ -585,8 +596,8 @@ export async function exportFlyerPdf({
   }
 }
 
-export async function exportFlyerAsPdf({ filename, paperSize, pixelRatio = 3 }: { filename: string; paperSize: PaperSize; pixelRatio?: number }) {
-  return exportFlyerPdf({ filename, paperSize, pixelRatio })
+export async function exportFlyerAsPdf({ filename, paperSize, pixelRatio = 3, watermarkMode = "auto", countUsage = true }: { filename: string; paperSize: PaperSize; pixelRatio?: number; watermarkMode?: WatermarkMode; countUsage?: boolean }) {
+  return exportFlyerPdf({ filename, paperSize, pixelRatio, watermarkMode, countUsage })
 }
 
 function dataUrlToFile(dataUrl: string, filename: string) {
@@ -604,12 +615,16 @@ export async function shareFlyerToWhatsApp({
   filename,
   title,
   pixelRatio = 2,
+  watermarkMode = "auto",
+  countUsage = true,
 }: {
   filename: string
   title: string
   pixelRatio?: number
+  watermarkMode?: WatermarkMode
+  countUsage?: boolean
 }) {
-  const dataUrl = await captureFlyerCanvas("jpg", pixelRatio, { preparingKind: "share" })
+  const dataUrl = await captureFlyerCanvas("jpg", pixelRatio, { preparingKind: "share", watermarkMode, countUsage })
   if (!dataUrl) return null
 
   const file = dataUrlToFile(dataUrl, filename)

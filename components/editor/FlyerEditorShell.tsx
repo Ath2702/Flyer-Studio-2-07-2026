@@ -11,6 +11,7 @@ import { RightPanel } from "@/components/editor/RightPanel"
 import { StudioLoadingVisual } from "@/components/editor/StudioLoadingVisual"
 import { TopEditorBar } from "@/components/editor/TopEditorBar"
 import { aiLabBasketItemToProduct } from "@/lib/ai-lab/assemble-flyer"
+import { useAccountAccess } from "@/lib/billing/account-access"
 import { readAILabStudioHandoff, type AILabStudioPayload } from "@/lib/ai-lab/studio-handoff"
 import { loadFlyerFromSupabase, looksLikeFlyerUuid } from "@/lib/flyer-db"
 import { getInventoryProducts } from "@/lib/inventory-store"
@@ -285,6 +286,7 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
   const setProducts = useEditorStore((state) => state.setProducts)
   const setProductStates = useEditorStore((state) => state.setProductStates)
   const updateZones = useEditorStore((state) => state.updateZones)
+  const { access } = useAccountAccess()
 
   useEffect(() => {
     const shouldLogLoad = process.env.NODE_ENV === "development"
@@ -417,7 +419,7 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
   }
 
   return (
-    <div data-testid="studio-shell" className="flex h-[calc(100dvh-64px)] min-h-0 flex-col bg-muted/40 md:h-dvh">
+    <div data-testid="studio-shell" className="relative flex h-[calc(100dvh-64px)] min-h-0 flex-col bg-muted/40 md:h-dvh">
       <HeroPaletteAutoSync flyerId={flyerId} />
       <TopEditorBar title={title} onTitleChange={setTitle} />
       {externalUpdateAvailable ? (
@@ -454,6 +456,19 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
         <RightPanel className="hidden lg:block" />
         <LeftSidebar variant="bar" className="lg:hidden" />
       </div>
+      {access && !access.canUseEditor ? (
+        <div className="absolute inset-0 z-50 grid place-items-center bg-background/85 px-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-lg border bg-background p-5 text-center shadow-xl">
+            <h2 className="text-xl font-black">Please upgrade your plan to edit flyers</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {access.message ?? "Your current account access does not include editor access."}
+            </p>
+            <a href="/billing" className="mt-4 inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90">
+              View plans
+            </a>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

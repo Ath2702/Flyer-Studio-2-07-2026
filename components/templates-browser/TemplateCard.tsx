@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { resolveHeroFallbackUrl, supabaseSlugHeroUrl } from "@/lib/template-assets"
 import { BROKEN_TEMPLATE_IMAGE_URLS_KEY, getCustomerCardImageCandidates } from "@/lib/sample-templates"
 import type { TemplateDefinition } from "@/lib/types"
+import { fetchAccountAccess } from "@/lib/billing/account-access"
 import { useLocalEntitlements } from "@/lib/billing/entitlements"
 import { toast } from "sonner"
 
@@ -121,16 +122,37 @@ export function TemplateCard({
   async function handleOpen(event: MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
     event.preventDefault()
+    setPending(true)
 
-    if (!entitlements.can_create_draft) {
-      toast.error(entitlements.draft_limit_message || "You have used your 1 flyer template credit for this month. Please upgrade to customize more.")
+    const accountAccess = await fetchAccountAccess().catch(() => null)
+    if (accountAccess && !accountAccess.canUseEditor) {
+      toast.error(accountAccess.message || "Please upgrade your plan to edit flyers.")
+      setPending(false)
       return
+    }
+
+    if ((!accountAccess || accountAccess.status === "free") && !entitlements.can_create_draft) {
+      toast.error(entitlements.draft_limit_message || "You have used your 1 flyer template credit for this month. Please upgrade to customize more.")
+      setPending(false)
+      return
+    }
+
+    if (accountAccess?.status === "trial") {
+      const trialResponse = await fetch("/api/trial/use-credit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ templateSlug: template.slug }),
+      })
+      if (!trialResponse.ok) {
+        const payload = await trialResponse.json().catch(() => null) as { error?: string } | null
+        toast.error(payload?.error ?? "Trial credits used up. Upgrade to continue.")
+        setPending(false)
+        return
+      }
     }
 
     // Snapshot the templates browse view (scroll + filters) so returning restores it.
     onBeforeNavigate?.()
-
-    setPending(true)
     const controller = new AbortController()
     const timeoutId = window.setTimeout(() => controller.abort(), 5000)
     try {

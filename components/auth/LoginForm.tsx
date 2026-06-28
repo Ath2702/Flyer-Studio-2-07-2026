@@ -46,6 +46,17 @@ async function waitForSupabaseAuthCookie() {
   }
 }
 
+function getSignupSource() {
+  if (typeof window === "undefined") return "direct";
+  const source = new URLSearchParams(window.location.search).get("source");
+  return source === "social" || source === "onsite" ? source : "direct";
+}
+
+function authCallbackUrl(next = "/templates") {
+  const params = new URLSearchParams({ next, source: getSignupSource() });
+  return `${window.location.origin}/auth/callback?${params.toString()}`;
+}
+
 export function LoginForm() {
   const [hydrated, setHydrated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -116,15 +127,31 @@ export function LoginForm() {
       return;
     }
 
-    const { error: signInError } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
+    try {
+      const { data, error: signInError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: authCallbackUrl(),
+        },
+      });
 
-    if (signInError) {
-      setError(signInError.message);
+      if (signInError) {
+        console.error("[Auth] Google sign-in failed to start", signInError);
+        setError(signInError.message);
+        setSubmitting(false);
+        setLoadingOverlay(false);
+        return;
+      }
+
+      if (!data?.url) {
+        console.error("[Auth] Google sign-in did not return a redirect URL.");
+        setError("Google sign-in could not start. Check Supabase Google provider settings and try again.");
+        setSubmitting(false);
+        setLoadingOverlay(false);
+      }
+    } catch (oauthError) {
+      console.error("[Auth] Google sign-in redirect failed", oauthError);
+      setError("Google sign-in could not open. Please allow redirects/popups and try again.");
       setSubmitting(false);
       setLoadingOverlay(false);
     }

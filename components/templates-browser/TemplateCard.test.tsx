@@ -6,6 +6,16 @@ import { TemplateCard } from "@/components/templates-browser/TemplateCard"
 import { sampleTemplates } from "@/lib/sample-templates"
 
 const push = vi.fn()
+const activeAccount = {
+  status: "active",
+  canUseEditor: true,
+  canExport: true,
+  canDownload: true,
+  canPreview: true,
+  trialCreditsRemaining: 0,
+  trialDaysRemaining: 0,
+  lockoutCountdownDays: 0,
+}
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
@@ -170,6 +180,9 @@ describe("TemplateCard", () => {
   })
 
   it("shows a branded loading visual immediately when opening a template", () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => activeAccount })
+      .mockResolvedValueOnce({ ok: false }))
     render(createElement(TemplateCard, { template: sampleTemplates[0] }))
 
     fireEvent.click(screen.getByTestId("template-card"))
@@ -180,10 +193,9 @@ describe("TemplateCard", () => {
   })
 
   it("creates a real flyer row before routing a primary template card click", async () => {
-    const fetchMock = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ flyerId: "11111111-1111-4111-8111-111111111111" }),
-    }))
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => activeAccount })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ flyerId: "11111111-1111-4111-8111-111111111111" }) })
     vi.stubGlobal("fetch", fetchMock)
     render(createElement(TemplateCard, { template: sampleTemplates[0] }))
 
@@ -193,15 +205,19 @@ describe("TemplateCard", () => {
 
     fireEvent.click(card)
 
-    expect(fetchMock).toHaveBeenCalledWith("/api/flyers/create", expect.objectContaining({
-      method: "POST",
-      body: JSON.stringify({ templateSlug: sampleTemplates[0].slug, title: sampleTemplates[0].name }),
-    }))
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith("/api/flyers/create", expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ templateSlug: sampleTemplates[0].slug, title: sampleTemplates[0].name }),
+      }))
+    )
     await waitFor(() => expect(push).toHaveBeenCalledWith("/studio/11111111-1111-4111-8111-111111111111"))
   })
 
   it("falls back to the template slug when creating a flyer row is unavailable", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false })))
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => activeAccount })
+      .mockResolvedValueOnce({ ok: false }))
     render(createElement(TemplateCard, { template: sampleTemplates[0] }))
 
     fireEvent.click(screen.getByTestId("template-card"))
@@ -224,9 +240,9 @@ describe("TemplateCard", () => {
   })
 
   it("does not skip fallback routing if the create request throws", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => {
-      throw new Error("offline")
-    }))
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => activeAccount })
+      .mockRejectedValueOnce(new Error("offline")))
     render(createElement(TemplateCard, { template: sampleTemplates[0] }))
 
     fireEvent.click(screen.getByTestId("template-card"))

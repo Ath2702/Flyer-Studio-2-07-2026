@@ -4,8 +4,7 @@ import { createDemoFlyer } from "@/lib/sample-data"
 import { getTemplateBySlug } from "@/lib/sample-templates"
 import { withNoStore } from "@/lib/server/cache-control"
 import { withLogging } from "@/lib/server/logger"
-import { rateLimit, rateLimitResponse, readJsonWithLimit } from "@/lib/server/request-guards"
-import { getServerSupabase } from "@/lib/supabase/server"
+import { rateLimit, rateLimitResponse, readJsonWithLimit, requireAccountCapability, requireAuth } from "@/lib/server/request-guards"
 
 const MAX_CREATE_BODY_CHARS = 8 * 1024
 
@@ -16,16 +15,12 @@ interface CreateFlyerBody {
 
 // User-owned flyer creation — never cache.
 async function createFlyer(request: Request) {
-  const supabase = await getServerSupabase()
-  if (!supabase) {
-    return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
-  }
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase, user } = auth
 
-  const { data: userResult } = await supabase.auth.getUser()
-  const user = userResult.user
-  if (!user) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
-  }
+  const account = await requireAccountCapability(supabase, user.id, "canUseEditor", user.email)
+  if (!account.ok) return account.response
 
   const limited = await rateLimit("flyers-create", user.id, { limit: 20, windowMs: 60_000 })
   if (limited.limited) return rateLimitResponse(limited)

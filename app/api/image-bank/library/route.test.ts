@@ -1,15 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { GET } from "@/app/api/image-bank/library/route"
+import { resolveAccountAccess } from "@/lib/server/account-gate"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 vi.mock("@/lib/supabase/server", () => ({
   getServerSupabase: vi.fn(),
 }))
+vi.mock("@/lib/server/account-gate", () => ({ resolveAccountAccess: vi.fn() }))
 
 describe("image-bank library route", () => {
   beforeEach(() => {
     vi.mocked(getServerSupabase).mockReset()
+    vi.mocked(resolveAccountAccess).mockReset()
+    vi.mocked(resolveAccountAccess).mockResolvedValue({
+      status: "active",
+      canUseEditor: true,
+      canExport: true,
+      canDownload: true,
+      canPreview: true,
+      trialCreditsRemaining: 0,
+      trialDaysRemaining: 0,
+      lockoutCountdownDays: 0,
+    })
   })
 
   it("returns thumb_url for display-only library thumbnails while staying no-store", async () => {

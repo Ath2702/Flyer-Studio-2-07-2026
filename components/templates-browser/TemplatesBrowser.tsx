@@ -16,6 +16,7 @@ import { isStoreProfileComplete } from "@/lib/is-store-profile-complete"
 import { AI_TEMPLATES_KEY, getTemplates, getTemplateVisibilityDiagnostics, type TemplateLanguageFilter } from "@/lib/sample-templates"
 import { fetchSupabaseTemplates } from "@/lib/supabase-templates"
 import { loadTemplatesViewState, saveTemplatesViewState } from "@/lib/templates-scroll"
+import { fetchAccountAccess } from "@/lib/billing/account-access"
 import { useStoreProfile } from "@/lib/store-profile"
 import { PRODUCT_CATEGORIES, QUICK_TEMPLATE_FILTERS } from "@/lib/template-taxonomy"
 
@@ -38,7 +39,7 @@ const PRODUCT_FILTERS = PRODUCT_CATEGORIES.filter((category) => category.value !
   value: category.value,
   label: category.shortLabel,
 }))
-const TEMPLATE_BATCH_SIZE = 8
+const TEMPLATE_BATCH_SIZE = 20
 
 function normalizeTab(value: string | null): TemplatesTab {
   if (value === "flyers") return "flyers"
@@ -162,17 +163,17 @@ export function TemplatesBrowser() {
   // Saved browse view (scroll + filters) from the last time the user opened a
   // template. Read once on mount so a return visit restores the previous state;
   // a direct, fresh visit has no saved state and starts at the top with defaults.
-  const savedViewRef = useRef(typeof window === "undefined" ? null : loadTemplatesViewState())
-  const saved = savedViewRef.current
-  const [query, setQuery] = useState(saved?.query ?? "")
-  const [campaignType, setCampaignType] = useState<string | null>(saved?.campaignType ?? null)
-  const [productCategory, setProductCategory] = useState<string | null>(saved?.productCategory ?? null)
-  const [quickFilter, setQuickFilter] = useState<string | null>(saved?.quickFilter ?? null)
-  const [languageFilter, setLanguageFilter] = useState<TemplateLanguageFilter>((saved?.languageFilter as TemplateLanguageFilter) ?? "en")
-  const [visibleCount, setVisibleCount] = useState(
-    saved?.visibleCount ?? ((saved?.scrollY ?? 0) > 0 ? Number.MAX_SAFE_INTEGER : TEMPLATE_BATCH_SIZE)
-  )
+  const savedViewRef = useRef<ReturnType<typeof loadTemplatesViewState> | null>(null)
+  const [query, setQuery] = useState("")
+  const [campaignType, setCampaignType] = useState<string | null>(null)
+  const [productCategory, setProductCategory] = useState<string | null>(null)
+  const [quickFilter, setQuickFilter] = useState<string | null>(null)
+  const [languageFilter, setLanguageFilter] = useState<TemplateLanguageFilter>("en")
+  const [visibleCount, setVisibleCount] = useState(TEMPLATE_BATCH_SIZE)
   const didMountVisibleReset = useRef(false)
+  // Prevents the filter-change effect from resetting visibleCount during the
+  // one-time saved-state restore that happens right after mount.
+  const restoredFromSavedRef = useRef(false)
   // Bumped on AI-template / storage events so the memoized list re-reads localStorage.
   const [refreshKey, setRefreshKey] = useState(0)
   // `hydrated` stays false through the server render AND the first client render, so both
@@ -184,10 +185,28 @@ export function TemplatesBrowser() {
   useEffect(() => {
     const refreshTemplates = () => setRefreshKey((key) => key + 1)
 
+    // Restore saved browse state (scroll position, filters, visible count).
+    // Done here — not in useState — so server and client start from the same
+    // defaults and avoid a hydration mismatch in the rendered <a> count.
+    const saved = loadTemplatesViewState()
+    savedViewRef.current = saved
+    if (saved) {
+      restoredFromSavedRef.current = true
+      if (saved.query) setQuery(saved.query)
+      if (saved.campaignType) setCampaignType(saved.campaignType)
+      if (saved.productCategory) setProductCategory(saved.productCategory)
+      if (saved.quickFilter) setQuickFilter(saved.quickFilter)
+      if (saved.languageFilter) setLanguageFilter(saved.languageFilter as TemplateLanguageFilter)
+      const savedCount = saved.visibleCount ?? ((saved.scrollY ?? 0) > 0 ? Number.MAX_SAFE_INTEGER : TEMPLATE_BATCH_SIZE)
+      if (savedCount !== TEMPLATE_BATCH_SIZE) setVisibleCount(savedCount)
+    }
+
     setHydrated(true)
     // Supabase templates are the source of truth when available; fetchSupabaseTemplates
     // caches them and fires "templates-changed", which re-reads the list.
     void fetchSupabaseTemplates()
+    // Pre-warm the account-access cache so clicking a template card is instant.
+    void fetchAccountAccess().catch(() => null)
 
     window.addEventListener("templates-changed", refreshTemplates)
     window.addEventListener("storage", refreshTemplates)
@@ -215,6 +234,10 @@ export function TemplatesBrowser() {
       didMountVisibleReset.current = true
       return
     }
+    if (restoredFromSavedRef.current) {
+      restoredFromSavedRef.current = false
+      return
+    }
     setVisibleCount(TEMPLATE_BATCH_SIZE)
   }, [campaignType, productCategory, quickFilter, languageFilter, query])
 
@@ -238,7 +261,7 @@ export function TemplatesBrowser() {
         if (!entry?.isIntersecting) return
         setVisibleCount((count) => Math.min(filtered.length, count + TEMPLATE_BATCH_SIZE))
       },
-      { rootMargin: "480px 0px" }
+      { rootMargin: "1600px 0px" }
     )
 
     observer.observe(node)
@@ -263,11 +286,12 @@ export function TemplatesBrowser() {
   // painted. Direct visits with no saved state are untouched and start at the top.
   const didRestoreScroll = useRef(false)
   useEffect(() => {
-    if (didRestoreScroll.current || !saved || (saved.scrollY ?? 0) <= 0 || !hydrated) return
+    const savedView = savedViewRef.current
+    if (didRestoreScroll.current || !savedView || (savedView.scrollY ?? 0) <= 0 || !hydrated) return
     let raf2 = 0
     const raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => {
-        window.scrollTo(0, saved.scrollY)
+        window.scrollTo(0, savedView.scrollY)
         didRestoreScroll.current = true
       })
     })
@@ -275,7 +299,7 @@ export function TemplatesBrowser() {
       cancelAnimationFrame(raf1)
       cancelAnimationFrame(raf2)
     }
-  }, [saved, hydrated, filtered.length])
+  }, [hydrated, filtered.length])
 
   const diagnostics = useMemo(() => {
     return getTemplateVisibilityDiagnostics({

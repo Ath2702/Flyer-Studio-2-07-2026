@@ -27,7 +27,7 @@ async function matchImages(request: Request) {
     if (!supabase) return NextResponse.json({ error: "Supabase not configured" }, { status: 500 })
     const { data: userResult } = await supabase.auth.getUser()
     if (!userResult.user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
-    const account = await requireAccountCapability(supabase, userResult.user.id, "canPreview")
+    const account = await requireAccountCapability(supabase, userResult.user.id, "canPreview", userResult.user.email)
     if (!account.ok) return account.response
     rateKey = userResult.user.id
   }

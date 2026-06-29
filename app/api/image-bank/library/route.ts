@@ -85,7 +85,7 @@ async function getUserImageLibrary(request: Request) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
   }
 
-  const account = await requireAccountCapability(supabase, user.id, "canPreview")
+  const account = await requireAccountCapability(supabase, user.id, "canPreview", user.email)
   if (!account.ok) return account.response
 
   const limit429 = await rateLimit("image-bank-library", user.id || getClientIp(request), { limit: 60, windowMs: 60_000 })

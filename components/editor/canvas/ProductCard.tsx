@@ -165,13 +165,14 @@ function ProductCardComponent({
     const [top, ...rest] = offerBadgeLabel.split(" ")
     return { top, bottom: rest.join(" ") }
   })()
-  // Offer badges default to purple (SAVE, % OFF and BOGO alike) unless the user
-  // picked a non-default colour. SAVE_BADGE_DEFAULT (green) is kept only as the
-  // "untouched" sentinel so a user's explicit colour is still honoured.
+  // SAVE defaults to green; other untouched offer badges default to purple.
+  // Any non-default user-picked colour still wins.
   const offerBadgeBg =
     discountBadgeBg && discountBadgeBg !== SAVE_BADGE_DEFAULT
       ? discountBadgeBg
-      : PERCENT_BADGE_DEFAULT
+      : offerBadgeType === "save"
+        ? SAVE_BADGE_DEFAULT
+        : PERCENT_BADGE_DEFAULT
   // Mixed layouts (mosaic/hero) scale a card's price/name/badge by its size bucket
   // so larger cells read as bigger feature cards and small cells stay compact.
   const variant = VARIANT_SCALE[sizeVariant] ?? VARIANT_SCALE.medium
@@ -180,13 +181,11 @@ function ProductCardComponent({
   const badgeScale = (1 + offerBadgeSize / 100) * variant.badge
   const nameFontSize = Math.max(10, 12 * (1 + productNameFontSize / 100) * variant.name)
   const effectiveImageScale = Number.isFinite(imageScale) && imageScale > 0 ? imageScale : 1
-  // Pan the product image with object-position (not translate): with object-contain
-  // this slides the image within the card and never clips it down to nothing, so
-  // moving it "down" stays visible instead of being cropped by the overflow box.
-  // Zoom stays on transform: scale. Offsets are percentages (0 = centred).
   const clampOffset = (value: number) => Math.min(50, Math.max(-50, Number.isFinite(value) ? value : 0))
-  const imageObjectPosition = `${50 + clampOffset(imageOffsetX)}% ${50 + clampOffset(imageOffsetY)}%`
-  const imageTransform = `scale(${effectiveImageScale})`
+  const imageOffsetXPct = clampOffset(imageOffsetX)
+  const imageOffsetYPct = clampOffset(imageOffsetY)
+  const imageObjectPosition = "center"
+  const imageTransform = `translate(${imageOffsetXPct}%, ${imageOffsetYPct}%) scale(${effectiveImageScale})`
   const compact = resolvedStyle === "minimal"
   const isModernChevron = resolvedStyle === "modern_chevron"
   const cardBg = cardTransparent ? "transparent" : cardBackground

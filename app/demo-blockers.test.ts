@@ -8,11 +8,13 @@ function source(...segments: string[]) {
 }
 
 describe("demo blocker source guardrails", () => {
-  it("defaults the app shell route to templates", () => {
-    const path = join(process.cwd(), "app", "(app)", "page.tsx")
+  it("keeps the public landing page as the only root route", () => {
+    const appShellRootPath = join(process.cwd(), "app", "(app)", "page.tsx")
+    const publicRoot = source("app", "page.tsx")
 
-    expect(existsSync(path)).toBe(true)
-    expect(readFileSync(path, "utf8")).toContain('redirect("/templates")')
+    expect(existsSync(appShellRootPath)).toBe(false)
+    expect(publicRoot).toContain("APP_BRAND.name")
+    expect(publicRoot).toContain("Open templates")
   })
 
   it("keeps the edit product dialog as a wide portaled modal layout", () => {
@@ -47,5 +49,25 @@ describe("demo blocker source guardrails", () => {
     expect(text).toContain("overflow-hidden")
     expect(text).toContain("Settings")
     expect(text).toContain("SheetContent")
+  })
+
+  it("passes the authenticated email into account capability checks so the demo account stays unlimited", () => {
+    const guardedFiles = [
+      ["app", "api", "baskets", "route.ts"],
+      ["app", "api", "baskets", "[id]", "route.ts"],
+      ["app", "api", "baskets", "[id]", "items", "route.ts"],
+      ["app", "api", "image-bank", "library", "route.ts"],
+      ["app", "api", "inventory", "bulk-insert", "route.ts"],
+      ["app", "api", "match-images", "route.ts"],
+      ["app", "api", "pos", "v1", "products", "route.ts"],
+      ["app", "api", "remove-bg", "route.ts"],
+    ]
+
+    for (const segments of guardedFiles) {
+      const text = source(...segments)
+      expect(text, segments.join("/")).not.toMatch(
+        /requireAccountCapability\(\s*[^,\n]+,\s*[^,\n]+,\s*["'][^"']+["']\s*\)/
+      )
+    }
   })
 })

@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
-import { ImagePlus, Loader2, RefreshCw, Upload } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { ImagePlus, Loader2, RefreshCw } from "lucide-react"
 import dynamic from "next/dynamic"
 
 import { ProductCard } from "@/components/editor/canvas/ProductCard"
@@ -168,8 +168,6 @@ export function EditProductModal({
   const [replaceLookupOpen, setReplaceLookupOpen] = useState(false)
   const [isRemovingBg, setIsRemovingBg] = useState(false)
   const [bgProgress, setBgProgress] = useState<number | null>(null)
-  const [isProcessingUpload, setIsProcessingUpload] = useState(false)
-  const uploadInputRef = useRef<HTMLInputElement>(null)
   const { access } = useAccountAccess()
 
   const initialDraft = useMemo(() => {
@@ -293,21 +291,6 @@ export function EditProductModal({
   function cancelAndClose() {
     setDraft(initialDraft)
     onOpenChange(false)
-  }
-
-  async function handleUpload(files: FileList | null) {
-    const file = files?.[0]
-    if (!file || !file.type.startsWith("image/")) return
-    
-    setIsProcessingUpload(true)
-    try {
-      const dataUrl = await saveLocalImage(file, "editor-upload", false)
-      commitImage((current) => applyProductImageOverride(current, dataUrl))
-    } catch {
-      toast.error("Failed to upload image")
-    } finally {
-      setIsProcessingUpload(false)
-    }
   }
 
   async function handleRemoveBackground() {
@@ -447,25 +430,24 @@ export function EditProductModal({
               </div>
 
               <div className="grid gap-2 sm:grid-cols-2">
-                <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => setLookupOpen(true)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="flex-1 border-[#EAB308] text-[#FACC15] hover:border-[#FACC15] hover:bg-[#EAB308]/10 hover:text-[#FDE68A]"
+                  onClick={() => setLookupOpen(true)}
+                >
                   <ImagePlus /> Change Image
                 </Button>
-                <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => setReplaceLookupOpen(true)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="flex-1 border-[#22C55E] text-[#86EFAC] hover:border-[#4ADE80] hover:bg-[#22C55E]/10 hover:text-[#BBF7D0]"
+                  onClick={() => setReplaceLookupOpen(true)}
+                >
                   <RefreshCw /> Replace Product
                 </Button>
-                <Button type="button" variant="outline" size="sm" className="flex-1 sm:col-span-2" onClick={() => uploadInputRef.current?.click()} disabled={isProcessingUpload}>
-                  <Upload /> Upload
-                </Button>
-                <input
-                  ref={uploadInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(event) => {
-                    void handleUpload(event.target.files)
-                    event.target.value = ""
-                  }}
-                />
               </div>
               {(activeDraft.override?.custom_image_url || activeDraft.custom_image_url) ? (
                 <Button 
@@ -714,9 +696,8 @@ export function EditProductModal({
                 </Button>
               </Section>
 
-              <details className="rounded-lg border bg-background p-3.5">
-                <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide">Advanced — Image position</summary>
-                <div className="mt-3 grid gap-2.5">
+              <Section title="Edit Image Position">
+                <div className="grid gap-2.5">
                   <LabeledSlider
                     label="Image X offset"
                     min={-50}
@@ -734,7 +715,7 @@ export function EditProductModal({
                     onChange={(image_offset_y) => commit((current) => ({ ...current, image_offset_y }))}
                   />
                 </div>
-              </details>
+              </Section>
 
               <Section title="Danger Zone" tone="danger">
                 <div className="flex flex-wrap gap-2">

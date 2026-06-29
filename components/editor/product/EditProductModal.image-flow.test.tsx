@@ -234,6 +234,49 @@ describe("EditProductModal image flow", () => {
     expect(screen.getByRole("switch", { name: "Transparent card" })).toHaveTextContent("OFF")
   })
 
+  it("color-codes the image action buttons with yellow and green outlines", () => {
+    render(
+      <EditProductModal
+        open
+        product={product}
+        state={makeDefaultProductState(product.id, 0)}
+        productGrid={productGrid}
+        pricingSettings={undefined}
+        language="en"
+        onOpenChange={() => undefined}
+        onChange={() => undefined}
+        onRemove={() => undefined}
+      />
+    )
+
+    expect(screen.getByRole("button", { name: "Change Image" })).toHaveClass("border-[#EAB308]")
+    expect(screen.getByRole("button", { name: "Replace Product" })).toHaveClass("border-[#22C55E]")
+  })
+
+  it("keeps image swap actions focused and shows image position controls open by default", () => {
+    render(
+      <EditProductModal
+        open
+        product={product}
+        state={makeDefaultProductState(product.id, 0)}
+        productGrid={productGrid}
+        pricingSettings={undefined}
+        language="en"
+        onOpenChange={() => undefined}
+        onChange={() => undefined}
+        onRemove={() => undefined}
+      />
+    )
+
+    expect(screen.getByRole("button", { name: "Change Image" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Replace Product" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull()
+    expect(screen.queryByText(/advanced/i)).toBeNull()
+    expect(screen.getByText("Edit Image Position")).toBeInTheDocument()
+    expect(screen.getByText("Image X offset")).toBeInTheDocument()
+    expect(screen.getByText("Image Y offset")).toBeInTheDocument()
+  })
+
   it("coalesces live card background previews and stores the final color on save", () => {
     const flushAnimationFrame = mockAnimationFrame()
     const onChange = vi.fn()

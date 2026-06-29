@@ -15,6 +15,11 @@ const nextConfig = {
       { protocol: "https", hostname: "images.unsplash.com" },
       { protocol: "https", hostname: "ktlosjkidtwypppohiuf.supabase.co" },
     ],
+    // Template cards render around 280-320px; tight imageSizes lets Next/Image
+    // serve a small variant instead of rounding up to 640w/1080w.
+    imageSizes: [16, 32, 64, 96, 128, 200, 256, 320, 384],
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 60 * 60 * 24 * 30,
   },
   allowedDevOrigins: [
     "localhost:3010",

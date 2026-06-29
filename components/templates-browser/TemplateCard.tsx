@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { resolveHeroFallbackUrl, supabaseSlugHeroUrl } from "@/lib/template-assets"
 import { BROKEN_TEMPLATE_IMAGE_URLS_KEY, getCustomerCardImageCandidates } from "@/lib/sample-templates"
+import { localThumbnailPath, templateBlurDataUrl } from "@/lib/template-thumbs"
 import type { TemplateDefinition } from "@/lib/types"
 import { fetchAccountAccess } from "@/lib/billing/account-access"
 import { useLocalEntitlements } from "@/lib/billing/entitlements"
@@ -55,19 +56,25 @@ export function TemplateCard({
   const heroFallbackUrl = resolveHeroFallbackUrl(template.hero_source)
   // Convention URL: header-images/<slug>.png lets a hero be swapped by upload only.
   const slugHeroUrl = template.is_supabase ? supabaseSlugHeroUrl(template.slug) : null
+  // Pre-baked 400×225 WebP thumbnail (~20 KB) from scripts/build-template-thumbnails.mjs.
+  // This is the fast path: 1 MB of thumbnails covers all templates instead of 100 MB
+  // of full-size PNGs. The full hero stays as a fallback in the candidate chain.
+  const thumbnailUrl = useMemo(() => localThumbnailPath(template.slug, template.language), [template.slug, template.language])
+  const blurDataURL = useMemo(() => templateBlurDataUrl(template.slug, template.language), [template.slug, template.language])
   // Marathi cards fall back to the English hero so a missing Marathi image isn't blank.
   // Local PNG fallback only when this template actually has a local hero asset.
 
   // Ordered, de-duplicated image sources. If all fail the card hides itself, so the
-  // customer never sees a blank/broken card (DB url -> slug url -> local -> pollinations).
+  // customer never sees a blank/broken card (thumb -> DB url -> slug url -> local -> pollinations).
   const candidates = useMemo(
     () =>
       [
+        thumbnailUrl,
         ...getCustomerCardImageCandidates(template),
         slugHeroUrl,
         heroFallbackUrl,
       ].filter((url, index, all): url is string => Boolean(url) && all.indexOf(url) === index),
-    [heroFallbackUrl, slugHeroUrl, template]
+    [heroFallbackUrl, slugHeroUrl, template, thumbnailUrl]
   )
 
   const currentSrc = candidates[srcIndex] ?? candidates[0]
@@ -95,7 +102,7 @@ export function TemplateCard({
         setShouldLoadImage(true)
         observer.disconnect()
       },
-      { rootMargin: "80px 0px" }
+      { rootMargin: "400px 0px" }
     )
     observer.observe(node)
     return () => observer.disconnect()
@@ -202,10 +209,18 @@ export function TemplateCard({
                   src={thumbnailSrc}
                   alt={template.name}
                   fill
-                  sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 100vw"
+                  // Card render width is ~280-320px. Telling Next/Image the truth
+                  // means it picks a 320w variant instead of 640w/1080w — the
+                  // single biggest win on a 100 MB hero folder.
+                  sizes="(min-width: 1536px) 280px, (min-width: 1280px) 320px, (min-width: 640px) 50vw, 100vw"
+                  quality={68}
                   priority={priority}
                   loading={priority ? "eager" : "lazy"}
+                  fetchPriority={priority ? "high" : "low"}
                   decoding="async"
+                  {...(blurDataURL && thumbnailSrc === thumbnailUrl
+                    ? ({ placeholder: "blur", blurDataURL } as const)
+                    : {})}
                   className={cn(
                     "object-cover transition-all duration-500 group-hover:scale-[1.03]",
                     loaded ? "opacity-100" : "opacity-0"

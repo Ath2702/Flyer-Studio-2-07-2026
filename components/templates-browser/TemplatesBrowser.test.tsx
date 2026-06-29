@@ -108,7 +108,7 @@ describe("TemplatesBrowser", () => {
     render(<TemplatesBrowser />)
 
     await waitFor(() => {
-      expect(screen.getAllByTestId("template-card")).toHaveLength(8)
+      expect(screen.getAllByTestId("template-card")).toHaveLength(20)
     })
     expect(screen.queryByText("End of Templates")).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Load more templates" })).toBeNull()
@@ -116,13 +116,13 @@ describe("TemplatesBrowser", () => {
     triggerIntersection()
 
     await waitFor(() => {
-      expect(screen.getAllByTestId("template-card").length).toBeGreaterThan(8)
+      expect(screen.getAllByTestId("template-card").length).toBeGreaterThan(20)
     })
 
     fireEvent.change(screen.getByPlaceholderText("Search templates..."), { target: { value: " " } })
 
     await waitFor(() => {
-      expect(screen.getAllByTestId("template-card")).toHaveLength(8)
+      expect(screen.getAllByTestId("template-card")).toHaveLength(20)
     })
     expect(screen.queryByText("End of Templates")).not.toBeInTheDocument()
     vi.unstubAllGlobals()

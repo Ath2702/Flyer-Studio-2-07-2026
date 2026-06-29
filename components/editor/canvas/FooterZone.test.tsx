@@ -75,7 +75,9 @@ describe("FooterZone", () => {
     const zones = localWeekendZones()
     zones.footer.backgroundColor = "#134E4A"
     zones.footer.textColor = "#FFFFFF"
+    zones.footer.footerTextColorOverride = true
     zones.footer.accentColor = "#FDE68A"
+    zones.footer.footerAccentColorOverride = true
     useEditorStore.getState().init("footer-color-render-test", zones)
 
     render(createElement(FooterZone))

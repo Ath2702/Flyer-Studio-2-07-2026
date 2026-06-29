@@ -53,7 +53,7 @@ async function bulkInsertInventory(request: Request) {
       data: { user },
     } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
-    const account = await requireAccountCapability(supabase, user.id, "canUseEditor")
+    const account = await requireAccountCapability(supabase, user.id, "canUseEditor", user.email)
     if (!account.ok) return account.response
     userId = user.id
     rateKey = user.id

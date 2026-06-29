@@ -27,7 +27,7 @@ async function getOwnedBasket(id: string) {
   const ownerId = (basket as { stores?: { owner_id?: string } }).stores?.owner_id
   if (ownerId !== user.id) return { error: "Forbidden" as const, status: 403 }
 
-  const account = await requireAccountCapability(supabase, user.id, "canPreview")
+  const account = await requireAccountCapability(supabase, user.id, "canPreview", user.email)
   if (!account.ok) return { error: account.access?.message ?? "Account access restricted", status: account.response.status }
 
   return {

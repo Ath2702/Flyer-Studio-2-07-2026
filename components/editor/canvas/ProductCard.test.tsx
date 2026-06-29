@@ -99,6 +99,18 @@ describe("ProductCard pricing display", () => {
     expect(screen.queryByText("MRP")).not.toBeInTheDocument()
   })
 
+  it("defaults SAVE badges to green while other untouched badge types stay purple", () => {
+    const { rerender } = render(<ProductCard {...baseProps} offerBadgeType="save" discountBadgeBg="#15803D" />)
+
+    expect(screen.getByTestId("offer-badge")).toHaveStyle({ background: "#15803D" })
+
+    rerender(<ProductCard {...baseProps} offerBadgeType="percentage" discountBadgeBg="#15803D" />)
+    expect(screen.getByTestId("offer-badge")).toHaveStyle({ background: "#4B1D83" })
+
+    rerender(<ProductCard {...baseProps} offerBadgeType="bogo" discountBadgeBg="#15803D" />)
+    expect(screen.getByTestId("offer-badge")).toHaveStyle({ background: "#4B1D83" })
+  })
+
   it("keeps untouched flyers on the stacked default price position", () => {
     render(<ProductCard {...baseProps} />)
 
@@ -301,22 +313,19 @@ describe("ProductCard pricing display", () => {
 })
 
 describe("ProductCard product image position", () => {
-  it("pans the image with object-position (down) instead of a clipping translate", () => {
+  it("pans the image with translate so vertical offset is visibly applied", () => {
     render(<ProductCard {...baseProps} imageOffsetX={0} imageOffsetY={20} imageScale={1} />)
 
     const img = screen.getByAltText("Tata Tea") as HTMLImageElement
-    // Down = larger Y object-position (50% + 20%), not a transform translate that clips.
-    expect(img.style.objectPosition).toBe("50% 70%")
-    expect(img.style.transform).toBe("scale(1)")
-    expect(img.style.transform).not.toContain("translate")
+    expect(img.style.objectPosition).toBe("center")
+    expect(img.style.transform).toBe("translate(0%, 20%) scale(1)")
   })
 
   it("moves left/up with negative offsets and clamps within bounds", () => {
     render(<ProductCard {...baseProps} imageOffsetX={-20} imageOffsetY={-999} imageScale={1} />)
 
     const img = screen.getByAltText("Tata Tea") as HTMLImageElement
-    // -999 clamps to -50 → 0% (top); -20 → 30% (left of centre).
-    expect(img.style.objectPosition).toBe("30% 0%")
+    expect(img.style.transform).toBe("translate(-20%, -50%) scale(1)")
   })
 
   it("keeps price, MRP, save badge and name unaffected by image position", () => {

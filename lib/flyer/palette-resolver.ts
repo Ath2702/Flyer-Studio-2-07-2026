@@ -510,10 +510,18 @@ export function resolveFlyerSurfacePalette(
     ? rawFooterBackground
     : safeAutoFooterBackground(rawFooterBackground, custom.footerBackground ?? secondary, surfacePrimary)
 
-  const footerTextBase = hasCustomFooterBackground ? zones.footer.textColor : custom.footerText ?? bestTextColor(footerBackground)
+  // Footer text + accent are auto-derived from the background unless the user
+  // explicitly picked them in the editor (override flag). Without the flag the
+  // stored textColor/accentColor are treated as stale from a prior palette and
+  // ignored, so a bg change always lands on a readable text/accent pair.
+  const hasFooterTextOverride = zones.footer.footerTextColorOverride === true
+  const footerTextBase = hasFooterTextOverride
+    ? zones.footer.textColor
+    : custom.footerText ?? bestTextColor(footerBackground)
   const footerText = ensureReadableText(footerTextBase, footerBackground)
 
-  const footerAccentBase = hasCustomFooterBackground
+  const hasFooterAccentOverride = zones.footer.footerAccentColorOverride === true
+  const footerAccentBase = hasFooterAccentOverride
     ? zones.footer.accentColor ?? custom.footerAccent ?? templateAccent
     : custom.footerAccent ?? templateAccent
   const footerAccent = ensureAccentContrast(footerAccentBase, footerBackground, footerText, MIN_FOOTER_ACCENT_CONTRAST)

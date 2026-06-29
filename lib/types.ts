@@ -224,7 +224,12 @@ export interface FlyerZones {
     backgroundColor: string
     footerBackgroundOverride?: boolean
     textColor: string
+    // True only when the user explicitly picked a footer text color in the
+    // editor. When false/undefined the resolver always re-derives text from the
+    // current background so the footer stays readable across bg changes.
+    footerTextColorOverride?: boolean
     accentColor?: string
+    footerAccentColorOverride?: boolean
     customTermsText?: string
   }
 }

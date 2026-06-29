@@ -751,6 +751,32 @@ export function BasketEditor({
             <DialogTitle>{BASKET_LEAVE_TITLE}</DialogTitle>
             <DialogDescription>{BASKET_LEAVE_DESCRIPTION}</DialogDescription>
           </DialogHeader>
+          {!name.trim() ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="basket-leave-name" className="text-sm font-semibold">
+                Basket name
+              </Label>
+              <Input
+                id="basket-leave-name"
+                data-testid="basket-leave-name-input"
+                autoFocus
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value)
+                  if (leaveError) setLeaveError(null)
+                  if (nameError) setNameError(false)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && name.trim() && !saving) {
+                    event.preventDefault()
+                    void saveAndLeave()
+                  }
+                }}
+                placeholder="e.g. Weekend Essentials"
+                disabled={saving}
+              />
+            </div>
+          ) : null}
           {leaveError ? (
             <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
               {leaveError}
@@ -763,7 +789,7 @@ export function BasketEditor({
             <Button type="button" variant="outline" onClick={leaveWithoutSaving} disabled={saving}>
               Leave without saving
             </Button>
-            <Button type="button" onClick={() => void saveAndLeave()} disabled={saving}>
+            <Button type="button" onClick={() => void saveAndLeave()} disabled={saving || !name.trim()}>
               {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />}
               Save and leave
             </Button>

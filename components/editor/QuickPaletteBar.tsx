@@ -168,7 +168,7 @@ export function QuickPaletteBar() {
           productAreaBackgroundOverride: false,
           gridBorderColor: templateZones.productGrid.gridBorderColor,
         },
-        footer: { ...current.footer, backgroundColor: templateZones.footer.backgroundColor, footerBackgroundOverride: false },
+        footer: { ...current.footer, backgroundColor: templateZones.footer.backgroundColor, footerBackgroundOverride: false, footerTextColorOverride: false, footerAccentColorOverride: false },
       }
       const palette = resolveFlyerSurfacePalette(baseline)
       return {
@@ -179,7 +179,7 @@ export function QuickPaletteBar() {
           productAreaBackgroundOverride: false,
           gridBorderColor: palette.gridBorder,
         },
-        footer: { ...current.footer, backgroundColor: palette.footerBackground, footerBackgroundOverride: false },
+        footer: { ...current.footer, backgroundColor: palette.footerBackground, footerBackgroundOverride: false, footerTextColorOverride: false, footerAccentColorOverride: false },
       }
     })
   }

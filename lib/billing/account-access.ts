@@ -6,16 +6,28 @@ import type { AccountAccess } from "@/lib/server/account-gate"
 
 export type { AccountAccess }
 
+let _accessCache: { data: AccountAccess; expiresAt: number } | null = null
+let _inFlight: Promise<AccountAccess> | null = null
+const ACCESS_CACHE_TTL_MS = 30_000
+
 export async function fetchAccountAccess(signal?: AbortSignal): Promise<AccountAccess> {
-  const response = await fetch("/api/account/status", {
-    method: "GET",
-    cache: "no-store",
-    signal,
-  })
-  if (!response.ok) {
-    throw new Error("Could not load account access")
-  }
-  return response.json() as Promise<AccountAccess>
+  if (_accessCache && Date.now() < _accessCache.expiresAt) return _accessCache.data
+  if (_inFlight && !signal) return _inFlight
+  const req = fetch("/api/account/status", { method: "GET", cache: "no-store", signal })
+    .then(async (response) => {
+      if (!response.ok) throw new Error("Could not load account access")
+      const data = await response.json() as AccountAccess
+      _accessCache = { data, expiresAt: Date.now() + ACCESS_CACHE_TTL_MS }
+      return data
+    })
+    .finally(() => { _inFlight = null })
+  if (!signal) _inFlight = req
+  return req
+}
+
+export function invalidateAccountAccessCache() {
+  _accessCache = null
+  _inFlight = null
 }
 
 export function useAccountAccess() {

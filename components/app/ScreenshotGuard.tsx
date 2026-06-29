@@ -12,6 +12,12 @@ export function ScreenshotGuard({ children }: { children: ReactNode }) {
       onContextMenu={(event) => event.preventDefault()}
       style={{
         position: "relative",
+        // Inherit parent dimensions so children that rely on h-full / 100%
+        // (e.g. CanvasViewport) measure correctly. Without these the wrapper
+        // collapses to content height and the canvas renders at scale 1.
+        height: "100%",
+        width: "100%",
+        minHeight: 0,
         isolation: "isolate",
         filter: "none",
         userSelect: "none",

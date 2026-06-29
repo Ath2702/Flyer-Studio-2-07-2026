@@ -26,7 +26,7 @@ async function authenticate() {
   const { data: userResult } = await supabase.auth.getUser()
   if (!userResult.user) return { error: "Not authenticated" as const, status: 401 as const }
 
-  const account = await requireAccountCapability(supabase, userResult.user.id, "canUseEditor")
+  const account = await requireAccountCapability(supabase, userResult.user.id, "canUseEditor", userResult.user.email)
   if (!account.ok) return { error: account.access?.message ?? "Account access restricted", status: account.response.status }
 
   return { rateKey: userResult.user.id, userId: userResult.user.id }

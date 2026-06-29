@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { TemplateCard } from "@/components/templates-browser/TemplateCard"
 import { sampleTemplates } from "@/lib/sample-templates"
+import { invalidateAccountAccessCache } from "@/lib/billing/account-access"
 
 const push = vi.fn()
 const activeAccount = {
@@ -25,6 +26,7 @@ describe("TemplateCard", () => {
   afterEach(() => {
     localStorage.clear()
     push.mockClear()
+    invalidateAccountAccessCache()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })

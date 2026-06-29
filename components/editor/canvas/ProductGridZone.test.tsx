@@ -701,9 +701,8 @@ describe("ProductGridZone", () => {
 
     const card = screen.getByTestId("product-card-0")
     const image = card.querySelector("img")
-    // Image is panned via object-position (50% + offset), not a clipping translate.
-    expect(image?.style.objectPosition).toBe("62% 42%")
-    expect(image?.style.transform ?? "").not.toContain("translate")
+    expect(image?.style.objectPosition).toBe("center")
+    expect(image?.style.transform ?? "").toBe("translate(12%, -8%) scale(1.25)")
 
     expect(within(card).getByTestId("price-block")).toHaveStyle({ left: "8px" })
     expect(within(card).getByText("MRP").parentElement).toHaveStyle({ background: "#F97316" })
@@ -719,7 +718,8 @@ describe("ProductGridZone", () => {
     render(<ProductGridZone />)
 
     const image = screen.getByTestId("product-card-0").querySelector("img")
-    expect(image?.style.objectPosition).toBe("50% 50%")
+    expect(image?.style.objectPosition).toBe("center")
+    expect(image?.style.transform ?? "").toBe("translate(0%, 0%) scale(1.25)")
   })
 
   it("does not render product position editor controls during export rendering", () => {
@@ -733,7 +733,9 @@ describe("ProductGridZone", () => {
 
     expect(screen.queryByRole("button", { name: "Product Position" })).toBeNull()
     expect(screen.queryByTestId("product-position-pad")).toBeNull()
-    expect(screen.getByTestId("product-card-0").querySelector("img")?.style.objectPosition).toBe("40% 60%")
+    const image = screen.getByTestId("product-card-0").querySelector("img")
+    expect(image?.style.objectPosition).toBe("center")
+    expect(image?.style.transform ?? "").toBe("translate(-10%, 10%) scale(1.25)")
 
     document.body.classList.remove("export-rendering")
   })

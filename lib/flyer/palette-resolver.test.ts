@@ -58,7 +58,9 @@ describe("resolveFlyerSurfacePalette", () => {
     zones.productGrid.gridBorderColor = "#000000"
     zones.footer.backgroundColor = "#134E4A"
     zones.footer.textColor = "#FFFFFF"
+    zones.footer.footerTextColorOverride = true
     zones.footer.accentColor = "#FDE68A"
+    zones.footer.footerAccentColorOverride = true
 
     const result = resolveFlyerSurfacePalette(zones)
 

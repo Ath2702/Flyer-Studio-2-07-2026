@@ -25,7 +25,7 @@ async function getCurrentStore({ autoCreate = false }: { autoCreate?: boolean } 
     .maybeSingle()
 
   if (store) {
-    const account = await requireAccountCapability(supabase, user.id, "canPreview")
+    const account = await requireAccountCapability(supabase, user.id, "canPreview", user.email)
     if (!account.ok) return { error: account.access?.message ?? "Account access restricted", status: account.response.status }
     return { supabase, store, user }
   }
@@ -48,7 +48,7 @@ async function getCurrentStore({ autoCreate = false }: { autoCreate?: boolean } 
   if (createError || !created) {
     return { error: createError?.message ?? "Could not create store", status: 500 }
   }
-  const account = await requireAccountCapability(supabase, user.id, "canPreview")
+  const account = await requireAccountCapability(supabase, user.id, "canPreview", user.email)
   if (!account.ok) return { error: account.access?.message ?? "Account access restricted", status: account.response.status }
   return { supabase, store: created, user }
 }

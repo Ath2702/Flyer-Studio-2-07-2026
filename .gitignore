@@ -17,6 +17,9 @@
 /build
 /backups/
 
+# Generated thumbnail source cache — fetched from Supabase, derived artifact.
+/public/templates/hero-supabase-cache/
+
 # misc
 .DS_Store
 *.pem

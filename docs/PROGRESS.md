@@ -1,6 +1,111 @@
 # Progress
 
-Last updated: 2026-06-28
+Last updated: 2026-06-29
+
+## Vercel Hobby cron compatibility - 2026-06-29
+
+What Was Done:
+- Changed the Vercel rate-limit cleanup cron from hourly to daily so production deploys work on the current Hobby Vercel account.
+- Kept the cleanup endpoint and Supabase RPC unchanged.
+- Removed the duplicate app-route-group root page at `app/(app)/page.tsx`; it conflicted with the public `app/page.tsx` because route groups do not add URL segments, which broke Next's app manifest generation during production builds.
+
+Files Changed:
+- `app/(app)/page.tsx`
+- `app/demo-blockers.test.ts`
+- `vercel.json`
+- `docs/PROGRESS.md`
+
+Verified:
+- Red: `npx vercel deploy --prod --yes` failed before the change because Hobby accounts allow only daily cron jobs.
+- Red: Vercel production build then failed on a missing `.next/server/app/(app)/page_client-reference-manifest.js` generated from the duplicate root page conflict.
+- Green: `npx vitest run app/demo-blockers.test.ts --testTimeout=15000` passed, 1 file / 6 tests.
+- Green: `npx vercel deploy --prod --yes` completed production deploy `dpl_A7DfgUm9YA3hyfGyewYCGWB13yN9`, aliased to `https://shelfsnap-vercel-client-demo.vercel.app`.
+- `npx vercel inspect https://shelfsnap-vercel-client-demo-2oty9qpw3.vercel.app` reported production status `Ready`.
+- Live health check `https://shelfsnap-vercel-client-demo.vercel.app/api/health` returned HTTP 200 with app version `baf94e79f656`; it also reported `supabase.admin_client_not_configured`, so Vercel still needs the Supabase admin env vars for admin-only health/cron paths.
+- `npx vercel logs https://shelfsnap-vercel-client-demo-2oty9qpw3.vercel.app --level error --since 1h` found no runtime error logs.
+- `git diff --check -- app/demo-blockers.test.ts vercel.json docs/PROGRESS.md components/editor/canvas/ProductCard.tsx components/editor/canvas/ProductCard.test.tsx components/editor/product/EditProductModal.tsx components/editor/product/EditProductModal.image-flow.test.tsx components/editor/canvas/ProductGridZone.test.tsx` passed with only LF/CRLF warnings.
+- Local `npm run build` timed out on Windows after the source fix, but the Vercel production Linux build completed successfully in about 2 minutes.
+
+## SAVE badge green default restore - 2026-06-29
+
+What Was Done:
+- Restored the default `SAVE` offer badge color to green (`#15803D`) so it matches the meaning of saving money.
+- Kept `% OFF` and `Buy 1 Get 1` badges purple by default when the badge color is still untouched.
+- Preserved explicit non-default badge colors so user-selected colors still win.
+
+Files Changed:
+- `components/editor/canvas/ProductCard.tsx`
+- `components/editor/canvas/ProductCard.test.tsx`
+- `docs/PROGRESS.md`
+
+Verified:
+- Red: `npx vitest run components/editor/canvas/ProductCard.test.tsx --testTimeout=15000` failed before the patch because `SAVE` still rendered purple.
+- Green: `npx vitest run components/editor/canvas/ProductCard.test.tsx --testTimeout=15000` passed, 1 file / 22 tests.
+- Focused canvas suite: `npx vitest run components/editor/canvas/ProductCard.test.tsx components/editor/canvas/ProductGridZone.test.tsx --testTimeout=15000` passed, 2 files / 61 tests.
+- `npx tsc --noEmit --pretty false` passed.
+- `git diff --check -- components/editor/canvas/ProductCard.tsx components/editor/canvas/ProductCard.test.tsx docs/PROGRESS.md` passed with only LF/CRLF warnings.
+
+## Product modal image flow cleanup and position fix - 2026-06-29
+
+What Was Done:
+- Removed the duplicate `Upload` action from the Edit Product modal so `Change Image` is the single image-only replacement path.
+- Kept `Replace Product` unchanged for replacing the full product details from another inventory/product lookup result.
+- Replaced the closed `Advanced - Image position` disclosure with an always-open `Edit Image Position` section.
+- Changed product image panning from `object-position` to `translate(x, y) scale(...)` so vertical image offsets visibly move the image in cards, preview, and export rendering.
+
+Files Changed:
+- `components/editor/product/EditProductModal.tsx`
+- `components/editor/product/EditProductModal.image-flow.test.tsx`
+- `components/editor/canvas/ProductCard.tsx`
+- `components/editor/canvas/ProductCard.test.tsx`
+- `components/editor/canvas/ProductGridZone.test.tsx`
+- `docs/PROGRESS.md`
+
+Verified:
+- Red: `npx vitest run components/editor/product/EditProductModal.image-flow.test.tsx components/editor/canvas/ProductCard.test.tsx components/editor/canvas/ProductGridZone.test.tsx --testTimeout=15000` failed before the UI/renderer update because `Upload` still rendered and image pan still used the old positioning behavior.
+- Green: `npx vitest run components/editor/product/EditProductModal.image-flow.test.tsx components/editor/canvas/ProductCard.test.tsx components/editor/canvas/ProductGridZone.test.tsx --testTimeout=15000` passed, 3 files / 67 tests.
+
+## Product modal image action button colors - 2026-06-29
+
+What Was Done:
+- Updated the Edit Product modal action buttons below image scale so `Change Image` uses a yellow outline treatment and `Replace Product` uses a green outline treatment.
+- Kept the button layout, icons, labels, and actions unchanged.
+- Added focused regression coverage for the two outline classes.
+
+Files Changed:
+- `components/editor/product/EditProductModal.tsx`
+- `components/editor/product/EditProductModal.image-flow.test.tsx`
+- `docs/PROGRESS.md`
+
+Verified:
+- Red: `npx vitest run components/editor/product/EditProductModal.image-flow.test.tsx --testTimeout=15000` failed before the class update because `Change Image` still had the default outline class.
+- Green: `npx vitest run components/editor/product/EditProductModal.image-flow.test.tsx --testTimeout=15000` passed, 1 file / 6 tests.
+- In-app browser opened `http://localhost:3000/studio/snacks-stockup-snack-attack` with title `Flyer Studio` and no console errors, but returned an empty DOM snapshot, so modal visual locator validation was not usable from that browser surface.
+
+## Demo account unlimited route-gate fix - 2026-06-29
+
+What Was Done:
+- Fixed missed server account-gate calls so authenticated email is passed into `requireAccountCapability(...)` everywhere the demo account can hit protected API routes.
+- This preserves the existing unlimited override for `demo@shelfsnap.app` on baskets, basket items, image library, inventory bulk import, image matching, POS import, and remove.bg.
+- Added a source guardrail test so future account capability checks cannot silently omit the email and reintroduce demo-account restrictions.
+
+Files Changed:
+- `app/api/baskets/route.ts`
+- `app/api/baskets/[id]/route.ts`
+- `app/api/baskets/[id]/items/route.ts`
+- `app/api/image-bank/library/route.ts`
+- `app/api/inventory/bulk-insert/route.ts`
+- `app/api/match-images/route.ts`
+- `app/api/pos/v1/products/route.ts`
+- `app/api/remove-bg/route.ts`
+- `app/demo-blockers.test.ts`
+- `docs/PROGRESS.md`
+
+Verified:
+- Red: `npx vitest run app/demo-blockers.test.ts --testTimeout=15000` failed before the route patch on `app/api/baskets/route.ts`.
+- Green: `npx vitest run app/demo-blockers.test.ts --testTimeout=15000` passed, 1 file / 6 tests.
+- Focused route suite passed: `npx vitest run app/demo-blockers.test.ts lib/server/account-gate.test.ts app/api/baskets/[id]/route.test.ts app/api/image-bank/library/route.test.ts app/api/inventory/bulk-insert/route.test.ts app/api/pos/v1/products/route.test.ts app/api/remove-bg/route.test.ts --testTimeout=15000`, 7 files / 34 tests.
+- `npx tsc --noEmit --pretty false` passed.
 
 ## Pre-launch hardening: Sentry, Supabase rate limit, logging, backup drill - 2026-06-28
 

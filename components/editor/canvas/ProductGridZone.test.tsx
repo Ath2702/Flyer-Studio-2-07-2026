@@ -740,7 +740,7 @@ describe("ProductGridZone", () => {
     document.body.classList.remove("export-rendering")
   })
 
-  it("the remove toolbar action only removes the current flyer slot", async () => {
+  it("the remove toolbar action compacts the grid (removes the slot entirely)", async () => {
     const zones = demoZonesWithFifteenProducts()
     zones.productGrid.productCount = 2
     zones.productGrid.productIds = sampleProducts.slice(0, 2).map((product) => product.id)
@@ -752,8 +752,13 @@ describe("ProductGridZone", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Remove from flyer" })[0])
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }))
 
-    expect(screen.getByTestId("add-product-slot-0")).toBeInTheDocument()
-    expect(screen.getByTestId("product-card-1")).toHaveAttribute("data-product-id", sampleProducts[1].id)
+    // Removed product slides out; remaining product is now at slot 0. The grid
+    // shrinks to 1 cell instead of leaving an empty `+` placeholder behind.
+    expect(screen.queryByTestId("add-product-slot-0")).toBeNull()
+    expect(useEditorStore.getState().zones?.productGrid.productIds).toEqual([sampleProducts[1].id])
+    expect(useEditorStore.getState().zones?.productGrid.productCount).toBe(1)
+    // The product itself stays in the available products list so the user can
+    // re-add it via "Add Single Product" / "Choose from Baskets".
     expect(useEditorStore.getState().products.some((product) => product.id === sampleProducts[0].id)).toBe(true)
   })
 })

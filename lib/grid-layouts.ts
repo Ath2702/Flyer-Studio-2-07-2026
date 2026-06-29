@@ -239,8 +239,12 @@ export function normalizeQuickLayoutToGridZone(layout: FlyerGridLayout, slotCoun
 
   const bottom = Math.max(...normalizedCells.map((cell) => cell.y + cell.h))
   const layoutId = layout.layout_id
+  // Repack BOTH uniform and quick_layout modes when slot count shrinks. Without
+  // this, removing products from a 5×3 uniform-grid template leaves the cells
+  // anchored at 5×3 with empty `+` slots — which is what users see on
+  // production templates after deleting items from a basket.
   const shouldRepack =
-    layout.mode === "quick_layout" &&
+    (layout.mode === "quick_layout" || layout.mode === "uniform") &&
     layoutId &&
     isQuickGridLayoutId(layoutId) &&
     (normalizedCells.length < visibleSlotCount || bottom < 0.96 || occupiedArea(normalizedCells) < 0.98)

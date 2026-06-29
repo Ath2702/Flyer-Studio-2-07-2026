@@ -243,12 +243,22 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
     return gridProductIds.length ? gridProductIds : sampleProducts.slice(0, gridProductCount ?? 0).map((product) => product.id)
   }, [gridProductCount, gridProductIds])
 
+  // Prefer the active grid_layout's dimensions when present so the rendered
+  // metrics match the (possibly repacked) layout — without this, a 6-product
+  // grid_layout (3×2) would still render against the template's preset 5×3
+  // metrics and leak empty cells.
+  const layoutColumns = grid?.grid_layout?.columns
+  const layoutRows = grid?.grid_layout?.rows
   const columns = useMemo(() => {
+    if (layoutColumns && layoutColumns > 0) return layoutColumns
     if (!gridColumns || gridColumns === "auto") return DEFAULT_COLUMNS
     return gridColumns
-  }, [gridColumns])
+  }, [gridColumns, layoutColumns])
 
-  const rows = useMemo(() => Math.max(DEFAULT_ROWS, Math.ceil(Math.max(slotProductIds.length, 1) / columns)), [columns, slotProductIds.length])
+  const rows = useMemo(() => {
+    if (layoutRows && layoutRows > 0) return layoutRows
+    return Math.max(1, Math.ceil(Math.max(slotProductIds.length, 1) / columns))
+  }, [columns, layoutRows, slotProductIds.length])
 
   // Visible gutter between cards, scaled by paper size (A5 tighter → A3 roomier).
   // Drives every render path (uniform grid, mixed grid, quick-layout cells, and
@@ -456,9 +466,24 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
   }
 
   function removeFromFlyer(productId: string) {
-    const entry = productEntries.find((item) => item.productId === productId)
-    const slotIndex = entry?.slotIndex ?? slotProductIds.indexOf(productId)
-    updateProductState(productId, (state) => markProductRemoved({ ...state, layout: entry?.layout ?? state.layout }, Math.max(slotIndex, 0)))
+    // Hard-remove: drop the productId from the grid's productIds list so the
+    // remaining cards compact (6 products → 3×2, 9 → 3×3, 12 → 4×3, etc. via
+    // the editor-store's normalizeProductGridLayout). Soft-marking with
+    // removed_from_flyer left empty `+` placeholders that customers shouldn't
+    // see and that no longer matched user expectations on launch-ready UX.
+    updateZones((oldZones) => {
+      const filteredIds = oldZones.productGrid.productIds.filter((id) => id !== productId)
+      return {
+        ...oldZones,
+        productGrid: {
+          ...oldZones.productGrid,
+          productIds: filteredIds,
+          productCount: filteredIds.length,
+          // Drop the stale layout so the normalizer rebuilds at the new slot count.
+          grid_layout: undefined,
+        },
+      }
+    })
     if (selectedElement.type === "product" && selectedElement.productId === productId) {
       selectElement({ type: "grid" })
     }

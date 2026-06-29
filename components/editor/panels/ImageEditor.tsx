@@ -12,6 +12,7 @@ import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
 
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { readHeroFileDimensions } from "@/lib/hero-image/read-hero-file-dimensions"
 import { validateHeroAsset, type HeroAssetValidationResult } from "@/lib/hero-image/validate-hero-asset"
 import { saveLocalImage, useLocalImages } from "@/lib/image-storage"
@@ -405,7 +406,7 @@ export function ImageEditor() {
           </label>
         </div>
       ) : null}
-      <Card className="gap-4 rounded-lg p-4">
+      <div className="grid gap-4 rounded-lg p-4">
         <PanelAccentLabel icon={Upload} testId="image-uploads-title">Uploads</PanelAccentLabel>
         <Button type="button" variant="outline">
           <ImageIcon className="text-emerald-600" /> Upload seasonal badge

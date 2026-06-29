@@ -165,7 +165,7 @@ export function TemplatePicker() {
         {visibleTemplates.map((template) => {
           const current = zones?.templateSlug === template.slug
           return (
-            <Card key={template.slug} data-testid="template-card" data-template-slug={template.slug} className={cn("gap-3 rounded-lg p-3", current && "ring-2 ring-primary")}>
+            <div key={template.slug} data-testid="template-card" data-template-slug={template.slug} className={cn("grid gap-3 rounded-lg p-3", current && "ring-2 ring-primary")}>
               <div className="flex items-start gap-3">
                 <TemplatePanelPreview template={template} />
                 <div className="min-w-0 flex-1">

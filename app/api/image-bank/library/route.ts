@@ -6,7 +6,7 @@ import { withLogging } from "@/lib/server/logger"
 import { getClientIp, rateLimit, rateLimitResponse, requireAccountCapability } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
 
-type ServerSupabase = NonNullable<ReturnType<typeof getServerSupabase>>
+type ServerSupabase = NonNullable<Awaited<ReturnType<typeof getServerSupabase>>>
 
 type ImageLibraryPayload = {
   results: Array<Record<string, unknown>>

@@ -150,7 +150,7 @@ export function ExportPanel() {
         <h2 className="mt-1 text-xl font-bold tracking-tight text-zinc-900 dark:text-white">Export flyer</h2>
         <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">{planNote}</p>
       </header>
-      <Card className="gap-3 rounded-lg p-4">
+      <div className="grid gap-3 rounded-lg p-4">
         {upgradeMessage ? (
           <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
             <div>{upgradeMessage}</div>

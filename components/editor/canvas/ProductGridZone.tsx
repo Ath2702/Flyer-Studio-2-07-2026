@@ -240,8 +240,16 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
   const gridColumns = grid?.columns
   const slotProductIds = useMemo(() => {
     if (!gridProductIds) return []
-    return gridProductIds.length ? gridProductIds : sampleProducts.slice(0, gridProductCount ?? 0).map((product) => product.id)
-  }, [gridProductCount, gridProductIds])
+    const baseIds = gridProductIds.length ? gridProductIds : sampleProducts.slice(0, gridProductCount ?? 0).map((product) => product.id)
+    // Drop already-removed/hidden products from the slot list so the grid
+    // visually compacts even for flyers saved BEFORE the hard-remove change
+    // landed. The product data + state are preserved in the store so the
+    // user can still re-add them via Choose from Baskets / Add Single Product.
+    return baseIds.filter((productId) => {
+      const state = stateByProductId.get(productId)
+      return !(state?.removed_from_flyer || state?.hidden)
+    })
+  }, [gridProductCount, gridProductIds, stateByProductId])
 
   // Prefer the active grid_layout's dimensions when present so the rendered
   // metrics match the (possibly repacked) layout — without this, a 6-product

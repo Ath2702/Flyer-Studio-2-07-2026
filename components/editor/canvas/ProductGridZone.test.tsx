@@ -241,22 +241,16 @@ describe("ProductGridZone", () => {
 
   it("keeps the product-grid watermark visible during export while add slots stay export-hidden", () => {
     const zones = demoZonesWithFifteenProducts()
-    zones.productGrid.productCount = 1
-    zones.productGrid.productIds = [sampleProducts[0].id]
+    zones.productGrid.productCount = 2
+    // Orphaned productId (no matching product in setProducts) → still renders
+    // an add-product slot. Removed/hidden products are now filtered out of
+    // the grid entirely so they no longer produce add-product slots.
+    zones.productGrid.productIds = [sampleProducts[0].id, "orphaned-product-id"]
     useEditorStore.getState().init("export-watermark-add-slot-test", zones)
     useEditorStore.getState().setProducts(sampleProducts)
     document.body.classList.add("export-rendering")
 
     render(<ProductGridZone showWatermark />)
-
-    act(() => {
-      useEditorStore.getState().updateProductState(sampleProducts[0].id, (state) => ({
-        ...state,
-        removed_from_flyer: true,
-        slot_index: 0,
-        positionIndex: 0,
-      }))
-    })
 
     const watermark = screen.getByTestId("flyer-watermark")
 
@@ -264,7 +258,7 @@ describe("ProductGridZone", () => {
     expect(watermark).not.toHaveClass("editor-chrome")
     expect(watermark).not.toHaveClass("selection-chrome")
     expect(watermark).not.toHaveClass("add-product-slot")
-    expect(screen.getByTestId("add-product-slot-0")).toHaveClass("add-product-slot")
+    expect(screen.getByTestId("add-product-slot-1")).toHaveClass("add-product-slot")
 
     document.body.classList.remove("export-rendering")
   })
@@ -640,7 +634,7 @@ describe("ProductGridZone", () => {
     document.body.classList.remove("export-rendering")
   })
 
-  it("marking a product removed leaves an add-product slot in the same position", () => {
+  it("marking a product removed compacts the grid (no empty placeholder)", () => {
     const zones = demoZonesWithFifteenProducts()
     zones.productGrid.productCount = 2
     zones.productGrid.productIds = sampleProducts.slice(0, 2).map((product) => product.id)
@@ -658,8 +652,10 @@ describe("ProductGridZone", () => {
       }))
     })
 
-    expect(screen.getByTestId("add-product-slot-0")).toBeInTheDocument()
-    expect(screen.getByTestId("product-card-1")).toHaveAttribute("data-product-id", sampleProducts[1].id)
+    // Removed products are filtered out of the slot list entirely so the
+    // remaining product slides up. No empty `+` placeholder is rendered.
+    expect(screen.queryByTestId("add-product-slot-0")).toBeNull()
+    expect(screen.getByTestId("product-card-0")).toHaveAttribute("data-product-id", sampleProducts[1].id)
   })
 
   it("renders quick layout cells as absolute ProductGridZone-relative positions", () => {

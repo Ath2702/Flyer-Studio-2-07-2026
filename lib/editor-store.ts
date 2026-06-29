@@ -161,7 +161,7 @@ function normalizeProductGridLayout(productGrid: FlyerZones["productGrid"]) {
   }
 
   if (shouldKeepExplicitTemplateGrid(productGrid)) return productGrid.grid_layout
-  return getQuickGridLayout(DEFAULT_QUICK_GRID_LAYOUT_ID, slotCount)
+  return undefined
 }
 
 function normalizeZones(zones: FlyerZones): FlyerZones {

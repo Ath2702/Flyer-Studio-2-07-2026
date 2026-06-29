@@ -5,7 +5,6 @@ import Image from "next/image"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { useEditorStore } from "@/lib/editor-store"
 import { getCustomerCardImageCandidates, getTemplates } from "@/lib/sample-templates"
@@ -128,10 +127,10 @@ export function TemplatePicker() {
   const reachedEnd = filtered.length > 0 && !hasMoreTemplates
 
   return (
-    <div data-editor-panel="templates" data-testid="panel-templates" className="grid gap-4 p-4">
+    <div data-editor-panel="templates" data-testid="panel-templates" className="grid gap-6 p-5">
       <header>
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Templates</div>
-        <h2 className="mt-1 text-lg font-bold">Choose a supermarket layout</h2>
+        <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Templates</div>
+        <h2 className="mt-1 text-xl font-bold tracking-tight text-zinc-900 dark:text-white">Choose a supermarket layout</h2>
       </header>
       <div className="grid gap-2">
         <Input placeholder="Search templates" value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -155,7 +154,7 @@ export function TemplatePicker() {
           <button
             key={item}
             type="button"
-            className={cn("rounded-full border px-3 py-1 text-xs font-semibold capitalize", category === item ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted")}
+            className={cn("rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-all", category === item ? "border-zinc-300 bg-zinc-200/70 text-zinc-900 shadow-inner dark:border-white/20 dark:bg-white/10 dark:text-white" : "border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-zinc-200")}
             onClick={() => setCategory(item)}
           >
             {item}
@@ -186,7 +185,8 @@ export function TemplatePicker() {
               </div>
               <Button
                 type="button"
-                variant={current ? "secondary" : "outline"}
+                variant={current ? "secondary" : "ghost"}
+                className={cn("w-full rounded-lg font-bold transition-all", current ? "bg-emerald-500/20 text-emerald-700 shadow-[inset_0_1px_0_rgba(16,185,129,0.1)] hover:bg-emerald-500/30 dark:text-emerald-400" : "bg-zinc-100 text-zinc-600 hover:bg-red-100 hover:text-red-600 dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:bg-red-500/10 dark:hover:text-red-400")}
                 onClick={() =>
                   updateZones((oldZones) => ({
                     ...template.defaultZones,
@@ -201,9 +201,9 @@ export function TemplatePicker() {
                   }))
                 }
               >
-                Apply
+                {current ? "Applied" : "Apply"}
               </Button>
-            </Card>
+            </div>
           )
         })}
         {hasMoreTemplates ? (

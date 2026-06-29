@@ -217,7 +217,7 @@ export function ProductsEditor() {
   }
 
   return (
-    <div data-editor-panel="products" data-testid="panel-products" className="grid gap-4 p-4">
+    <div data-editor-panel="products" data-testid="panel-products" className="grid gap-6 p-5">
       <header className="flex items-start justify-between gap-3">
         <div>
           <PanelAccentLabel icon={Package} testId="products-panel-title">Products</PanelAccentLabel>
@@ -226,7 +226,7 @@ export function ProductsEditor() {
             Load a basket to populate the flyer, then tune the price tag style below.
           </p>
         </div>
-        <Badge variant="outline">{itemCount} items</Badge>
+        <Badge variant="outline" className="rounded-full bg-zinc-200/50 px-2.5 py-0.5 text-xs font-medium text-zinc-900 ring-1 ring-zinc-300 dark:bg-white/[0.08] dark:text-white dark:ring-white/10">{itemCount} items</Badge>
       </header>
 
       <ChooseFromBasketsButton />
@@ -248,7 +248,7 @@ export function ProductsEditor() {
             updateZones((z) => ({ ...z, productGrid: { ...z.productGrid, imageScale: value / 100 } }))
           }
         />
-        <p className="text-xs text-muted-foreground -mt-1">
+        <p className="-mt-2 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
           Resizes every product image at once. Each product&apos;s own Image Scale (in Edit Product) multiplies on top of this.
         </p>
         <ProductPositionControl
@@ -300,8 +300,8 @@ export function ProductsEditor() {
         />
 
         {globalDiscountNeedsMrp ? (
-          <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs font-medium text-amber-900">
-            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+          <div className="flex items-start gap-2 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-xs font-medium text-amber-400 shadow-[inset_0_1px_0_rgba(245,158,11,0.1)]">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
             <span>
               {globalPricing.offer_badge_type === "percentage"
                 ? "Some products need MRP higher than sale price to show % OFF."
@@ -406,14 +406,14 @@ export function ProductsEditor() {
                   <button
                     key={`empty-${row.slotIndex}`}
                     type="button"
-                    className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-lg border border-dashed bg-background p-2 text-left transition hover:border-[#ED1648]/60 hover:bg-muted/30"
+                    className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-white p-3 text-left transition-all hover:border-[#ED1648]/40 hover:bg-slate-50 hover:shadow-[0_2px_10px_-3px_rgba(237,22,72,0.1)] dark:border-white/10 dark:bg-white/[0.01] dark:hover:bg-white/[0.03]"
                     onClick={() => openLibraryForSlot(row.slotIndex)}
                   >
                     <span className="min-w-0">
-                      <span className="block text-xs font-bold text-muted-foreground">{slotLabel}</span>
-                      <span className="block truncate text-sm font-semibold">Empty slot</span>
+                      <span className="block text-[10px] font-bold uppercase tracking-widest text-zinc-500">{slotLabel}</span>
+                      <span className="block truncate text-[15px] font-semibold text-zinc-700 dark:text-zinc-300">Empty slot</span>
                     </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#ED1648]">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#ED1648]">
                       <Plus className="size-3.5" /> Add Product
                     </span>
                   </button>
@@ -442,7 +442,7 @@ export function ProductsEditor() {
                 >
                   <button
                     type="button"
-                    className="grid w-full grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-2 p-2 text-left transition hover:bg-muted/35"
+                    className="grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3 p-2.5 text-left transition"
                     aria-expanded={isExpanded}
                     onClick={() => setExpandedSlotIndex(isExpanded ? null : row.slotIndex)}
                   >
@@ -450,7 +450,7 @@ export function ProductsEditor() {
                       src={resolveProductImage(product, state)}
                       alt={displayName}
                       fallbackName={displayName}
-                      className="size-9 rounded-md border bg-white object-contain p-0.5"
+                      className="size-10 rounded-lg border border-zinc-200 bg-zinc-100 object-contain p-1 shadow-sm dark:border-white/10 dark:bg-white/5"
                     />
                     <span className="min-w-0">
                       {/* The product number turns emerald (matching the row outline)
@@ -468,7 +468,7 @@ export function ProductsEditor() {
                   </button>
 
                   {isExpanded ? (
-                    <div className="grid gap-3 border-t bg-muted/15 p-3">
+                    <div className="grid gap-4 border-t border-slate-200/80 bg-slate-50/80 p-4 shadow-[inset_0_2px_4px_rgba(15,23,42,0.04)] dark:border-white/[0.05] dark:bg-black/20">
                       <div className="flex items-center justify-between gap-2">
                         <div className="text-xs font-bold uppercase tracking-wide text-emerald-600">
                           Editing {slotLabel}
@@ -477,8 +477,8 @@ export function ProductsEditor() {
                             emerald filled (forward/continue) — distinct colours that
                             stay in the editing accent family. */}
                         <div className="flex gap-1">
-                          <Button type="button" size="sm" variant="outline" onClick={() => expandedRowOffset(-1)} disabled={row.slotIndex === 0}>
-                            Previous
+                          <Button type="button" size="sm" variant="ghost" className="h-6 rounded-md px-2 text-[10px] uppercase tracking-wider text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white" onClick={() => expandedRowOffset(-1)} disabled={row.slotIndex === 0}>
+                            Prev
                           </Button>
                           <Button type="button" size="sm" className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => expandedRowOffset(1)} disabled={row.slotIndex >= productRows.length - 1}>
                             Next
@@ -486,7 +486,7 @@ export function ProductsEditor() {
                         </div>
                       </div>
 
-                      <Label className="grid gap-1 text-xs font-semibold">
+                      <Label className="grid gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                         Product name
                         <Input
                           aria-label="Product name"
@@ -496,8 +496,8 @@ export function ProductsEditor() {
                           onBlur={() => rememberProductToInventory(product.id)}
                         />
                       </Label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <Label className="grid content-start gap-1 text-xs font-semibold">
+                      <div className="grid grid-cols-2 gap-3">
+                        <Label className="grid content-start gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                           Sale price
                           <span className="relative">
                             <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">₹</span>
@@ -524,7 +524,7 @@ export function ProductsEditor() {
                             Use inventory price
                           </Button>
                         </Label>
-                        <Label className="grid content-start gap-1 text-xs font-semibold">
+                        <Label className="grid content-start gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                           MRP
                           <span className="relative">
                             <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">₹</span>
@@ -558,7 +558,7 @@ export function ProductsEditor() {
                           </Button>
                         </Label>
                       </div>
-                      <Label className="grid gap-1 text-xs font-semibold">
+                      <Label className="grid gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                         Unit
                         <Input
                           aria-label="Unit"
@@ -611,8 +611,8 @@ export function ProductsEditor() {
         </section>
       ) : null}
 
-      <Button type="button" onClick={() => openLibraryForSlot(null)} variant="outline">
-        <Plus /> Add Single Product
+      <Button type="button" onClick={() => openLibraryForSlot(null)} variant="ghost" className="h-14 rounded-xl border border-dashed border-slate-300 bg-slate-50/50 text-[13px] font-bold tracking-wide text-slate-500 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.04)] transition-all hover:border-slate-400 hover:bg-white hover:text-slate-900 hover:shadow-md dark:border-white/10 dark:bg-white/[0.01] dark:text-zinc-400 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.02)] dark:hover:border-white/20 dark:hover:bg-white/[0.03] dark:hover:text-white">
+        <Plus className="mr-1.5 size-4" /> Add Single Product
       </Button>
 
       <ProductLibraryModal open={libraryOpen} onOpenChange={setLibraryOpen} slotIndex={librarySlotIndex} />

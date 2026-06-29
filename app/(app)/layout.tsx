@@ -43,7 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   let accountAccess: AccountAccess | null = null
 
   if (!devPreview) {
-    const supabase = getServerSupabase()
+    const supabase = await getServerSupabase()
 
     if (!supabase) {
       redirect("/login")

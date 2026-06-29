@@ -55,7 +55,7 @@ function ToolButton({
       size="icon-sm"
       variant={destructive ? "destructive" : "secondary"}
       className={cn(
-        "size-7 rounded-full border-0 bg-transparent text-foreground shadow-none transition-colors hover:bg-accent hover:text-accent-foreground [&_svg]:size-4",
+        "size-8 rounded-full border-0 bg-transparent text-foreground shadow-none transition-colors hover:bg-accent hover:text-accent-foreground [&_svg]:size-[18px]",
         destructive && "bg-transparent text-destructive hover:bg-destructive hover:text-destructive-foreground"
       )}
       onMouseDown={stopToolbarEvent}
@@ -112,7 +112,7 @@ export function ProductCardToolbar({
                 aria-label="Background color"
                 size="icon-sm"
                 variant="secondary"
-                className="size-7 rounded-full border-0 bg-transparent text-foreground shadow-none transition-colors hover:bg-accent hover:text-accent-foreground [&_svg]:size-4"
+                className="size-8 rounded-full border-0 bg-transparent text-foreground shadow-none transition-colors hover:bg-accent hover:text-accent-foreground [&_svg]:size-[18px]"
                 onMouseDown={stopToolbarEvent}
                 onPointerDown={stopToolbarEvent}
               >

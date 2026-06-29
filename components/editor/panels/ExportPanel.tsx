@@ -144,11 +144,11 @@ export function ExportPanel() {
   const exportBlockedTitle = exportBlocked ? "Upgrade to export" : undefined
 
   return (
-    <div data-editor-panel="export" data-testid="panel-export" className="grid gap-4 p-4">
+    <div data-editor-panel="export" data-testid="panel-export" className="grid gap-6 p-5">
       <header>
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Export</div>
-        <h2 className="mt-1 text-lg font-bold">Export flyer</h2>
-        <p className="mt-1 text-xs font-semibold text-muted-foreground">{planNote}</p>
+        <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Export</div>
+        <h2 className="mt-1 text-xl font-bold tracking-tight text-zinc-900 dark:text-white">Export flyer</h2>
+        <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">{planNote}</p>
       </header>
       <Card className="gap-3 rounded-lg p-4">
         {upgradeMessage ? (
@@ -175,16 +175,16 @@ export function ExportPanel() {
           {exporting === "share" ? <Loader2 className="animate-spin" /> : <Share2 />}
           {exporting === "share" ? exportPreparingMessage("share") : "Share on WhatsApp"}
         </Button>
-      </Card>
-      <Card className="gap-4 rounded-lg p-4">
+      </div>
+      <div className="grid gap-5 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
         <LabeledSlider label="Export quality" min={1} max={3} step={1} value={pixelRatio} testId="slider-export-quality" onChange={setPixelRatio} />
-        <Button type="button" variant="outline" onClick={preview}>
-          <Eye /> Preview before export
+        <Button type="button" variant="ghost" className="rounded-lg border border-slate-200/60 bg-white font-medium text-slate-600 transition-all hover:bg-slate-50 hover:text-slate-900 shadow-sm hover:shadow-md dark:border-0 dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white" onClick={preview}>
+          <Eye className="mr-1.5 size-4" /> Preview before export
         </Button>
         <div className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
           Current plan: <span className="font-bold uppercase text-foreground">{state.plan === "starter" ? "free" : state.plan}</span>
         </div>
-      </Card>
+      </div>
     </div>
   )
 }

@@ -12,7 +12,6 @@ import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
 import { Toggle } from "@/components/editor/controls/Toggle"
 
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { readHeroFileDimensions } from "@/lib/hero-image/read-hero-file-dimensions"
 import { validateHeroAsset, type HeroAssetValidationResult } from "@/lib/hero-image/validate-hero-asset"
 import { saveLocalImage, useLocalImages } from "@/lib/image-storage"
@@ -175,7 +174,7 @@ export function ImageEditor() {
   }
 
   return (
-    <div data-editor-panel="images" data-testid="panel-images" className="grid gap-4 p-4">
+    <div data-editor-panel="images" data-testid="panel-images" className="grid gap-6 p-5">
       <header>
         <PanelAccentLabel icon={ImageIcon} testId="images-panel-title">Images</PanelAccentLabel>
         <h2 className="mt-1 text-lg font-bold">{selectedElement.type === "hero" ? "Hero background" : "Image assets"}</h2>
@@ -235,10 +234,10 @@ export function ImageEditor() {
             data-testid="hero-asset-validation"
             className={
               heroAssetValidation.severity === "error"
-                ? "rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800"
+                ? "rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-600 shadow-sm dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400 dark:shadow-[inset_0_1px_0_rgba(239,68,68,0.1)]"
                 : heroAssetValidation.severity === "warning"
-                  ? "rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
-                  : "rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900"
+                  ? "rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-600 shadow-sm dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400 dark:shadow-[inset_0_1px_0_rgba(245,158,11,0.1)]"
+                  : "rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-600 shadow-sm dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400 dark:shadow-[inset_0_1px_0_rgba(16,185,129,0.1)]"
             }
           >
             <div className="font-semibold">{heroAssetValidation.message}</div>
@@ -299,7 +298,8 @@ export function ImageEditor() {
         <LabeledSlider label="Overlay darkness" min={0} max={1} step={0.05} value={zones?.hero.overlayDarkness ?? 0} testId="slider-overlay-darkness" deferMs={100} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, overlayDarkness: value } }))} />
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
+          className="rounded-lg border border-slate-200/60 bg-white font-medium text-slate-600 transition-all hover:bg-slate-50 hover:text-slate-900 shadow-sm hover:shadow-md dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-white"
           data-testid="hero-reset-position"
           onClick={() =>
             updateZones((oldZones) => ({
@@ -316,8 +316,8 @@ export function ImageEditor() {
         >
           Reset Image Position
         </Button>
-        <Button type="button" variant="outline" onClick={() => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, backgroundImage: null } }))}>
-          <Trash2 /> Remove hero image
+        <Button type="button" variant="ghost" className="rounded-lg border border-zinc-200/60 bg-white font-medium text-zinc-600 transition-all hover:bg-red-50 hover:text-red-600 dark:border-0 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-red-400" onClick={() => updateZones((oldZones) => ({ ...oldZones, hero: { ...oldZones.hero, backgroundImage: null } }))}>
+          <Trash2 className="mr-1.5 size-4" /> Remove hero image
         </Button>
       </Card>
       {/* STORE LOGO below the hero controls. Live preview + plain-language status
@@ -397,13 +397,13 @@ export function ImageEditor() {
         />
       </Card>
       {selectedElement.type === "image" || selectedElement.type === "product" ? (
-        <Card className="gap-4 rounded-lg p-4">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Selected product image</div>
+        <div className="grid gap-4 rounded-xl bg-gradient-to-b from-white to-slate-50/80 p-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/60 dark:from-white/[0.02] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:ring-white/[0.05]">
+          <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Selected product image</div>
           <label className="grid gap-2 text-sm font-medium">
             Upload product override
-            <input type="file" accept="image/*" className="text-xs" onChange={(event) => void uploadSelectedProduct(event)} />
+            <input type="file" accept="image/*" className="text-xs text-zinc-400 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-red-50 file:px-4 file:py-1.5 file:text-[11px] file:font-bold file:uppercase file:tracking-wider file:text-red-600 file:transition-all hover:file:bg-red-100 dark:file:bg-red-500/10 dark:file:text-red-400 dark:hover:file:bg-red-500/20" onChange={(event) => void uploadSelectedProduct(event)} />
           </label>
-        </Card>
+        </div>
       ) : null}
       <Card className="gap-4 rounded-lg p-4">
         <PanelAccentLabel icon={Upload} testId="image-uploads-title">Uploads</PanelAccentLabel>
@@ -417,14 +417,14 @@ export function ImageEditor() {
         {library.length ? (
           <div className="grid grid-cols-3 gap-2">
             {library.slice(0, 9).map((image) => (
-              <button key={image.id} type="button" data-testid="library-image" className="overflow-hidden rounded-lg border bg-white" title={`Apply ${image.display_name}`} onClick={() => applyAsset(image.image_url)}>
+              <button key={image.id} type="button" data-testid="library-image" className="overflow-hidden rounded-lg border border-slate-200/80 bg-white p-1 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 hover:shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] dark:border-white/10 dark:bg-white/5 dark:hover:border-white/20 dark:hover:bg-white/10" title={`Apply ${image.display_name}`} onClick={() => applyAsset(image.image_url)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image.image_url} alt={image.display_name} loading="lazy" className="aspect-square w-full object-contain p-1" />
+                <img src={image.image_url} alt={image.display_name} loading="lazy" className="aspect-square w-full object-contain" />
               </button>
             ))}
           </div>
         ) : null}
-      </Card>
+      </div>
     </div>
   )
 }

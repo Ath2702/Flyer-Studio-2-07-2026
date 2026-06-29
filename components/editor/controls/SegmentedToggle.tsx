@@ -27,7 +27,7 @@ export function SegmentedToggle<T extends string | number>({ label, value, optio
             style={{ whiteSpace: option.label.includes("\n") ? "pre-line" : undefined }}
             onClick={() => onChange(option.value)}
           >
-            {option.label}
+            <span className="truncate">{option.label}</span>
           </button>
         ))}
       </div>

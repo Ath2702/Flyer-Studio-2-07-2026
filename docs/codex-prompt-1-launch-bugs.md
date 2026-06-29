@@ -119,6 +119,9 @@ E. **Bundle-size pass** — install `@next/bundle-analyzer`, find the heaviest e
 
 ## Bug 4 — Grid color / palette not applied to certain templates
 
+**👉 SEE `docs/codex-prompt-3-palette-pipeline.md` — it's a dedicated, more detailed prompt for the full palette pipeline rebuild. Apply that one for this bug. The summary below is just orientation.**
+
+
 **Symptom:** Open "Clean Today Confidence Every Day" template (purple hero). Footer renders as ORANGE/coral instead of a hero-derived color. Grid background also feels off.
 
 **Files to read first:**

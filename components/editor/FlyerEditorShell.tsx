@@ -488,13 +488,21 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
           </div>
         </div>
       ) : null}
-      <div data-testid="studio-layout-grid" className="grid min-h-0 flex-1 lg:grid-cols-[72px_minmax(0,1fr)_clamp(340px,24vw,400px)]">
+      <div
+        data-testid="studio-layout-grid"
+        // Tablet portrait (768-1023 px, iPad portrait): 2-column grid with the
+        // right panel visible at a tighter clamp so the editor is actually
+        // usable on tablet. Below 768 px the right panel stays hidden and the
+        // bottom-bar tools cover mobile.
+        // Desktop (≥ 1024 px): full 3-column rail + canvas + right panel.
+        className="grid min-h-0 flex-1 md:grid-cols-[minmax(0,1fr)_clamp(300px,32vw,360px)] lg:grid-cols-[72px_minmax(0,1fr)_clamp(340px,24vw,400px)]"
+      >
         <LeftSidebar className="hidden lg:flex" />
         <main data-testid="studio-canvas-main" className="relative min-h-0 min-w-0 overflow-hidden">
           <CanvasPreview />
           <QuickPaletteBar />
         </main>
-        <RightPanel className="hidden lg:block" />
+        <RightPanel className="hidden md:block" />
         <LeftSidebar variant="bar" className="lg:hidden" />
       </div>
       {access && !access.canUseEditor ? (

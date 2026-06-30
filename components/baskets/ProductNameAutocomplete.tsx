@@ -196,19 +196,24 @@ export function ProductNameAutocomplete({
 
   return (
     <div ref={containerRef} className="relative">
-      <Input
-        value={value}
-        onChange={(event) => {
-          onChange(event.target.value)
-          setOpen(true)
-        }}
-        onFocus={() => setOpen(true)}
-        onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        maxLength={maxLength}
-        autoComplete="off"
-        className="h-8 text-xs"
-      />
+      <div
+        data-testid="basket-product-search-shell"
+        className="rounded-[8px] border border-[#FACC15] bg-background shadow-[0_0_0_1px_rgba(250,204,21,0.35)] transition focus-within:ring-2 focus-within:ring-[#FACC15]/45"
+      >
+        <Input
+          value={value}
+          onChange={(event) => {
+            onChange(event.target.value)
+            setOpen(true)
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+          maxLength={maxLength}
+          autoComplete="off"
+          className="h-8 border-0 bg-transparent text-xs shadow-none focus-visible:border-transparent focus-visible:ring-0"
+        />
+      </div>
       {showDropdown ? (
         <div className="absolute left-0 right-0 bottom-full z-30 mb-1 max-h-[360px] overflow-auto rounded-[8px] border bg-popover shadow-lg">
           {loading && results.length === 0 ? (

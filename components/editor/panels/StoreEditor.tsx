@@ -36,6 +36,10 @@ export function StoreEditor() {
 
     try {
       const imageUrl = await saveLocalImage(file, "library-upload")
+      if (!imageUrl) {
+        toast.error("Could not process this image. Try a smaller file or a different format.")
+        return
+      }
       update("logo_url", imageUrl)
       saveStoreProfile({ logo_url: imageUrl })
       toast.success("Store logo attached")

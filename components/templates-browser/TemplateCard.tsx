@@ -160,28 +160,31 @@ export function TemplateCard({
 
     // Snapshot the templates browse view (scroll + filters) so returning restores it.
     onBeforeNavigate?.()
+    router.push(`/studio/${template.slug}`)
+
     const controller = new AbortController()
     const timeoutId = window.setTimeout(() => controller.abort(), 5000)
-    try {
-      const response = await fetch("/api/flyers/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({ templateSlug: template.slug, title: template.name }),
-      })
-      if (response.ok) {
-        const data = (await response.json()) as { flyerId?: string }
-        if (data.flyerId) {
-          router.push(`/studio/${data.flyerId}`)
-          return
+    void (async () => {
+      try {
+        const response = await fetch("/api/flyers/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({ templateSlug: template.slug, title: template.name }),
+        })
+        if (response.ok) {
+          const data = (await response.json()) as { flyerId?: string }
+          if (data.flyerId) {
+            router.replace(`/studio/${data.flyerId}`)
+          }
         }
+      } catch {
+        // Offline fallback keeps the already-open slug-based template flow.
+      } finally {
+        window.clearTimeout(timeoutId)
+        setPending(false)
       }
-    } catch {
-      // Offline fallback keeps the existing slug-based template flow.
-    } finally {
-      window.clearTimeout(timeoutId)
-    }
-    router.push(`/studio/${template.slug}`)
+    })()
   }
 
   return (

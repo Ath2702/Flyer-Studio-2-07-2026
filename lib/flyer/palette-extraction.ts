@@ -56,6 +56,10 @@ export interface RegenerateDecision {
   source: LogicalPaletteSource
 }
 
+export function heroPaletteImageHash(heroSrc: string): string {
+  return `hero-url:${heroSrc}`
+}
+
 /**
  * Decide whether a hero-extracted palette should be generated for these zones.
  *
@@ -70,10 +74,15 @@ export function describeRegenerateDecision(
 ): RegenerateDecision {
   const heroSrc = zones?.hero?.backgroundImage ?? null
   const source = classifyPaletteSource(zones?.style_json)
+  const wrapper = isPaletteWrapper(zones?.style_json) ? zones.style_json : null
 
   if (!zones) return { regenerate: false, reason: "no zones", heroSrc, source }
   if (!heroSrc) return { regenerate: false, reason: "no hero image to extract from", heroSrc, source }
-  if (zones.productGrid.productAreaBackgroundOverride === true || zones.footer.footerBackgroundOverride === true) {
+  if (
+    zones.productGrid.productAreaBackgroundManualOverride === true ||
+    zones.footer.footerBackgroundManualOverride === true ||
+    (!wrapper && (zones.productGrid.productAreaBackgroundOverride === true || zones.footer.footerBackgroundOverride === true))
+  ) {
     return {
       regenerate: false,
       reason: "explicit grid/footer surface override present - auto extraction suppressed to protect it",
@@ -81,10 +90,28 @@ export function describeRegenerateDecision(
       source,
     }
   }
-  if (isPaletteWrapper(zones.style_json)) {
+  if (wrapper) {
+    if (source === "hero_extracted" || source === "safe_fallback") {
+      if ((wrapper.confidence_score ?? 0) < 0.5) {
+        return {
+          regenerate: true,
+          reason: "low confidence hero palette - regenerate from the current hero",
+          heroSrc,
+          source,
+        }
+      }
+      if (wrapper.palette_image_hash !== heroPaletteImageHash(heroSrc)) {
+        return {
+          regenerate: true,
+          reason: "hero image changed since palette generation - regenerate from the current hero",
+          heroSrc,
+          source,
+        }
+      }
+    }
     return {
       regenerate: false,
-      reason: `palette already established (${source}) — auto extraction suppressed to protect it`,
+      reason: `palette already established (${source}) - auto extraction suppressed to protect it`,
       heroSrc,
       source,
     }
@@ -113,7 +140,7 @@ export function describeRegenerateDecision(
   }
   return {
     regenerate: true,
-    reason: "fresh template hero with only flat/family style — extract from the hero",
+    reason: "fresh template hero with only flat/family style - extract from the hero",
     heroSrc,
     source,
   }

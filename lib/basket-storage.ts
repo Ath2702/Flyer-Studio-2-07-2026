@@ -6,6 +6,32 @@ import type { BasketSummary, BasketWithItems } from "./baskets"
 const RECENT_BASKETS_KEY = "shelfsnap_recent_basket_v1"
 export const BASKETS_CHANGED_EVENT = "basket-changed"
 
+// Wipe every shelfsnap-owned localStorage key. Called on logout so that signing
+// in as a different user on the same browser cannot reveal the previous user's
+// recent baskets, draft flyers, inventory cache, image library, etc. RLS already
+// stops cross-tenant DB reads — this is the client-side mirror of that promise.
+export function clearShelfsnapLocalState() {
+  if (typeof window === "undefined") return
+  try {
+    const keysToRemove: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (!key) continue
+      if (
+        key.startsWith("shelfsnap_") ||
+        key.startsWith("ai_lab_") ||
+        key === "supabase_templates_v1" ||
+        key === "template_broken_image_urls_v1"
+      ) {
+        keysToRemove.push(key)
+      }
+    }
+    keysToRemove.forEach((key) => localStorage.removeItem(key))
+  } catch {
+    // Quota / private mode — best-effort cleanup.
+  }
+}
+
 export function dispatchBasketsChanged() {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event(BASKETS_CHANGED_EVENT))

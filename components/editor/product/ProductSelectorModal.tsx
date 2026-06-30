@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input"
 import { formatInr } from "@/lib/discount"
 import { searchImageBankItems } from "@/lib/image-bank-search"
+import { deriveSupabaseImageBankThumbnailUrl } from "@/lib/image-bank-thumbnails"
 import type { Product } from "@/lib/types"
 
 interface ProductSelectorModalProps {
@@ -61,7 +62,12 @@ export function ProductSelectorModal({
             return (
               <div key={product.id} className="grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 rounded-[8px] border bg-white p-2">
                 <div className="size-14 overflow-hidden rounded-md bg-slate-50">
-                  <SafeProductImage src={product.image_url ?? null} alt={product.name} fallbackName={product.name} className="h-full w-full object-contain p-1" />
+                  <SafeProductImage
+                    src={deriveSupabaseImageBankThumbnailUrl(product.image_url) ?? product.image_url ?? null}
+                    alt={product.name}
+                    fallbackName={product.name}
+                    className="h-full w-full object-contain p-1"
+                  />
                 </div>
                 <div className="min-w-0">
                   <div className="truncate text-sm font-bold">{product.name}</div>

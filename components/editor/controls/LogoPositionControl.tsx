@@ -45,6 +45,7 @@ export function LogoPositionControl({ value, fallbackPosition, onChange }: LogoP
   const padRef = useRef<HTMLDivElement>(null)
   const rafRef = useRef<number | null>(null)
   const latestPositionRef = useRef<LogoPositionValue>({ x: 0, y: 0 })
+  const draggingRef = useRef(false)
   const [dragging, setDragging] = useState(false)
   const externalPosition = useMemo(
     () => clampLogoPosition(value ?? legacyLogoPositionToXY(fallbackPosition)),
@@ -134,6 +135,7 @@ export function LogoPositionControl({ value, fallbackPosition, onChange }: LogoP
         )}
         style={{ touchAction: "none" }}
         onPointerDown={(event) => {
+          draggingRef.current = true
           setDragging(true)
           event.currentTarget.setPointerCapture?.(event.pointerId)
           if (!(event.target instanceof HTMLElement && event.target.closest("[data-logo-position-dot]"))) {
@@ -141,14 +143,18 @@ export function LogoPositionControl({ value, fallbackPosition, onChange }: LogoP
           }
         }}
         onPointerMove={(event) => {
-          if (dragging) updateFromPointer(event)
+          if (draggingRef.current) updateFromPointer(event)
         }}
         onPointerUp={(event) => {
+          draggingRef.current = false
           setDragging(false)
           event.currentTarget.releasePointerCapture?.(event.pointerId)
           updateFromPointer(event, true)
         }}
-        onPointerCancel={() => setDragging(false)}
+        onPointerCancel={() => {
+          draggingRef.current = false
+          setDragging(false)
+        }}
       >
         <div className="absolute inset-2 rounded-md border border-dashed border-[#ED1648]/35" aria-hidden="true" />
         <span

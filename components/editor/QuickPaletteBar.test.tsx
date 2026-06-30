@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { QuickPaletteBar } from "@/components/editor/QuickPaletteBar"
@@ -49,6 +49,26 @@ describe("QuickPaletteBar", () => {
     const grid = useEditorStore.getState().zones?.productGrid
     expect(grid?.productAreaBackground).toBe("#ABCDEF")
     expect(grid?.productAreaBackgroundOverride).toBe(true)
+  })
+
+  it("opens the react-colorful grid picker from the tablet-sized swatch button", () => {
+    render(<QuickPaletteBar />)
+
+    const toggle = screen.getByTestId("quick-grid-color-toggle")
+    fireEvent.pointerDown(toggle)
+    fireEvent.click(toggle)
+
+    expect(document.querySelector(".react-colorful")).toBeInTheDocument()
+  })
+
+  it("opens the react-colorful footer picker from the tablet-sized swatch button", () => {
+    render(<QuickPaletteBar />)
+
+    const toggle = screen.getByTestId("quick-footer-color-toggle")
+    fireEvent.pointerDown(toggle)
+    fireEvent.click(toggle)
+
+    expect(document.querySelector(".react-colorful")).toBeInTheDocument()
   })
 
   it("coalesces live grid color previews to one animation frame", () => {
@@ -136,5 +156,21 @@ describe("QuickPaletteBar", () => {
     const grid = useEditorStore.getState().zones?.productGrid
     expect(grid?.productAreaBackground).toBe("#445566")
     expect(grid?.productAreaBackgroundOverride).toBe(true)
+  })
+
+  it("uses the browser eyedropper to pick a grid color from the screen", async () => {
+    const eyedropperOpen = vi.fn().mockResolvedValue({ sRGBHex: "#905003" })
+    vi.stubGlobal("EyeDropper", class {
+      open = eyedropperOpen
+    })
+
+    render(<QuickPaletteBar />)
+    fireEvent.click(within(screen.getByTestId("quick-grid-color")).getByLabelText("Grid background color"))
+    fireEvent.click(screen.getByRole("button", { name: "Pick color from screen" }))
+
+    await waitFor(() => {
+      expect(useEditorStore.getState().zones?.productGrid.productAreaBackground).toBe("#905003")
+    })
+    expect(useEditorStore.getState().zones?.productGrid.productAreaBackgroundOverride).toBe(true)
   })
 })

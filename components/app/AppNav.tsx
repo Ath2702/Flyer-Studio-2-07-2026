@@ -31,6 +31,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
+import { clearShelfsnapLocalState } from "@/lib/basket-storage"
 import { getBrowserSupabase } from "@/lib/supabase/client"
 import { isAILabEnabled } from "@/lib/feature-flags"
 import { cn } from "@/lib/utils"
@@ -109,7 +110,11 @@ function UserFooter({ collapsed = false }: { collapsed?: boolean }) {
   async function handleLogout() {
     const supabase = getBrowserSupabase()
     if (!supabase) return
+    // Order matters: fire the auth-logout event first so listeners (query cache)
+    // clear in-memory state, then wipe localStorage, then sign out of Supabase,
+    // then force a full reload via window.location to drop any remaining React state.
     window.dispatchEvent(new Event("auth-logout"))
+    clearShelfsnapLocalState()
     await supabase.auth.signOut()
     window.location.href = "/login"
   }

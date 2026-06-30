@@ -207,7 +207,11 @@ export default function LibraryPage() {
     let count = 0
     for (const file of Array.from(files)) {
       if (!file.type.startsWith("image/")) continue
-      await saveLocalImage(file, source)
+      const imageUrl = await saveLocalImage(file, source)
+      if (!imageUrl) {
+        toast.error("Could not process this image. Try a smaller file or a different format.")
+        return
+      }
       count++
     }
     if (count) {
@@ -516,7 +520,10 @@ export default function LibraryPage() {
 
       <div className="sticky top-0 z-20 -mx-2 grid gap-2 border-y bg-background/95 px-2 py-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex min-w-[260px] flex-1 items-center gap-2 rounded-[8px] border bg-card px-3 shadow-sm">
+          <div
+            data-testid="library-product-search-shell"
+            className="flex min-w-[260px] flex-1 items-center gap-2 rounded-[8px] border border-[#FACC15] bg-card px-3 shadow-[0_0_0_1px_rgba(250,204,21,0.35)] transition focus-within:ring-2 focus-within:ring-[#FACC15]/45"
+          >
             <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <Input
               placeholder="Search biscuits, Tata Tea, surf, atta 5kg..."

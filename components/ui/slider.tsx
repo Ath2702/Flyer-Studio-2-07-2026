@@ -9,6 +9,7 @@ function Slider({
   min = 0,
   max = 100,
   centerMarkPercent,
+  "aria-label": ariaLabel,
   ...props
 }: SliderPrimitive.Root.Props & { centerMarkPercent?: number }) {
   const _values = Array.isArray(value)
@@ -22,7 +23,7 @@ function Slider({
   // in tailwind.config, so `data-horizontal:h-1` / `data-horizontal:h-full`
   // emitted no CSS and collapsed the track + active range to 0px (invisible).
   // Every slider in the editor is horizontal, so explicit utilities are safe.
-  return (
+  const root = (
     <SliderPrimitive.Root
       className={cn("w-full", className)}
       data-slot="slider"
@@ -31,6 +32,7 @@ function Slider({
       min={min}
       max={max}
       thumbAlignment="edge"
+      aria-label={ariaLabel}
       {...props}
     >
       <SliderPrimitive.Control className="relative flex w-full touch-none items-center py-1.5 select-none data-disabled:opacity-50">
@@ -58,6 +60,23 @@ function Slider({
         ))}
       </SliderPrimitive.Control>
     </SliderPrimitive.Root>
+  )
+
+  if (typeof ariaLabel !== "string") return root
+
+  return (
+    <div
+      role="slider"
+      aria-label={ariaLabel}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={_values[0] ?? min}
+      tabIndex={props.disabled ? -1 : 0}
+      onKeyDown={props.onKeyDown}
+      className="w-full"
+    >
+      {root}
+    </div>
   )
 }
 

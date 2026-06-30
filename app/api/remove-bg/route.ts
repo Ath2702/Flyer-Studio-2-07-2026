@@ -98,9 +98,15 @@ async function removeBackground(request: Request) {
     return NextResponse.json({ error: uploadError.message }, { status: 500 })
   }
 
-  const { data: urlData } = supabase.storage.from("store-uploads").getPublicUrl(upload.path)
+  const { data: signed, error: signError } = await supabase.storage
+    .from("store-uploads")
+    .createSignedUrl(upload.path, 60 * 60 * 24 * 7) // 7 days
 
-  return NextResponse.json({ url: urlData.publicUrl })
+  if (signError || !signed) {
+    return NextResponse.json({ error: "Could not sign URL" }, { status: 500 })
+  }
+
+  return NextResponse.json({ url: signed.signedUrl })
 }
 
 export const POST = withLogging(withNoStore(removeBackground))

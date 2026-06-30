@@ -14,6 +14,9 @@ interface VirtualGridProps<T> {
   overscanRows?: number
   className?: string
   gridClassName?: string
+  onEndReached?: () => void
+  endReachedMargin?: number
+  endContent?: ReactNode
   getKey: (item: T) => string
   renderItem: (item: T, index: number) => ReactNode
 }
@@ -26,6 +29,9 @@ export function VirtualGrid<T>({
   overscanRows = 2,
   className,
   gridClassName,
+  onEndReached,
+  endReachedMargin = 480,
+  endContent,
   getKey,
   renderItem,
 }: VirtualGridProps<T>) {
@@ -75,6 +81,10 @@ export function VirtualGrid<T>({
           height: target.clientHeight,
           scrollTop: target.scrollTop,
         })
+        if (onEndReached) {
+          const remaining = target.scrollHeight - target.scrollTop - target.clientHeight
+          if (remaining <= endReachedMargin) onEndReached()
+        }
       }}
     >
       <div style={{ height: window.totalHeight, position: "relative" }}>
@@ -91,6 +101,7 @@ export function VirtualGrid<T>({
           ))}
         </div>
       </div>
+      {endContent}
     </div>
   )
 }

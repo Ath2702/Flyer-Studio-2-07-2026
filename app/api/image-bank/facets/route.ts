@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 
-import { withNoStore } from "@/lib/server/cache-control"
+import { publicShortCacheHeaders, withNoStore } from "@/lib/server/cache-control"
 import { withLogging } from "@/lib/server/logger"
 import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
@@ -19,6 +19,13 @@ function toSortedValues(entries: FacetEntry[] | null | undefined): string[] {
     if (value) set.add(value)
   }
   return Array.from(set).sort((a, b) => a.localeCompare(b))
+}
+
+function withFacetCache<T extends Response>(response: T): T {
+  for (const [k, v] of Object.entries(publicShortCacheHeaders({ maxAge: 60, sMaxAge: 300, staleWhileRevalidate: 600 }))) {
+    response.headers.set(k, v)
+  }
+  return response
 }
 
 // Legacy fallback: aggregate distinct category/brand in route code from a bounded
@@ -78,11 +85,11 @@ async function getImageBankFacets(request: Request) {
     const totalRaw = row?.total
     const total =
       typeof totalRaw === "number" ? totalRaw : typeof totalRaw === "string" ? Number(totalRaw) : 0
-    return NextResponse.json({
+    return withFacetCache(NextResponse.json({
       categories: toSortedValues(row?.categories),
       brands: toSortedValues(row?.brands),
       total: Number.isFinite(total) ? total : 0,
-    })
+    }))
   }
 
   // RPC missing (not migrated yet) → bounded legacy aggregation.
@@ -90,7 +97,7 @@ async function getImageBankFacets(request: Request) {
   if ("error" in fallback) {
     return NextResponse.json({ error: fallback.error }, { status: 500 })
   }
-  return NextResponse.json(fallback)
+  return withFacetCache(NextResponse.json(fallback))
 }
 
-export const GET = withLogging(withNoStore(getImageBankFacets))
+export const GET = withLogging(getImageBankFacets)

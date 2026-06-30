@@ -73,9 +73,11 @@ type PaletteSeed = {
 type FamilyPalette = Required<Pick<PaletteSeed, "primary" | "secondary" | "accent" | "price">>
 
 const GRID_DARKEN_AMOUNT = 0.3
+const HERO_GRID_DARKEN_AMOUNT = 0.45
 const MIN_GRID_BORDER_CONTRAST = 1.6
 const MIN_FOOTER_TEXT_CONTRAST = 4.5
 const MIN_FOOTER_ACCENT_CONTRAST = 3
+const MIN_FOOTER_HERO_CONTRAST = 3
 const MAX_AUTO_FOOTER_LUMINANCE = 0.9
 const DEFAULT_DARK_TEXT = "#111827"
 const DEFAULT_LIGHT_TEXT = "#FFFFFF"
@@ -203,6 +205,35 @@ function safeAutoFooterBackground(candidate: string, secondary: string, surfaceP
     darken(surfacePrimary, 0.45),
   ]
   return fallbacks.find((color) => !isNearWhiteSurface(color)) ?? darken(surfacePrimary, 0.6)
+}
+
+function contrastSafeAutoFooterBackground(
+  candidate: string,
+  secondary: string,
+  surfacePrimary: string,
+  heroBackground: string,
+  familyAccent: string
+): string {
+  const safeCandidate = safeAutoFooterBackground(candidate, secondary, surfacePrimary)
+  const candidateBlendsIntoHero =
+    contrastRatio(safeCandidate, heroBackground) < MIN_FOOTER_HERO_CONTRAST &&
+    hueDelta(colorStats(safeCandidate).hue, colorStats(heroBackground).hue) < 35
+  if (!candidateBlendsIntoHero) return safeCandidate
+
+  const fallbacks = [
+    familyAccent,
+    secondary,
+    darken(secondary, 0.35),
+    darken(surfacePrimary, HERO_GRID_DARKEN_AMOUNT),
+    darken(surfacePrimary, 0.6),
+  ]
+
+  for (const color of fallbacks) {
+    const safe = safeAutoFooterBackground(color, secondary, surfacePrimary)
+    if (contrastRatio(safe, heroBackground) >= MIN_FOOTER_HERO_CONTRAST) return safe
+  }
+
+  return ensureContrast(familyAccent, heroBackground, MIN_FOOTER_HERO_CONTRAST)
 }
 
 function ensureReadableText(candidate: string, background: string): string {
@@ -385,6 +416,11 @@ function isWarmRedHue(hex: string): boolean {
   return saturation > 0.3 && (hue <= 30 || hue >= 320)
 }
 
+function hueDelta(a: number, b: number): number {
+  const d = Math.abs(a - b) % 360
+  return d > 180 ? 360 - d : d
+}
+
 function isCoolHue(hex: string): boolean {
   const { hue, saturation } = colorStats(hex)
   return saturation > 0.2 && hue >= 150 && hue <= 280
@@ -461,6 +497,10 @@ export function hasCustomColor(current: unknown, templateDefault: unknown, style
 
 function deriveGridBackground(primary: string, style: TemplateStyle, family: PaletteFamily, custom: PaletteSeed): string {
   if (custom.gridBackground) return custom.gridBackground
+  if (custom.primary) {
+    const source = colorStats(primary).luminance > 0.75 && custom.secondary ? custom.secondary : primary
+    return darken(source, HERO_GRID_DARKEN_AMOUNT)
+  }
   const savedGrid = colorOr(style.product_area_background_color ?? style.grid_bg, DEFAULT_RETAIL_PALETTE.grid_bg)
   if (hasGenericRetailStyle(style) || isWashedGridSurface(savedGrid) || family !== "generic") return darken(primary, GRID_DARKEN_AMOUNT)
   return savedGrid
@@ -476,6 +516,12 @@ export function resolveFlyerSurfacePalette(
   zones: FlyerZones,
   templateOverride?: TemplateDefinition | null
 ): ResolvedFlyerPalette {
+  // Surface priority, highest to lowest:
+  // 1. Explicit manual overrides from user color controls.
+  // 2. Hero-derived `style_json.palette_custom` roles.
+  // 3. Saved/template surface colors that differ from template defaults.
+  // 4. Family palette fallback based on taxonomy/copy.
+  // 5. DEFAULT_RETAIL_PALETTE last-resort roles.
   const template = resolveTemplate(zones, templateOverride)
   const style = resolveTemplateStyle(zones, template)
   const family = classifyPaletteFamily(template, zones, style)
@@ -483,6 +529,7 @@ export function resolveFlyerSurfacePalette(
     ...customPaletteFromStyleJson(template?.style_json),
     ...customPaletteFromStyleJson(zones.style_json),
   }
+  const hasHeroCustomPalette = Boolean(custom.primary || custom.gridBackground || custom.footerBackground || custom.secondary)
 
   const heroDominant = stylePrimary(style, template, family, custom)
   // The grid/footer surface stays in the family hue lane unless the colour came
@@ -494,7 +541,10 @@ export function resolveFlyerSurfacePalette(
 
   const currentGridBackground = colorOr(zones.productGrid.productAreaBackground, style.grid_bg)
   const defaultGridBackground = templateDefaultGridBackground(template, style)
-  const hasCustomGridBackground = zones.productGrid.productAreaBackgroundOverride === true || hasCustomColor(currentGridBackground, defaultGridBackground, style.grid_bg)
+  const hasManualGridBackground = zones.productGrid.productAreaBackgroundManualOverride === true
+  const hasCustomGridBackground =
+    hasManualGridBackground ||
+    (!hasHeroCustomPalette && hasCustomColor(currentGridBackground, defaultGridBackground, style.grid_bg))
   const gridBackground = hasCustomGridBackground ? currentGridBackground : deriveGridBackground(surfacePrimary, style, family, custom)
   const gridGutter = hasCustomGridBackground ? gridBackground : custom.gridGutter ?? gridBackground
 
@@ -503,12 +553,20 @@ export function resolveFlyerSurfacePalette(
 
   const currentFooterBackground = colorOr(zones.footer.backgroundColor, style.footer_bg)
   const defaultFooterBackground = templateDefaultFooterBackground(template, style)
-  const hasTrustedFooterBackground = zones.footer.footerBackgroundOverride === true
-  const hasCustomFooterBackground = hasTrustedFooterBackground || hasCustomColor(currentFooterBackground, defaultFooterBackground, style.footer_bg)
+  const hasTrustedFooterBackground = zones.footer.footerBackgroundManualOverride === true
+  const hasCustomFooterBackground =
+    hasTrustedFooterBackground ||
+    (!hasHeroCustomPalette && hasCustomColor(currentFooterBackground, defaultFooterBackground, style.footer_bg))
   const rawFooterBackground = hasCustomFooterBackground ? currentFooterBackground : custom.footerBackground ?? secondary
   const footerBackground = hasTrustedFooterBackground
     ? rawFooterBackground
-    : safeAutoFooterBackground(rawFooterBackground, custom.footerBackground ?? secondary, surfacePrimary)
+    : contrastSafeAutoFooterBackground(
+        rawFooterBackground,
+        custom.footerBackground ?? secondary,
+        surfacePrimary,
+        heroBackground,
+        templateAccent
+      )
 
   // Footer text + accent are auto-derived from the background unless the user
   // explicitly picked them in the editor (override flag). Without the flag the

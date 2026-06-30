@@ -202,12 +202,16 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
         <button type="button" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-zinc-600 dark:text-zinc-400 transition-all hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-white/[0.04] dark:hover:text-white" aria-label="Back to templates" onClick={requestLeave}>
           <ArrowLeft className="size-4" aria-hidden />
         </button>
-        <div className="hidden items-center gap-2 sm:flex">
-          <div className="flex h-9 w-28 items-center justify-center overflow-hidden rounded-md bg-slate-900 px-2 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.15)] ring-1 ring-slate-950 dark:bg-white/[0.02] dark:shadow-none dark:ring-white/[0.05]" aria-label={APP_BRAND.name}>
-            <Image src={APP_BRAND.logoSrc} alt={APP_BRAND.logoAlt} width={128} height={44} className="h-5 w-24 object-contain opacity-90" priority />
-          </div>
-          <span className="hidden text-xs font-bold text-zinc-900 2xl:inline">{APP_BRAND.shortName}</span>
-        </div>
+        <Link href="/templates" className="hidden items-center gap-2 sm:flex" aria-label={APP_BRAND.name}>
+          <svg viewBox="0 0 32 36" className="h-9 w-9 text-zinc-900 dark:text-white" fill="none" aria-hidden>
+            <path d="M4 3 L20 3 L28 11 L28 25 L20 33 L4 33 Z" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+            <path d="M20 3 L28 11 L20 11 Z" fill="#ED1648" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+            <path d="M28 25 L20 33 L20 25 Z" fill="#ED1648" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+          </svg>
+          <span className="hidden text-sm font-black tracking-[0.04em] text-zinc-900 dark:text-white md:inline">
+            FLYER <span className="text-primary">STUDIYO</span>
+          </span>
+        </Link>
         <input
           className="min-w-0 rounded-md bg-transparent px-2 py-1 text-[15px] font-medium tracking-tight text-zinc-900 dark:text-zinc-100 outline-none transition-colors hover:bg-zinc-100 dark:hover:bg-white/[0.04] focus:bg-zinc-200/50 dark:focus:bg-white/[0.06] focus:ring-1 focus:ring-zinc-300 dark:focus:ring-white/20 sm:w-44 lg:w-48 xl:w-52"
           value={title}

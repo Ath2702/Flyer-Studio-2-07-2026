@@ -133,6 +133,8 @@ describe("Library page image-bank search", () => {
 
     render(<LibraryPage />)
 
+    expect(screen.getByTestId("library-product-search-shell")).toHaveClass("border-[#FACC15]")
+
     await waitFor(() => {
       const latest = searchUrls(fetchMock).at(-1)
       expect(latest?.searchParams.get("q")).toBeNull()

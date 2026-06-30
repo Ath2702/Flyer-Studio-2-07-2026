@@ -77,8 +77,10 @@ describe("ColorEditor", () => {
     const zones = useEditorStore.getState().zones
     expect(zones?.productGrid.productAreaBackground).toBe("#ECFDF5")
     expect(zones?.productGrid.productAreaBackgroundOverride).toBe(true)
+    expect(zones?.productGrid.productAreaBackgroundManualOverride).toBe(true)
     expect(zones?.productGrid.globalCardBackground).toBe("#FFF7ED")
     expect(zones?.footer.backgroundColor).toBe("#134E4A")
+    expect(zones?.footer.footerBackgroundManualOverride).toBe(true)
     expect(screen.queryByLabelText("Product card border/divider color swatch")).toBeNull()
   })
 
@@ -260,6 +262,12 @@ describe("ColorEditor", () => {
     expect(screen.getByTestId("palette-chip-footer")).toBeInTheDocument()
     expect(screen.getByTestId("palette-chip-price-badge")).toBeInTheDocument()
     expect(screen.getByTestId("palette-chip-date-badge")).toBeInTheDocument()
+  })
+
+  it("shows a manual refresh action for the hero palette", () => {
+    render(<ColorEditor />)
+
+    expect(screen.getByRole("button", { name: "Refresh palette from hero" })).toBeInTheDocument()
   })
 
   it("previews fast swatch input without committing every drag tick", () => {

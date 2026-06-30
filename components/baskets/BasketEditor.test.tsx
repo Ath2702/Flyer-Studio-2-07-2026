@@ -238,6 +238,33 @@ describe("BasketEditor draft recovery", () => {
     expect(localStorage.getItem(basketDraftKey())).toBeNull()
   }, 15000)
 
+  it("does not background flush while a manual save is already in progress", async () => {
+    let resolveSave!: (response: Response) => void
+    const fetchSpy = vi.spyOn(window, "fetch").mockReturnValue(
+      new Promise<Response>((resolve) => {
+        resolveSave = resolve
+      })
+    )
+
+    renderNewBasket()
+    fireEvent.change(screen.getByLabelText(/Basket Name/), { target: { value: "Weekend basket" } })
+    fireEvent.click(screen.getByTestId("add-product"))
+    fireEvent.click(screen.getByText("Select two products"))
+    await waitFor(() => expect(readDraft()?.selected_products).toHaveLength(2))
+
+    fireEvent.click(screen.getByTestId("save-basket"))
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
+
+    const unloadEvent = new Event("beforeunload", { cancelable: true }) as BeforeUnloadEvent
+    window.dispatchEvent(unloadEvent)
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    resolveSave({
+      ok: true,
+      json: async () => ({ basket: { id: "basket-1" } }),
+    } as Response)
+  }, 15000)
+
   it("keeps the user on the basket page when save-and-leave server save fails", async () => {
     vi.spyOn(window, "fetch").mockResolvedValue({
       ok: false,

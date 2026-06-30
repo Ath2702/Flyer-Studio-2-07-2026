@@ -12,7 +12,7 @@ export default function Loading() {
         </div>
       </div>
       <h2 className="animate-rise-in text-xl font-bold tracking-tight text-foreground">
-        Loading Flyer Studio...
+        Loading Flyer Studiyo...
       </h2>
       <p className="mt-2 animate-rise-in text-sm text-muted-foreground [animation-delay:120ms]">
         Preparing your creative space.

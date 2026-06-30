@@ -286,6 +286,23 @@ describe("ProductsEditor", () => {
     expect(screen.queryByText("Editing Product 6")).not.toBeInTheDocument()
   }, 15000)
 
+  it("compacts removed products in the side panel to match the canvas slot list", () => {
+    useEditorStore.getState().init("products-panel-removed-slot-test", productPanelZonesWithSlots(3))
+    useEditorStore.getState().setProducts(sampleProducts)
+    useEditorStore.getState().updateProductState(sampleProducts[0].id, (state) => ({
+      ...state,
+      removed_from_flyer: true,
+    }))
+
+    render(<ProductsEditor />)
+
+    expect(screen.getByText("2 items")).toBeInTheDocument()
+    expect(screen.queryByText(sampleProducts[0].name)).not.toBeInTheDocument()
+    expect(screen.getByText(sampleProducts[1].name)).toBeInTheDocument()
+    expect(screen.getByText(sampleProducts[2].name)).toBeInTheDocument()
+    expect(screen.queryByText("Empty slot")).not.toBeInTheDocument()
+  }, 15000)
+
   it("shows invalid MRP warnings for percentage badges and empty slots as add rows", () => {
     const zones = productPanelZonesWithSlots(2)
     zones.productGrid.productIds = [sampleProducts[0].id, ""]

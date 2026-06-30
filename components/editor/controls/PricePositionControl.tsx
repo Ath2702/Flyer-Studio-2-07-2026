@@ -22,6 +22,7 @@ export function PricePositionControl({ value, onChange, onReset }: PricePosition
   const padRef = useRef<HTMLDivElement>(null)
   const rafRef = useRef<number | null>(null)
   const latestPositionRef = useRef<PriceBlockPosition>(DEFAULT_VISUAL_PRICE_BLOCK_POSITION)
+  const draggingRef = useRef(false)
   const [dragging, setDragging] = useState(false)
   const externalPosition = useMemo(
     () => (value == null ? DEFAULT_VISUAL_PRICE_BLOCK_POSITION : clampPriceBlockPosition(value)),
@@ -71,6 +72,7 @@ export function PricePositionControl({ value, onChange, onReset }: PricePosition
   const resetPosition = useCallback(() => {
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
     rafRef.current = null
+    draggingRef.current = false
     latestPositionRef.current = DEFAULT_VISUAL_PRICE_BLOCK_POSITION
     setDragging(false)
     setVisualPosition(DEFAULT_VISUAL_PRICE_BLOCK_POSITION)
@@ -126,6 +128,7 @@ export function PricePositionControl({ value, onChange, onReset }: PricePosition
         )}
         style={{ touchAction: "none" }}
         onPointerDown={(event) => {
+          draggingRef.current = true
           setDragging(true)
           event.currentTarget.setPointerCapture?.(event.pointerId)
           if (!(event.target instanceof HTMLElement && event.target.closest("[data-price-position-dot]"))) {
@@ -133,14 +136,18 @@ export function PricePositionControl({ value, onChange, onReset }: PricePosition
           }
         }}
         onPointerMove={(event) => {
-          if (dragging) updateFromPointer(event)
+          if (draggingRef.current) updateFromPointer(event)
         }}
         onPointerUp={(event) => {
+          draggingRef.current = false
           setDragging(false)
           event.currentTarget.releasePointerCapture?.(event.pointerId)
           updateFromPointer(event, true)
         }}
-        onPointerCancel={() => setDragging(false)}
+        onPointerCancel={() => {
+          draggingRef.current = false
+          setDragging(false)
+        }}
       >
         {/* Product-card silhouette: image area + a price chip + name strip, so the
             drag target maps to a real card. Yellow accents give clear contrast. */}

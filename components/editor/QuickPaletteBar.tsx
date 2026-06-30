@@ -1,9 +1,11 @@
 "use client"
 
-import { useEffect, useMemo, useState, type ComponentType } from "react"
-import { LayoutGrid, PanelBottom, PencilRuler, RotateCcw } from "lucide-react"
+import { useEffect, useMemo, useRef, useState, type ComponentType } from "react"
+import { LayoutGrid, PanelBottom, PencilRuler, Pipette, RotateCcw } from "lucide-react"
+import { HexColorPicker } from "react-colorful"
 
 import { useRafColorPreview } from "@/components/editor/controls/useRafColorPreview"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { resolveFlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
 import { getTemplateBySlug, sampleTemplates } from "@/lib/sample-templates"
 import { useEditorStore } from "@/lib/editor-store"
@@ -30,6 +32,17 @@ function normalizeHex(value: string) {
   return next.startsWith("#") ? next.toUpperCase() : `#${next.toUpperCase()}`
 }
 
+type NativeEyeDropper = {
+  open: () => Promise<{ sRGBHex: string }>
+}
+
+type NativeEyeDropperConstructor = new () => NativeEyeDropper
+
+function getNativeEyeDropper(): NativeEyeDropperConstructor | null {
+  if (typeof window === "undefined") return null
+  return (window as Window & { EyeDropper?: NativeEyeDropperConstructor }).EyeDropper ?? null
+}
+
 function SwatchButton({
   label,
   icon: Icon,
@@ -49,8 +62,10 @@ function SwatchButton({
 }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(toColorInputValue(color, fallback))
-  const { schedulePreview } = useRafColorPreview(onPreview)
+  const skipCloseCommitRef = useRef(false)
+  const { schedulePreview, cancelPreview } = useRafColorPreview(onPreview)
   const currentValue = toColorInputValue(color, fallback)
+  const EyeDropper = getNativeEyeDropper()
 
   useEffect(() => {
     setDraft(currentValue)
@@ -65,37 +80,83 @@ function SwatchButton({
   function commit(value: string) {
     const next = normalizeHex(value)
     setDraft(next)
+    cancelPreview()
     if (HEX.test(next)) onCommit(next)
+  }
+
+  function closeAndCommit() {
+    commit(draft)
+    setOpen(false)
+  }
+
+  async function pickFromScreen() {
+    if (!EyeDropper) return
+    try {
+      const result = await new EyeDropper().open()
+      const next = normalizeHex(result.sRGBHex)
+      if (!HEX.test(next)) return
+      skipCloseCommitRef.current = true
+      commit(next)
+      setOpen(false)
+    } catch {
+      // Browser eyedropper rejects when the user cancels.
+    }
   }
 
   return (
     <div data-testid={testId} className="relative">
-      <button
-        type="button"
-        title={label}
-        aria-label={label}
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className="grid size-9 place-items-center rounded-full border border-white/60 shadow-sm ring-1 ring-black/10 transition hover:scale-105"
-        style={{ background: currentValue }}
-      >
-        {/* mix-blend keeps the icon visible on any swatch colour (light or dark). */}
-        <Icon className="size-4 text-white mix-blend-difference" />
-      </button>
-      {open ? (
-        <div className="absolute right-11 top-1/2 z-50 w-48 -translate-y-1/2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-xl">
-          <div className="mb-2 text-xs font-bold leading-tight">{label}</div>
-          <div className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-2">
+      <Popover open={open} onOpenChange={(nextOpen) => {
+        setOpen(nextOpen)
+        if (!nextOpen) {
+          if (skipCloseCommitRef.current) {
+            skipCloseCommitRef.current = false
+          } else {
+            commit(draft)
+          }
+        }
+      }}>
+        <PopoverTrigger
+          type="button"
+          title={label}
+          aria-label={label}
+          aria-expanded={open}
+          data-testid={`${testId}-toggle`}
+          data-touch="true"
+          data-color-swatch="true"
+          className="grid size-9 place-items-center rounded-full border border-white/60 shadow-sm ring-1 ring-black/10 transition hover:scale-105"
+          style={{ background: currentValue }}
+          onPointerDown={(event) => event.stopPropagation()}
+          onTouchStart={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {/* mix-blend keeps the icon visible on any swatch colour (light or dark). */}
+          <Icon className="size-4 text-white mix-blend-difference" />
+        </PopoverTrigger>
+        <PopoverContent side="left" align="center" sideOffset={8} collisionPadding={16} className="w-56 p-3">
+          <div className="space-y-2">
+            <div className="text-xs font-bold leading-tight">{label}</div>
+            {EyeDropper ? (
+              <button
+                type="button"
+                onClick={pickFromScreen}
+                className="flex h-8 w-full items-center justify-start gap-2 rounded-md border bg-background px-2 text-xs font-semibold hover:bg-muted"
+              >
+                <Pipette className="size-3.5" aria-hidden />
+                Pick color from screen
+              </button>
+            ) : null}
+            <HexColorPicker color={currentValue} onChange={preview} style={{ width: 200, height: 160 }} />
             <input
               type="color"
               aria-label={`${label} picker`}
               value={currentValue}
+              tabIndex={-1}
               onInput={(event) => preview((event.target as HTMLInputElement).value)}
               onChange={(event) => {
                 if (event.nativeEvent.type === "input") return
                 commit(event.target.value)
               }}
-              className="h-10 w-14 cursor-pointer rounded-md border bg-transparent p-1"
+              className="sr-only pointer-events-none"
             />
             <input
               aria-label={`${label} hex`}
@@ -111,19 +172,16 @@ function SwatchButton({
               }}
               className="h-10 min-w-0 rounded-md border bg-background px-2 font-mono text-xs uppercase text-foreground"
             />
+            <button
+              type="button"
+              onClick={closeAndCommit}
+              className="h-8 w-full rounded-md border bg-background text-xs font-semibold hover:bg-muted"
+            >
+              Done
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              commit(draft)
-              setOpen(false)
-            }}
-            className="mt-2 h-8 w-full rounded-md border bg-background text-xs font-semibold hover:bg-muted"
-          >
-            Done
-          </button>
-        </div>
-      ) : null}
+        </PopoverContent>
+      </Popover>
     </div>
   )
 }
@@ -146,11 +204,11 @@ export function QuickPaletteBar() {
   // changes (matches the Colors module + applyPaletteToZones behaviour).
   const applyGrid = (value: string) => (current: FlyerZones) => ({
     ...current,
-    productGrid: { ...current.productGrid, productAreaBackground: value, productAreaBackgroundOverride: true },
+    productGrid: { ...current.productGrid, productAreaBackground: value, productAreaBackgroundOverride: true, productAreaBackgroundManualOverride: true },
   })
   const applyFooter = (value: string) => (current: FlyerZones) => ({
     ...current,
-    footer: { ...current.footer, backgroundColor: value, footerBackgroundOverride: true },
+    footer: { ...current.footer, backgroundColor: value, footerBackgroundOverride: true, footerBackgroundManualOverride: true },
   })
 
   // Reset both surfaces back to the auto/template palette (clears the manual grid
@@ -166,9 +224,10 @@ export function QuickPaletteBar() {
           ...current.productGrid,
           productAreaBackground: templateZones.productGrid.productAreaBackground,
           productAreaBackgroundOverride: false,
+          productAreaBackgroundManualOverride: false,
           gridBorderColor: templateZones.productGrid.gridBorderColor,
         },
-        footer: { ...current.footer, backgroundColor: templateZones.footer.backgroundColor, footerBackgroundOverride: false, footerTextColorOverride: false, footerAccentColorOverride: false },
+        footer: { ...current.footer, backgroundColor: templateZones.footer.backgroundColor, footerBackgroundOverride: false, footerBackgroundManualOverride: false, footerTextColorOverride: false, footerAccentColorOverride: false },
       }
       const palette = resolveFlyerSurfacePalette(baseline)
       return {
@@ -177,9 +236,10 @@ export function QuickPaletteBar() {
           ...current.productGrid,
           productAreaBackground: palette.gridBackground,
           productAreaBackgroundOverride: false,
+          productAreaBackgroundManualOverride: false,
           gridBorderColor: palette.gridBorder,
         },
-        footer: { ...current.footer, backgroundColor: palette.footerBackground, footerBackgroundOverride: false, footerTextColorOverride: false, footerAccentColorOverride: false },
+        footer: { ...current.footer, backgroundColor: palette.footerBackground, footerBackgroundOverride: false, footerBackgroundManualOverride: false, footerTextColorOverride: false, footerAccentColorOverride: false },
       }
     })
   }

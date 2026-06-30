@@ -199,6 +199,7 @@ export interface FlyerZones {
     priceBadgeSize: number
     productAreaBackground: string
     productAreaBackgroundOverride?: boolean
+    productAreaBackgroundManualOverride?: boolean
     cardBackground: string
     globalCardBackground?: string
     productNameBackground?: string
@@ -223,6 +224,7 @@ export interface FlyerZones {
     qrVisible: boolean
     backgroundColor: string
     footerBackgroundOverride?: boolean
+    footerBackgroundManualOverride?: boolean
     textColor: string
     // True only when the user explicitly picked a footer text color in the
     // editor. When false/undefined the resolver always re-derives text from the

@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
-import { ImagePlus, Loader2, RefreshCw } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react"
+import { ClipboardPaste, Loader2, RefreshCw, Upload } from "lucide-react"
 import dynamic from "next/dynamic"
 
 import { ProductCard } from "@/components/editor/canvas/ProductCard"
@@ -20,7 +20,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -28,7 +28,7 @@ import { Slider } from "@/components/ui/slider"
 import { getProductPriceValues, normalizePricingSettings, resolveProductPricingSettings } from "@/lib/discount"
 import { useAccountAccess } from "@/lib/billing/account-access"
 import { makeDefaultProductState } from "@/lib/flyer"
-import { saveLocalImage } from "@/lib/image-storage"
+import { saveLocalImage, type LocalImageSource } from "@/lib/image-storage"
 import { applyProductImageOverride, resetProductImageOverride } from "@/lib/normalize-product-state"
 import { resolveProductCardBackground } from "@/lib/product-card-background"
 import { resolveProductImage } from "@/lib/resolve-product-image"
@@ -69,6 +69,10 @@ function valueLabel(value: number, suffix = "") {
   return value > 0 ? `+${value}${suffix}` : `${value}${suffix}`
 }
 
+function clampSliderValue(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
+}
+
 function LabeledSlider({
   label,
   value,
@@ -93,8 +97,48 @@ function LabeledSlider({
   onChange: (value: number) => void
 }) {
   const hasCenter = min < 0 && max > 0 && Math.abs(min) === max
+  const latestValueRef = useRef(value)
+  const interactingRef = useRef(false)
+
+  useEffect(() => {
+    latestValueRef.current = value
+  }, [value])
+
+  useEffect(() => () => {
+    if (interactingRef.current) onChange(latestValueRef.current)
+  }, [onChange])
+
+  function handleSliderChange(nextValue: number) {
+    latestValueRef.current = nextValue
+    interactingRef.current = true
+    onChange(nextValue)
+  }
+
+  function flushSlider(nextValue = latestValueRef.current) {
+    latestValueRef.current = nextValue
+    interactingRef.current = false
+    onChange(nextValue)
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const stepValue = step || 1
+    if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+      event.preventDefault()
+      flushSlider(clampSliderValue(latestValueRef.current + stepValue, min, max))
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+      event.preventDefault()
+      flushSlider(clampSliderValue(latestValueRef.current - stepValue, min, max))
+    } else if (event.key === "Home") {
+      event.preventDefault()
+      flushSlider(min)
+    } else if (event.key === "End") {
+      event.preventDefault()
+      flushSlider(max)
+    }
+  }
+
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-1.5" data-label={label}>
       <div className="flex items-center justify-between gap-2 whitespace-nowrap text-sm font-semibold text-foreground">
         <span>{label}</span>
         <span className="font-mono text-xs font-semibold text-[#00AEEF] dark:text-blue-400">
@@ -105,7 +149,20 @@ function LabeledSlider({
         {hasCenter && (
           <div className="pointer-events-none absolute left-1/2 top-1/2 z-0 h-3 w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-zinc-300 dark:bg-zinc-600" />
         )}
-        <Slider className="relative z-10 flex-1" min={min} max={max} step={step} value={[value]} onValueChange={(next) => onChange(sliderValue(next))} />
+        <Slider
+          className="relative z-10 flex-1"
+          aria-label={label}
+          min={min}
+          max={max}
+          step={step}
+          value={[value]}
+          onValueChange={(next) => handleSliderChange(sliderValue(next))}
+          onValueCommitted={(next) => flushSlider(sliderValue(next))}
+          onPointerUp={() => flushSlider()}
+          onPointerCancel={() => flushSlider()}
+          onTouchEnd={() => flushSlider()}
+          onKeyDown={handleKeyDown}
+        />
       </div>
       {ticks ? (
         <div className="flex justify-between text-[10px] font-medium text-muted-foreground">
@@ -164,6 +221,137 @@ const PRICE_STYLE_LABELS: Record<string, string> = {
   box: "Box",
 }
 
+function firstImageFile(files: FileList | null | undefined) {
+  if (!files) return null
+  return Array.from(files).find((file) => file.type.startsWith("image/")) ?? null
+}
+
+function ProductImageUploadDialog({
+  open,
+  onOpenChange,
+  onImageReady,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onImageReady: (imageUrl: string) => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [dragging, setDragging] = useState(false)
+
+  const handleFile = useCallback(async (file: File | null, source: LocalImageSource) => {
+    if (!file) {
+      toast.error("Please choose an image file")
+      return
+    }
+
+    setBusy(true)
+    try {
+      const imageUrl = await saveLocalImage(file, source)
+      if (!imageUrl) {
+        toast.error("Could not process this image. Try a smaller file or a different format.")
+        return
+      }
+      onImageReady(imageUrl)
+      toast.success("Product image updated")
+      onOpenChange(false)
+    } catch (error) {
+      console.error("Product image upload failed:", error)
+      toast.error("Could not upload product image")
+    } finally {
+      setBusy(false)
+      setDragging(false)
+    }
+  }, [onImageReady, onOpenChange])
+
+  useEffect(() => {
+    if (!open) return
+    function handlePaste(event: ClipboardEvent) {
+      const file = firstImageFile(event.clipboardData?.files)
+      if (!file) return
+      event.preventDefault()
+      void handleFile(file, "pasted")
+    }
+    document.addEventListener("paste", handlePaste)
+    return () => document.removeEventListener("paste", handlePaste)
+  }, [handleFile, open])
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    setDragging(false)
+    void handleFile(firstImageFile(event.dataTransfer.files), "editor-upload")
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(nextOpen) => {
+      if (!busy) onOpenChange(nextOpen)
+    }}>
+      <DialogContent
+        overlayClassName="!z-[130] bg-black/70 supports-backdrop-filter:backdrop-blur-md"
+        className="!z-[131] w-[min(430px,94vw)] max-w-none gap-0 overflow-hidden rounded-2xl bg-background p-0 shadow-2xl sm:max-w-none"
+        showCloseButton={!busy}
+      >
+        <DialogHeader className="border-b px-5 py-4">
+          <DialogTitle>Upload product image</DialogTitle>
+          <DialogDescription>
+            Add a local product photo or paste a screenshot from the clipboard.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-3 p-5">
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            disabled={busy}
+            className="flex h-12 items-center justify-center gap-2 rounded-[8px] border border-[#FACC15] bg-[#FACC15]/10 px-3 text-sm font-bold text-foreground transition hover:bg-[#FACC15]/20 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
+            Choose image from computer
+          </button>
+          <input
+            ref={inputRef}
+            data-testid="product-image-upload-input"
+            type="file"
+            accept="image/*"
+            className="hidden"
+            disabled={busy}
+            onChange={(event) => {
+              void handleFile(firstImageFile(event.target.files), "editor-upload")
+              event.target.value = ""
+            }}
+          />
+
+          <div
+            role="button"
+            tabIndex={0}
+            onDragEnter={(event) => {
+              event.preventDefault()
+              setDragging(true)
+            }}
+            onDragOver={(event) => event.preventDefault()}
+            onDragLeave={() => setDragging(false)}
+            onDrop={handleDrop}
+            onPaste={(event) => {
+              const file = firstImageFile(event.clipboardData.files)
+              if (!file) return
+              event.preventDefault()
+              void handleFile(file, "pasted")
+            }}
+            className={`grid min-h-28 place-items-center rounded-[8px] border border-dashed px-4 py-5 text-center transition ${
+              dragging ? "border-[#00AEEF] bg-[#00AEEF]/10" : "border-border bg-muted/30"
+            }`}
+          >
+            <span className="grid gap-2 text-sm font-semibold text-foreground">
+              <ClipboardPaste className="mx-auto size-5 text-muted-foreground" aria-hidden />
+              Paste screenshot here
+            </span>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function EditProductModal({
   open,
   product,
@@ -176,7 +364,8 @@ export function EditProductModal({
   onRemove,
 }: EditProductModalProps) {
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false)
-  const [lookupOpen, setLookupOpen] = useState(false)
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false)
+  const [uploadImageOpen, setUploadImageOpen] = useState(false)
   const [replaceLookupOpen, setReplaceLookupOpen] = useState(false)
   const [isRemovingBg, setIsRemovingBg] = useState(false)
   const [bgProgress, setBgProgress] = useState<number | null>(null)
@@ -187,15 +376,33 @@ export function EditProductModal({
     return normalizeProductControls(state, product)
   }, [product, state])
   const [draft, setDraft] = useState<ProductState | null>(initialDraft)
+  const draftRef = useRef<ProductState | null>(initialDraft)
 
   useEffect(() => {
-    if (open) setDraft(initialDraft)
+    if (open) {
+      draftRef.current = initialDraft
+      setDraft(initialDraft)
+    }
   }, [initialDraft, open])
+
+  function stageDraft(nextDraft: ProductState | null) {
+    draftRef.current = nextDraft
+    setDraft(nextDraft)
+  }
+
+  function updateDraft(updater: (current: ProductState) => ProductState | null) {
+    setDraft((current) => {
+      const base = draftRef.current ?? current
+      const next = base ? updater(base) : current
+      draftRef.current = next
+      return next
+    })
+  }
 
   const { schedulePreview: scheduleCardBackgroundPreview, cancelPreview: cancelCardBackgroundPreview } = useRafColorPreview(
     (value) => {
-      setDraft((current) => (
-        current && product
+      updateDraft((current) => (
+        product
           ? normalizeProductControls({
               ...current,
               card_background_color: value,
@@ -221,7 +428,7 @@ export function EditProductModal({
 
   function commit(updater: (current: ProductState) => ProductState) {
     if (!ensureCanEditProducts()) return
-    setDraft((current) => (current ? normalizeProductControls(updater(current), activeProduct) : current))
+    updateDraft((current) => normalizeProductControls(updater(current), activeProduct))
   }
 
   function commitCardBackground(value: string) {
@@ -235,8 +442,9 @@ export function EditProductModal({
 
   function commitImage(updater: (current: ProductState) => ProductState) {
     if (!ensureCanEditProducts("Please upgrade your plan to edit products")) return
-    const nextState = normalizeProductControls(updater(activeDraft), activeProduct)
-    setDraft(nextState)
+    const baseDraft = draftRef.current ?? activeDraft
+    const nextState = normalizeProductControls(updater(baseDraft), activeProduct)
+    stageDraft(nextState)
     onChange(nextState)
   }
 
@@ -287,12 +495,12 @@ export function EditProductModal({
 
   function resetProductEdits() {
     const base = makeDefaultProductState(activeProduct.id, activeDraft.slot_index ?? activeDraft.positionIndex ?? 0)
-    setDraft(normalizeProductControls({ ...base, layout: activeDraft.layout ?? null }, activeProduct))
+    stageDraft(normalizeProductControls({ ...base, layout: activeDraft.layout ?? null }, activeProduct))
   }
 
   function saveAndClose() {
     if (!ensureCanEditProducts()) return
-    const nextState = normalizeProductControls(activeDraft, activeProduct)
+    const nextState = normalizeProductControls(draftRef.current ?? activeDraft, activeProduct)
     onChange(nextState)
     // Remember the edited price / MRP / name / unit / image on store inventory so
     // the shopkeeper never has to re-type them on the next flyer. Best-effort.
@@ -301,13 +509,27 @@ export function EditProductModal({
   }
 
   function cancelAndClose() {
-    setDraft(initialDraft)
+    stageDraft(initialDraft)
     onOpenChange(false)
   }
 
+  function hasUnsavedChanges() {
+    if (!initialDraft || !draftRef.current) return false
+    return JSON.stringify(normalizeProductControls(draftRef.current, activeProduct)) !== JSON.stringify(normalizeProductControls(initialDraft, activeProduct))
+  }
+
+  function requestDialogClose() {
+    if (hasUnsavedChanges()) {
+      setConfirmDiscardOpen(true)
+      return
+    }
+    cancelAndClose()
+  }
+
+  const removableImageUrl = activeDraft.override?.custom_image_url || activeDraft.custom_image_url || activeProduct.image_url || null
+
   async function handleRemoveBackground() {
-    const currentImageUrl = activeDraft.override?.custom_image_url || activeDraft.custom_image_url
-    if (!currentImageUrl) return
+    if (!removableImageUrl) return
 
     setIsRemovingBg(true)
     setBgProgress(0)
@@ -324,11 +546,15 @@ export function EditProductModal({
     }, 800)
 
     try {
-      const response = await fetch(currentImageUrl)
+      const response = await fetch(removableImageUrl)
       const blob = await response.blob()
       const file = new File([blob], "image.png", { type: blob.type })
       
       const dataUrl = await saveLocalImage(file, "editor-upload", true)
+      if (!dataUrl) {
+        toast.error("Could not process this image. Try a smaller file or a different format.")
+        return
+      }
       
       setBgProgress(100)
       commitImage((current) => applyProductImageOverride(current, dataUrl))
@@ -366,8 +592,9 @@ export function EditProductModal({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : cancelAndClose())}>
+      <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : requestDialogClose())}>
         <DialogContent
+          overlayClassName="bg-black/65 supports-backdrop-filter:backdrop-blur-md"
           data-testid="edit-product-dialog"
           className="grid max-h-[90vh] w-[min(1120px,96vw)] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden bg-background p-0 shadow-xl sm:max-w-none"
         >
@@ -447,9 +674,11 @@ export function EditProductModal({
                   variant="outline"
                   size="sm"
                   className="flex-1 border-[#EAB308] text-[#FACC15] hover:border-[#FACC15] hover:bg-[#EAB308]/10 hover:text-[#FDE68A]"
-                  onClick={() => setLookupOpen(true)}
+                  onClick={() => {
+                    if (ensureCanEditProducts()) setUploadImageOpen(true)
+                  }}
                 >
-                  <ImagePlus /> Change Image
+                  <Upload /> Upload Image
                 </Button>
                 <Button
                   type="button"
@@ -461,19 +690,20 @@ export function EditProductModal({
                   <RefreshCw /> Replace Product
                 </Button>
               </div>
-              {(activeDraft.override?.custom_image_url || activeDraft.custom_image_url) ? (
+              {removableImageUrl ? (
                 <Button 
                   type="button" 
                   variant="outline" 
                   size="sm" 
                   onClick={() => void handleRemoveBackground()} 
                   disabled={isRemovingBg}
+                  className="border-[#ED1648] text-[#ED1648] hover:border-[#ED1648] hover:bg-[#ED1648]/10 hover:text-[#ED1648] disabled:opacity-100"
                 >
                   {isRemovingBg ? (
-                    <>
+                    <span className="inline-flex items-center text-[#22C55E]">
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       {bgProgress !== null ? `Removing Background (${bgProgress}%)...` : "Removing Background..."}
-                    </>
+                    </span>
                   ) : "Remove Background"}
                 </Button>
               ) : null}
@@ -751,11 +981,11 @@ export function EditProductModal({
         </DialogContent>
       </Dialog>
 
-      <ProductLookupDialog
-        open={lookupOpen}
-        onOpenChange={setLookupOpen}
-        onPick={(pick) => {
-          commitImage((current) => applyProductImageOverride(current, pick.image_url))
+      <ProductImageUploadDialog
+        open={uploadImageOpen}
+        onOpenChange={setUploadImageOpen}
+        onImageReady={(imageUrl) => {
+          commitImage((current) => applyProductImageOverride(current, imageUrl))
         }}
       />
 
@@ -784,6 +1014,29 @@ export function EditProductModal({
               }}
             >
               Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have unsaved product edits. Discard them and close this dialog?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-[#ED1648] hover:bg-[#d91442]"
+              onClick={() => {
+                setConfirmDiscardOpen(false)
+                cancelAndClose()
+              }}
+            >
+              Discard changes
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

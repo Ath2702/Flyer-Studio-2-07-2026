@@ -26,6 +26,7 @@ import { syncFlyerProductToInventory } from "@/lib/inventory-sync"
 import { cn } from "@/lib/utils"
 import { resolveProductImage } from "@/lib/resolve-product-image"
 import { sampleProducts } from "@/lib/sample-data"
+import { visibleSlotProductIds } from "@/lib/flyer/grid-slots"
 import type { OfferBadgeType, PriceTagStyle, PricingSettings, Product, ProductState } from "@/lib/types"
 
 // Per-product offer badge chips (mutually exclusive). "Flyer default" follows the
@@ -157,9 +158,11 @@ export function ProductsEditor() {
       if (!productById.has(product.id)) productById.set(product.id, product)
     })
     const stateById = new Map(productStates.map((state) => [state.productId, state]))
-    const slotIds = [...(productGrid?.productIds ?? [])]
-    const slotCount = Math.max(productGrid?.productCount ?? 0, slotIds.length)
-    while (slotIds.length < slotCount) slotIds.push("")
+    const slotIds = visibleSlotProductIds(
+      productGrid?.productIds ?? [],
+      stateById,
+      () => sampleProducts.slice(0, productGrid?.productCount ?? 0).map((product) => product.id)
+    )
 
     return slotIds.map((productId, slotIndex) => {
       const product = productById.get(productId)
@@ -187,7 +190,7 @@ export function ProductsEditor() {
     })
   }, [globalPricing, productGrid?.productCount, productGrid?.productIds, products, productStates])
 
-  const itemCount = productGrid?.productIds.length || productGrid?.productCount || sampleProducts.length
+  const itemCount = productRows.length
   const hasInvalidDiscountProducts = productRows.some((row) => row.kind === "product" && row.invalidDiscount)
   const globalDiscountNeedsMrp =
     globalPricing.show_offer_badge &&

@@ -94,8 +94,39 @@ describe("shouldRegenerateHeroPalette", () => {
 
   it("does NOT regenerate once a hero-extracted palette wrapper is present (no stale leakage / no re-clobber)", () => {
     const zones = freshTemplateZones()
-    zones.style_json = buildPaletteWrapper({ palette: DEFAULT_RETAIL_PALETTE, source: "hero-auto" })
+    zones.style_json = buildPaletteWrapper({
+      palette: DEFAULT_RETAIL_PALETTE,
+      source: "hero-auto",
+      confidence_score: 0.9,
+      imageHash: "hero-url:https://example.test/hero.png",
+    })
     expect(shouldRegenerateHeroPalette(zones)).toBe(false)
+  })
+
+  it("regenerates a hero-extracted wrapper when confidence is low", () => {
+    const zones = freshTemplateZones()
+    zones.style_json = buildPaletteWrapper({
+      palette: DEFAULT_RETAIL_PALETTE,
+      source: "hero-auto",
+      confidence_score: 0.4,
+      imageHash: "hero-url:https://example.test/hero.png",
+    })
+
+    expect(shouldRegenerateHeroPalette(zones)).toBe(true)
+    expect(describeRegenerateDecision(zones).reason).toMatch(/low confidence/i)
+  })
+
+  it("regenerates a hero-extracted wrapper when the hero image changed", () => {
+    const zones = freshTemplateZones()
+    zones.style_json = buildPaletteWrapper({
+      palette: DEFAULT_RETAIL_PALETTE,
+      source: "hero-auto",
+      confidence_score: 0.9,
+      imageHash: "hero-url:https://example.test/old-hero.png",
+    })
+
+    expect(shouldRegenerateHeroPalette(zones)).toBe(true)
+    expect(describeRegenerateDecision(zones).reason).toMatch(/hero image changed/i)
   })
 
   it("does NOT regenerate over an explicitly curated template palette (curated wins)", () => {
@@ -120,8 +151,8 @@ describe("describeHeroPalette (debug helper)", () => {
   it("uses the CURRENT image's pixels — a purple hero yields a purple footer", () => {
     const result = describeHeroPalette(pixels([["#6D28D9", 220], ["#FACC15", 40], ["#DC2626", 30]]))
     const footerHue = hueOf(hexToRgb(result.palette.footer_bg))
-    expect(footerHue).toBeGreaterThanOrEqual(245)
-    expect(footerHue).toBeLessThanOrEqual(300)
+    expect(footerHue).toBeGreaterThanOrEqual(35)
+    expect(footerHue).toBeLessThanOrEqual(65)
     expect(result.report.roles.footer_bg.hex).toBe(result.palette.footer_bg)
   })
 

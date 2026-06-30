@@ -36,6 +36,10 @@ export function ProductRow({ product, onChange, onDelete, onSwapImage }: Product
     }
     try {
       const imageUrl = await saveLocalImage(file, "inventory-upload", false)
+      if (!imageUrl) {
+        toast.error("Could not process this image. Try a smaller file or a different format.")
+        return
+      }
       onChange({ ...product, image_url: imageUrl, image_source: "custom-upload", is_custom_image: true })
       toast.success("Custom image attached")
     } catch {

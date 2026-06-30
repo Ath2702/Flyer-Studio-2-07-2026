@@ -46,7 +46,7 @@ export function StatusClient() {
     <main className="min-h-screen bg-background px-6 py-10 text-foreground">
       <div className="mx-auto grid w-full max-w-3xl gap-6">
         <header className="grid gap-2">
-          <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Flyer Studio</p>
+          <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Flyer Studiyo</p>
           <h1 className="text-3xl font-black">Status</h1>
           <p className="text-sm text-muted-foreground">
             Version {health?.appVersion ?? "checking"} · {health?.checkedAt ? new Date(health.checkedAt).toLocaleString() : "checking now"}

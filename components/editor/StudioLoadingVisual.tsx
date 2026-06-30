@@ -1,7 +1,6 @@
-import Image from "next/image"
 import { Sparkles } from "lucide-react"
 
-import { APP_BRAND } from "@/lib/brand"
+import { FlyerStudioLogo } from "@/components/brand/FlyerStudioLogo"
 import { cn } from "@/lib/utils"
 
 interface StudioLoadingVisualProps {
@@ -42,20 +41,10 @@ export function StudioLoadingVisual({
                     : "w-[min(460px,88vw)] gap-6 rounded-[14px] border border-border bg-card/95 px-8 py-10 shadow-xl shadow-primary/10"
             )}>
                 <div className={cn(
-                    "flex w-full items-center justify-center rounded-[12px] bg-zinc-100 shadow-inner dark:bg-[#0a0a0a]",
-                    compact ? "h-14 max-w-[160px] bg-transparent shadow-none dark:bg-transparent" : "h-28 max-w-[320px]"
+                    "flex w-full items-center justify-center rounded-[12px] bg-zinc-950/5 dark:bg-white/[0.04]",
+                    compact ? "h-14 max-w-[200px] bg-transparent dark:bg-transparent" : "h-24 max-w-[280px]"
                 )}>
-                    <Image
-                        src={APP_BRAND.logoSrc}
-                        alt={APP_BRAND.logoAlt}
-                        width={320}
-                        height={108}
-                        className={cn(
-                            "w-auto object-contain invert hue-rotate-180 saturate-200 transition-all duration-300 dark:invert-0 dark:hue-rotate-0 dark:saturate-100 dark:drop-shadow-[0_2px_8px_rgba(0,0,0,0.28)]",
-                            compact ? "h-6" : "h-12"
-                        )}
-                        priority
-                    />
+                    <FlyerStudioLogo className={compact ? "scale-90" : "scale-110"} />
                 </div>
                 <div className="grid gap-1.5 px-2">
                     <div className={cn("font-black text-foreground", compact ? "text-sm" : "text-xl")}>{message}</div>

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { EditProductModal } from "@/components/editor/product/EditProductModal"
 import { makeDefaultProductState } from "@/lib/flyer"
+import { saveLocalImage } from "@/lib/image-storage"
 import type { FlyerZones, Product, ProductState } from "@/lib/types"
 
 type MockPick = {
@@ -54,6 +55,14 @@ vi.mock("@/components/product-lookup/ProductLookupDialog", () => ({
     ) : null,
 }))
 
+vi.mock("@/lib/image-storage", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/image-storage")>("@/lib/image-storage")
+  return {
+    ...actual,
+    saveLocalImage: vi.fn(),
+  }
+})
+
 const product: Product = {
   id: "prod-tata-tea",
   name: "Tata Tea",
@@ -102,6 +111,7 @@ function mockAnimationFrame() {
 describe("EditProductModal image flow", () => {
   beforeEach(() => {
     localStorage.clear()
+    vi.mocked(saveLocalImage).mockReset()
   })
 
   afterEach(() => {
@@ -109,8 +119,32 @@ describe("EditProductModal image flow", () => {
     vi.unstubAllGlobals()
   })
 
-  it("keeps Change Image image-only even when the lookup result has product details", async () => {
+  it("opens a small upload dialog for image-only replacement instead of the system bank", () => {
+    render(
+      <EditProductModal
+        open
+        product={product}
+        state={makeDefaultProductState(product.id, 0)}
+        productGrid={productGrid}
+        pricingSettings={undefined}
+        language="en"
+        onOpenChange={() => undefined}
+        onChange={() => undefined}
+        onRemove={() => undefined}
+      />
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Upload Image" }))
+
+    expect(screen.getByText("Upload product image")).toBeInTheDocument()
+    expect(screen.getByText("Choose image from computer")).toBeInTheDocument()
+    expect(screen.getByText("Paste screenshot here")).toBeInTheDocument()
+    expect(screen.queryByTestId("mock-pick-tata-tea")).toBeNull()
+  })
+
+  it("uploads an image-only replacement without changing product details", async () => {
     const onChange = vi.fn()
+    vi.mocked(saveLocalImage).mockResolvedValue("uploaded-product-image")
 
     render(
       <EditProductModal
@@ -126,14 +160,18 @@ describe("EditProductModal image flow", () => {
       />
     )
 
-    fireEvent.click(screen.getByRole("button", { name: "Change Image" }))
-    fireEvent.click(await screen.findByTestId("mock-pick-tata-tea"))
+    fireEvent.click(screen.getByRole("button", { name: "Upload Image" }))
+    const file = new File(["image"], "butter.png", { type: "image/png" })
+    fireEvent.change(screen.getByTestId("product-image-upload-input"), { target: { files: [file] } })
+
+    await screen.findByText("Upload Image")
 
     const nextState = onChange.mock.calls[0]?.[0] as ProductState
-    expect(nextState.custom_image_url).toBe("tata-tea-image")
+    expect(saveLocalImage).toHaveBeenCalledWith(file, "editor-upload")
+    expect(nextState.custom_image_url).toBe("uploaded-product-image")
     expect(nextState.image_url).toBeUndefined()
     expect(nextState.image_bank_id).toBeUndefined()
-    expect(nextState.override).toEqual(expect.objectContaining({ custom_image_url: "tata-tea-image" }))
+    expect(nextState.override).toEqual(expect.objectContaining({ custom_image_url: "uploaded-product-image" }))
     expect(nextState.override.name).toBeUndefined()
     expect(nextState.override.sale_price).toBeUndefined()
     expect(nextState.override.regular_price).toBeUndefined()
@@ -249,8 +287,51 @@ describe("EditProductModal image flow", () => {
       />
     )
 
-    expect(screen.getByRole("button", { name: "Change Image" })).toHaveClass("border-[#EAB308]")
+    expect(screen.getByRole("button", { name: "Upload Image" })).toHaveClass("border-[#EAB308]")
     expect(screen.getByRole("button", { name: "Replace Product" })).toHaveClass("border-[#22C55E]")
+  })
+
+  it("shows Remove Background with a red outline for the default inventory image", () => {
+    render(
+      <EditProductModal
+        open
+        product={product}
+        state={makeDefaultProductState(product.id, 0)}
+        productGrid={productGrid}
+        pricingSettings={undefined}
+        language="en"
+        onOpenChange={() => undefined}
+        onChange={() => undefined}
+        onRemove={() => undefined}
+      />
+    )
+
+    expect(screen.getByRole("button", { name: "Remove Background" })).toHaveClass("border-[#ED1648]")
+  })
+
+  it("shows green loading progress text while removing a background", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      blob: () => Promise.resolve(new Blob(["image"], { type: "image/png" })),
+    }))
+    vi.mocked(saveLocalImage).mockReturnValue(new Promise(() => undefined))
+
+    render(
+      <EditProductModal
+        open
+        product={product}
+        state={makeDefaultProductState(product.id, 0)}
+        productGrid={productGrid}
+        pricingSettings={undefined}
+        language="en"
+        onOpenChange={() => undefined}
+        onChange={() => undefined}
+        onRemove={() => undefined}
+      />
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Background" }))
+
+    expect(await screen.findByText("Removing Background (0%)...")).toHaveClass("text-[#22C55E]")
   })
 
   it("keeps image swap actions focused and shows image position controls open by default", () => {
@@ -268,13 +349,38 @@ describe("EditProductModal image flow", () => {
       />
     )
 
-    expect(screen.getByRole("button", { name: "Change Image" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Upload Image" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Replace Product" })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Change Image" })).toBeNull()
     expect(screen.queryByText(/advanced/i)).toBeNull()
     expect(screen.getByText("Edit Image Position")).toBeInTheDocument()
     expect(screen.getByText("Image X offset")).toBeInTheDocument()
     expect(screen.getByText("Image Y offset")).toBeInTheDocument()
+  })
+
+  it("persists image scale slider changes when saving the modal", () => {
+    const onChange = vi.fn()
+
+    render(
+      <EditProductModal
+        open
+        product={product}
+        state={makeDefaultProductState(product.id, 0)}
+        productGrid={productGrid}
+        pricingSettings={undefined}
+        language="en"
+        onOpenChange={() => undefined}
+        onChange={onChange}
+        onRemove={() => undefined}
+      />
+    )
+
+    const slider = screen.getByRole("slider", { name: "Image Scale" })
+    fireEvent.keyDown(slider, { key: "ArrowRight" })
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }))
+
+    const nextState = onChange.mock.calls.at(-1)?.[0] as ProductState
+    expect(nextState.image_scale).not.toBe(100)
   })
 
   it("coalesces live card background previews and stores the final color on save", () => {

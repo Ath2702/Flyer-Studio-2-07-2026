@@ -111,6 +111,9 @@ const mockSupabase = {
 
 export function getBrowserSupabase() {
   if (process.env.NEXT_PUBLIC_DEV_PREVIEW === "1") {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("FATAL: NEXT_PUBLIC_DEV_PREVIEW=1 in production client build")
+    }
     return mockSupabase as any
   }
 

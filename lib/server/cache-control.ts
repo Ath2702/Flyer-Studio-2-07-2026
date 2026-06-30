@@ -111,3 +111,19 @@ export function publicStaticAssetHeaders(
 ): Record<string, string> {
   return { "Cache-Control": "public, max-age=31536000, immutable" }
 }
+
+export function privateShortCacheHeaders(maxAge = 30): Record<string, string> {
+  return { "Cache-Control": `private, max-age=${Math.max(0, Math.floor(maxAge))}` }
+}
+
+export function privateShortCacheJson(
+  data: unknown,
+  init?: ResponseInit,
+  maxAge?: number
+): NextResponse {
+  const response = NextResponse.json(data, init)
+  for (const [key, value] of Object.entries(privateShortCacheHeaders(maxAge))) {
+    response.headers.set(key, value)
+  }
+  return response
+}

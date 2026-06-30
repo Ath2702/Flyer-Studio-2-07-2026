@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const readHeroPixelsMock = vi.hoisted(() => vi.fn<() => Promise<number[] | null>>())
 const applyPaletteToZonesMock = vi.hoisted(() => vi.fn())
+const sentryAddBreadcrumbMock = vi.hoisted(() => vi.fn())
 
 vi.mock("@/lib/palette/hero-pixels", () => ({
   readHeroPixels: readHeroPixelsMock,
@@ -15,6 +16,10 @@ vi.mock("@/lib/palette/apply-to-zones", async () => {
     applyPaletteToZones: applyPaletteToZonesMock.mockImplementation(actual.applyPaletteToZones),
   }
 })
+
+vi.mock("@sentry/nextjs", () => ({
+  addBreadcrumb: sentryAddBreadcrumbMock,
+}))
 
 import { HeroPaletteAutoSync } from "@/components/editor/HeroPaletteAutoSync"
 import { useEditorStore } from "@/lib/editor-store"
@@ -50,9 +55,11 @@ function customizedFlatTemplateZones(): FlyerZones {
 describe("HeroPaletteAutoSync", () => {
   beforeEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     localStorage.clear()
     readHeroPixelsMock.mockReset()
     applyPaletteToZonesMock.mockClear()
+    sentryAddBreadcrumbMock.mockClear()
     readHeroPixelsMock.mockResolvedValue([109, 40, 217, 255, 250, 204, 21, 255])
     const wrapper = buildPaletteWrapper({
       source: "hero-auto",
@@ -90,6 +97,56 @@ describe("HeroPaletteAutoSync", () => {
     expect(useEditorStore.getState().zones?.productGrid.productAreaBackgroundOverride).toBe(true)
     expect(useEditorStore.getState().zones?.footer.backgroundColor).toBe("#FACC15")
     expect(useEditorStore.getState().zones?.footer.footerBackgroundOverride).toBe(true)
+  })
+
+  it("waits for idle time before reading hero pixels", async () => {
+    const idleCallbacks: IdleRequestCallback[] = []
+    vi.stubGlobal("requestIdleCallback", vi.fn((callback: IdleRequestCallback) => {
+      idleCallbacks.push(callback)
+      return 1
+    }))
+    vi.stubGlobal("cancelIdleCallback", vi.fn())
+
+    render(<HeroPaletteAutoSync flyerId={REMOTE_FLYER_ID} />)
+
+    expect(readHeroPixelsMock).not.toHaveBeenCalled()
+
+    idleCallbacks[0]?.({ didTimeout: false, timeRemaining: () => 16 } as IdleDeadline)
+
+    await waitFor(() => {
+      expect(readHeroPixelsMock).toHaveBeenCalledWith("https://example.test/purple-hero.png")
+    })
+  })
+
+  it("falls back to server extraction by URL and logs a breadcrumb when client extraction fails", async () => {
+    readHeroPixelsMock.mockRejectedValueOnce(new DOMException("Tainted canvas", "SecurityError"))
+
+    render(<HeroPaletteAutoSync flyerId={REMOTE_FLYER_ID} />)
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith("/api/templates/palette-from-hero", expect.objectContaining({
+        body: expect.stringContaining('"imageUrl":"https://example.test/purple-hero.png"'),
+      }))
+    })
+    expect(sentryAddBreadcrumbMock).toHaveBeenCalledWith(expect.objectContaining({
+      category: "palette_extraction_failed",
+    }))
+    await waitFor(() => {
+      expect(useEditorStore.getState().zones?.style_json).toMatchObject({ palette_source: "hero-auto" })
+    })
+  })
+
+  it("uses server extraction first on touch devices to avoid iOS canvas tainting", async () => {
+    vi.stubGlobal("navigator", { userAgent: "iPad", maxTouchPoints: 5 })
+
+    render(<HeroPaletteAutoSync flyerId={REMOTE_FLYER_ID} />)
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith("/api/templates/palette-from-hero", expect.objectContaining({
+        body: expect.stringContaining('"imageUrl":"https://example.test/purple-hero.png"'),
+      }))
+    })
+    expect(readHeroPixelsMock).not.toHaveBeenCalled()
   })
 
   it("does not auto-apply over remote flat-style flyers with already customized surfaces", async () => {

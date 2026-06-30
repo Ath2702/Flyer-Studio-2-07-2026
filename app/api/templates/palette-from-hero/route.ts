@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { buildPaletteFromPixels } from "@/lib/palette"
+import { heroPaletteImageHash } from "@/lib/flyer/palette-extraction"
 import { buildPaletteWrapper, isPaletteWrapper, type PaletteWrapper } from "@/lib/palette/wrapper"
 import { normalizeTemplatePalette } from "@/lib/template-palette"
 import { isTemplateAdmin } from "@/lib/server/admin"
@@ -20,6 +21,7 @@ const MAX_BODY_CHARS = 2 * 1024 * 1024
 type ExtractBody = {
   mode?: "extract"
   pixels?: unknown
+  imageUrl?: unknown
   bits?: unknown
   variant?: unknown
   width?: unknown
@@ -51,6 +53,33 @@ function stringOption(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined
 }
 
+function isBlockedImageHost(hostname: string): boolean {
+  const host = hostname.toLowerCase()
+  return (
+    host === "localhost" ||
+    host === "0.0.0.0" ||
+    host === "::1" ||
+    host.endsWith(".local") ||
+    host.startsWith("127.") ||
+    host.startsWith("10.") ||
+    host.startsWith("192.168.") ||
+    host.startsWith("169.254.") ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+  )
+}
+
+function parsePublicImageUrl(value: unknown): URL | null {
+  if (typeof value !== "string" || !value.trim()) return null
+  try {
+    const url = new URL(value.trim())
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null
+    if (isBlockedImageHost(url.hostname)) return null
+    return url
+  } catch {
+    return null
+  }
+}
+
 function normalizeIncomingWrapper(value: unknown): PaletteWrapper | null {
   if (!isPaletteWrapper(value)) return null
   const record = value as Partial<PaletteWrapper> & Record<string, unknown>
@@ -69,21 +98,31 @@ function normalizeIncomingWrapper(value: unknown): PaletteWrapper | null {
 }
 
 async function handleExtract(body: ExtractBody) {
-  if (!isNumberArray(body.pixels)) {
+  let pixels = body.pixels
+  let width = numberOption(body.width)
+  let height = numberOption(body.height)
+
+  if (!isNumberArray(pixels) && typeof body.imageUrl === "string") {
+    const result = await readPixelsFromImageUrl(body.imageUrl)
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status })
+    pixels = result.pixels
+    width = result.width
+    height = result.height
+  }
+
+  if (!isNumberArray(pixels)) {
     return NextResponse.json({ error: "pixels must be a non-empty RGBA array (length divisible by 4)" }, { status: 400 })
   }
-  if (body.pixels.length > MAX_PIXELS_LEN) {
+  if (pixels.length > MAX_PIXELS_LEN) {
     return NextResponse.json({ error: "pixels payload too large; downsample the hero first" }, { status: 413 })
   }
 
   const bits = numberOption(body.bits)
   const variant = numberOption(body.variant) ?? 0
-  const width = numberOption(body.width)
-  const height = numberOption(body.height)
-  const imageHash = stringOption(body.imageHash)
+  const imageHash = stringOption(body.imageHash) ?? (typeof body.imageUrl === "string" ? heroPaletteImageHash(body.imageUrl.trim()) : undefined)
   const footerSource = footerSourceOption(body.footerSource)
 
-  let wrapper: PaletteWrapper = buildPaletteFromPixels(body.pixels, { bits, variant, width, height, imageHash, footerSource })
+  let wrapper: PaletteWrapper = buildPaletteFromPixels(pixels, { bits, variant, width, height, imageHash, footerSource })
 
   if (body.geminiReview === true) {
     // Lazy import so the deterministic path (and the build) never depends on it.
@@ -101,6 +140,40 @@ async function handleExtract(body: ExtractBody) {
   }
 
   return NextResponse.json({ wrapper })
+}
+
+async function readPixelsFromImageUrl(value: unknown): Promise<
+  | { ok: true; pixels: number[]; width: number; height: number }
+  | { ok: false; status: number; error: string }
+> {
+  const imageUrl = parsePublicImageUrl(value)
+  if (!imageUrl) return { ok: false, status: 400, error: "imageUrl must be a public http(s) URL" }
+
+  const response = await fetch(imageUrl.toString(), { cache: "no-store" })
+  if (!response.ok) return { ok: false, status: 502, error: "Could not fetch hero image" }
+
+  const contentLength = Number(response.headers.get("content-length") ?? 0)
+  if (contentLength > 12 * 1024 * 1024) return { ok: false, status: 413, error: "Hero image is too large" }
+
+  const arrayBuffer = await response.arrayBuffer()
+  if (arrayBuffer.byteLength > 12 * 1024 * 1024) return { ok: false, status: 413, error: "Hero image is too large" }
+
+  try {
+    const sharp = (await import("sharp")).default
+    const { data, info } = await sharp(Buffer.from(arrayBuffer))
+      .resize(64, 64, { fit: "fill" })
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    return {
+      ok: true,
+      pixels: Array.from(data),
+      width: info.width,
+      height: info.height,
+    }
+  } catch {
+    return { ok: false, status: 422, error: "Could not decode hero image" }
+  }
 }
 
 async function handleSaveDefault(body: SaveBody) {

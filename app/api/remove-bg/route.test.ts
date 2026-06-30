@@ -54,7 +54,7 @@ describe("remove-bg route", () => {
     expect(response.status).toBe(401)
   })
 
-  it("uploads the remove.bg PNG result to Supabase storage and returns its public URL", async () => {
+  it("uploads the remove.bg PNG result to Supabase storage and returns its signed URL", async () => {
     // Dev-preview bypass lets the test exercise the happy path without a real session.
     vi.stubEnv("NEXT_PUBLIC_DEV_PREVIEW", "1")
     vi.stubGlobal(
@@ -69,8 +69,11 @@ describe("remove-bg route", () => {
       data: { path: "rmbg/dev/rmbg_123.png" },
       error: null,
     }))
-    const getPublicUrl = vi.fn(() => ({ data: { publicUrl: "https://cdn.example/rmbg_123.png" } }))
-    const from = vi.fn(() => ({ upload, getPublicUrl }))
+    const createSignedUrl = vi.fn(async () => ({
+      data: { signedUrl: "https://cdn.example/signed.png" },
+      error: null,
+    }))
+    const from = vi.fn(() => ({ upload, createSignedUrl }))
     vi.mocked(createClient).mockReturnValue({ storage: { from } } as never)
     vi.spyOn(Date, "now").mockReturnValue(123)
 
@@ -80,7 +83,7 @@ describe("remove-bg route", () => {
     const response = await POST({ formData: async () => formData } as Request)
 
     expect(response.status).toBe(200)
-    await expect(response.json()).resolves.toEqual({ url: "https://cdn.example/rmbg_123.png" })
+    await expect(response.json()).resolves.toEqual({ url: "https://cdn.example/signed.png" })
     expect(fetch).toHaveBeenCalledWith(
       "https://api.remove.bg/v1.0/removebg",
       expect.objectContaining({
@@ -96,7 +99,7 @@ describe("remove-bg route", () => {
       expect.any(ArrayBuffer),
       { contentType: "image/png", upsert: false }
     )
-    expect(getPublicUrl).toHaveBeenCalledWith("rmbg/dev/rmbg_123.png")
+    expect(createSignedUrl).toHaveBeenCalledWith("rmbg/dev/rmbg_123.png", expect.any(Number))
   })
 
   it("scopes the upload path by the authenticated user id", async () => {
@@ -109,8 +112,11 @@ describe("remove-bg route", () => {
     )
 
     const upload = vi.fn(async () => ({ data: { path: "rmbg/user-42/rmbg_123.png" }, error: null }))
-    const getPublicUrl = vi.fn(() => ({ data: { publicUrl: "https://cdn.example/x.png" } }))
-    const from = vi.fn(() => ({ upload, getPublicUrl }))
+    const createSignedUrl = vi.fn(async () => ({
+      data: { signedUrl: "https://cdn.example/signed.png" },
+      error: null,
+    }))
+    const from = vi.fn(() => ({ upload, createSignedUrl }))
     vi.mocked(createClient).mockReturnValue({ storage: { from } } as never)
     vi.spyOn(Date, "now").mockReturnValue(123)
 

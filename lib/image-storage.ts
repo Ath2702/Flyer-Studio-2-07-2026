@@ -35,6 +35,7 @@ export const LOCAL_IMAGES_KEY = "alphenta_local_images_v1"
 export const LOCAL_IMAGES_CHANGED_EVENT = "local-images-changed"
 const DEFAULT_IMAGE_MAX_DIMENSION = 1200
 const DEFAULT_IMAGE_QUALITY = 0.82
+const ORIGINAL_FALLBACK_MAX_BYTES = 1_500_000
 const RASTER_IMAGE_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"])
 
 function dispatchLocalImagesChanged() {
@@ -69,10 +70,18 @@ function readFileAsDataUrl(file: Blob): Promise<string> {
   })
 }
 
+function resolveOriginalFallback(file: Blob, resolve: (value: string | null) => void) {
+  if (file.size > ORIGINAL_FALLBACK_MAX_BYTES) {
+    resolve(null)
+    return
+  }
+  void readFileAsDataUrl(file).then(resolve)
+}
+
 export async function fileToOptimizedDataUrl(
   file: File | Blob,
   options: { maxDimension?: number; quality?: number; removeBg?: boolean; onProgress?: (progress: number) => void } = {}
-): Promise<string> {
+): Promise<string | null> {
   let fileToProcess = file
   if (options.removeBg) {
     fileToProcess = await removeImageBackground(file, options.onProgress)
@@ -83,6 +92,7 @@ export async function fileToOptimizedDataUrl(
     typeof document === "undefined" ||
     (!RASTER_IMAGE_TYPES.has(fileToProcess.type) && !options.removeBg)
   ) {
+    if (fileToProcess.size > ORIGINAL_FALLBACK_MAX_BYTES) return null
     return readFileAsDataUrl(fileToProcess)
   }
 
@@ -99,7 +109,7 @@ export async function fileToOptimizedDataUrl(
         const sourceHeight = image.naturalHeight || image.height
         if (!sourceWidth || !sourceHeight) {
           URL.revokeObjectURL(objectUrl)
-          void readFileAsDataUrl(fileToProcess).then(resolve)
+          resolveOriginalFallback(fileToProcess, resolve)
           return
         }
 
@@ -112,7 +122,7 @@ export async function fileToOptimizedDataUrl(
         const context = canvas.getContext("2d")
         if (!context) {
           URL.revokeObjectURL(objectUrl)
-          void readFileAsDataUrl(fileToProcess).then(resolve)
+          resolveOriginalFallback(fileToProcess, resolve)
           return
         }
 
@@ -127,13 +137,13 @@ export async function fileToOptimizedDataUrl(
         resolve(canvas.toDataURL(exportFormat, quality))
       } catch {
         URL.revokeObjectURL(objectUrl)
-        void readFileAsDataUrl(fileToProcess).then(resolve)
+        resolveOriginalFallback(fileToProcess, resolve)
       }
     }
 
     image.onerror = () => {
       URL.revokeObjectURL(objectUrl)
-      void readFileAsDataUrl(fileToProcess).then(resolve)
+      resolveOriginalFallback(fileToProcess, resolve)
     }
 
     image.src = objectUrl
@@ -161,10 +171,11 @@ export function saveLocalImageFromDataUrl(dataUrl: string, name = "Uploaded imag
   return image.image_url
 }
 
-export function saveLocalImage(file: File, source: LocalImageSource = "library-upload", removeBackground = false, onProgress?: (progress: number) => void): Promise<string> {
-  return fileToOptimizedDataUrl(file, { removeBg: removeBackground, onProgress }).then((dataUrl) =>
-    saveLocalImageFromDataUrl(dataUrl, file.name.replace(/\.[^.]+$/, ""), source)
-  )
+export function saveLocalImage(file: File, source: LocalImageSource = "library-upload", removeBackground = false, onProgress?: (progress: number) => void): Promise<string | null> {
+  return fileToOptimizedDataUrl(file, { removeBg: removeBackground, onProgress }).then((dataUrl) => {
+    if (!dataUrl) return null
+    return saveLocalImageFromDataUrl(dataUrl, file.name.replace(/\.[^.]+$/, ""), source)
+  })
 }
 
 export function deleteLocalImage(id: string): void {

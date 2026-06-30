@@ -7,6 +7,7 @@ import { sampleTemplates } from "@/lib/sample-templates"
 import { invalidateAccountAccessCache } from "@/lib/billing/account-access"
 
 const push = vi.fn()
+const replace = vi.fn()
 const activeAccount = {
   status: "active",
   canUseEditor: true,
@@ -19,13 +20,14 @@ const activeAccount = {
 }
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, replace }),
 }))
 
 describe("TemplateCard", () => {
   afterEach(() => {
     localStorage.clear()
     push.mockClear()
+    replace.mockClear()
     invalidateAccountAccessCache()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
@@ -194,10 +196,14 @@ describe("TemplateCard", () => {
     expect(screen.getByRole("status")).toBeInTheDocument()
   })
 
-  it("creates a real flyer row before routing a primary template card click", async () => {
+  it("routes to the slug immediately while creating a real flyer row in parallel", async () => {
+    let resolveCreate: (value: { ok: boolean; json: () => Promise<{ flyerId: string }> }) => void = () => undefined
+    const createPromise = new Promise<{ ok: boolean; json: () => Promise<{ flyerId: string }> }>((resolve) => {
+      resolveCreate = resolve
+    })
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => activeAccount })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ flyerId: "11111111-1111-4111-8111-111111111111" }) })
+      .mockReturnValueOnce(createPromise)
     vi.stubGlobal("fetch", fetchMock)
     render(createElement(TemplateCard, { template: sampleTemplates[0] }))
 
@@ -213,7 +219,12 @@ describe("TemplateCard", () => {
         body: JSON.stringify({ templateSlug: sampleTemplates[0].slug, title: sampleTemplates[0].name }),
       }))
     )
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/studio/11111111-1111-4111-8111-111111111111"))
+    expect(push).toHaveBeenCalledWith(`/studio/${sampleTemplates[0].slug}`)
+    expect(replace).not.toHaveBeenCalled()
+
+    resolveCreate({ ok: true, json: async () => ({ flyerId: "11111111-1111-4111-8111-111111111111" }) })
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/studio/11111111-1111-4111-8111-111111111111"))
   })
 
   it("falls back to the template slug when creating a flyer row is unavailable", async () => {

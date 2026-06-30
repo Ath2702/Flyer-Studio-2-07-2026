@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useRef } from "react"
+import * as Sentry from "@sentry/nextjs"
 
-import { shouldRegenerateHeroPalette } from "@/lib/flyer/palette-extraction"
+import { heroPaletteImageHash, shouldRegenerateHeroPalette } from "@/lib/flyer/palette-extraction"
 import { applyPaletteToZones } from "@/lib/palette/apply-to-zones"
 import { readHeroPixels } from "@/lib/palette/hero-pixels"
 import type { PaletteWrapper } from "@/lib/palette/wrapper"
@@ -34,6 +35,33 @@ function hasStoredLocalDraft(flyerId: string): boolean {
   }
 }
 
+function scheduleIdleWork(callback: () => void): () => void {
+  if (typeof window === "undefined") return () => undefined
+  if ("requestIdleCallback" in window) {
+    const idleId = window.requestIdleCallback(callback, { timeout: 1500 })
+    return () => window.cancelIdleCallback?.(idleId)
+  }
+  const timeoutId = globalThis.setTimeout(callback, 150)
+  return () => globalThis.clearTimeout(timeoutId)
+}
+
+function recordPaletteExtractionFailure(reason: string, heroUrl: string) {
+  Sentry.addBreadcrumb({
+    category: "palette_extraction_failed",
+    level: "warning",
+    data: {
+      reason,
+      heroUrl,
+      ua: typeof navigator !== "undefined" ? navigator.userAgent : "unknown",
+    },
+  })
+}
+
+function shouldUseServerExtractionFirst() {
+  if (typeof navigator === "undefined") return false
+  return navigator.maxTouchPoints > 0 || (typeof window !== "undefined" && window.matchMedia?.("(hover: none)").matches)
+}
+
 export function HeroPaletteAutoSync({ flyerId }: { flyerId: string }) {
   const heroSrc = useEditorStore((state) => state.zones?.hero.backgroundImage ?? null)
   const styleJson = useEditorStore((state) => state.zones?.style_json)
@@ -56,14 +84,27 @@ export function HeroPaletteAutoSync({ flyerId }: { flyerId: string }) {
     processedHeroRef.current = heroSrc
 
     let cancelled = false
-    void (async () => {
-      const pixels = await readHeroPixels(heroSrc)
-      if (cancelled || !pixels) return
+    const cancelIdleWork = scheduleIdleWork(() => void (async () => {
+      let pixels: number[] | null = null
+      let clientFailureReason = "no-pixels"
+      const serverFirst = shouldUseServerExtractionFirst()
+      if (!serverFirst) {
+        try {
+          pixels = await readHeroPixels(heroSrc)
+        } catch (error) {
+          clientFailureReason = error instanceof Error ? error.name || error.message : "client-extraction-error"
+        }
+      }
+      if (cancelled) return
+      if (!pixels && !serverFirst) recordPaletteExtractionFailure(clientFailureReason, heroSrc)
       try {
         const response = await fetch("/api/templates/palette-from-hero", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pixels }),
+          body: JSON.stringify({
+            ...(pixels ? { pixels } : { imageUrl: heroSrc }),
+            imageHash: heroPaletteImageHash(heroSrc),
+          }),
         })
         if (!response.ok) return
         const data = (await response.json()) as { wrapper?: PaletteWrapper }
@@ -78,13 +119,18 @@ export function HeroPaletteAutoSync({ flyerId }: { flyerId: string }) {
           ...applyPaletteToZones(oldZones, wrapper.palette, { syncProductAreaBackground: true }),
           style_json: wrapper,
         }))
-      } catch {
+      } catch (error) {
+        recordPaletteExtractionFailure(
+          error instanceof Error ? error.name || error.message : "server-fallback-error",
+          heroSrc
+        )
         // Best-effort enhancement only; family/curated palette stays in place.
       }
-    })()
+    })())
 
     return () => {
       cancelled = true
+      cancelIdleWork()
     }
   }, [flyerId, heroSrc, styleJson, updateZones])
 

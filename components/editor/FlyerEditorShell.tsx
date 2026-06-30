@@ -282,6 +282,13 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
   // double-invoke) clobber it with the default weekend-big-deals demo after the one-shot
   // sessionStorage payload has been consumed. Intentionally NOT reset across re-renders.
   const aiPayloadLoadedRef = useRef(false)
+  // For UUID flyers with no local draft, we keep the loading screen visible
+  // until hydrateFromRemote arrives — otherwise the editor briefly renders the
+  // wrong demo flyer (templateDefinitions[0]) before swapping in the real one,
+  // causing a "flash of wrong flyer" on every open. This timer is the safety
+  // fallback: if remote hydration hangs past 2 s, fall back to the demo so the
+  // user is never stuck on a spinner.
+  const remoteHydrateFallbackRef = useRef<number | null>(null)
   const init = useEditorStore((state) => state.init)
   const setProducts = useEditorStore((state) => state.setProducts)
   const setProductStates = useEditorStore((state) => state.setProductStates)
@@ -333,6 +340,29 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
       // after a browser/laptop restart) when the create-flyer call fell back to
       // the slug route.
       const next = normalizeZones(flyerId, shouldOpenTemplateFresh(flyerId, forceRefresh))
+
+      // Flash-of-wrong-flyer fix: for UUID flyers with no local draft, the
+      // normalized zones come from templateDefinitions[0] (an arbitrary demo
+      // template), NOT the saved flyer — showing them produces a visible flash
+      // before hydrateFromRemote loads the real flyer. Stay on the loading
+      // screen until remote arrives; if it takes >2 s, fall back to the demo
+      // so the user is never stuck on a spinner.
+      const isUuidWithoutLocalDraft = looksLikeFlyerUuid(flyerId) && !hasStoredLocalDraft(flyerId)
+      if (isUuidWithoutLocalDraft) {
+        if (remoteHydrateFallbackRef.current !== null) {
+          window.clearTimeout(remoteHydrateFallbackRef.current)
+        }
+        remoteHydrateFallbackRef.current = window.setTimeout(() => {
+          setTitle(next.title)
+          init(flyerId, next.zones, next.productStates, next.title)
+          setProducts(next.products)
+          setReady(true)
+          finishLoadTiming()
+          remoteHydrateFallbackRef.current = null
+        }, 2000)
+        return
+      }
+
       setTitle(next.title)
       init(flyerId, next.zones, next.productStates, next.title)
       setProducts(next.products)
@@ -346,6 +376,13 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
         const remote = await loadFlyerFromSupabase(flyerId)
         if (!remote?.zones || !remote.zones.productGrid) return
         if (localDraftShouldWin(flyerId, remote)) return
+
+        // Remote arrived in time — cancel the demo-fallback safety timer so we
+        // don't briefly clobber the real flyer with the demo content.
+        if (remoteHydrateFallbackRef.current !== null) {
+          window.clearTimeout(remoteHydrateFallbackRef.current)
+          remoteHydrateFallbackRef.current = null
+        }
 
         const inventoryProducts = getInventoryProducts(sampleProducts)
         const remoteZones = remote.zones
@@ -411,6 +448,10 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
       window.removeEventListener("inventory-products-changed", refreshTemplateDraft)
       window.removeEventListener("storage", handleStorage)
       window.removeEventListener("templates-changed", refreshTemplateDraft)
+      if (remoteHydrateFallbackRef.current !== null) {
+        window.clearTimeout(remoteHydrateFallbackRef.current)
+        remoteHydrateFallbackRef.current = null
+      }
     }
   }, [flyerId, init, reloadVersion, setProducts, setProductStates, updateZones])
 

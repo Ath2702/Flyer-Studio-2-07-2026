@@ -23,6 +23,7 @@ export function BadgePositionControl({ value, onChange, onReset }: BadgePosition
   const padRef = useRef<HTMLDivElement>(null)
   const rafRef = useRef<number | null>(null)
   const latestPositionRef = useRef<OfferBadgeBlockPosition>(DEFAULT_VISUAL_BADGE_POSITION)
+  const draggingRef = useRef(false)
   const [dragging, setDragging] = useState(false)
   const externalPosition = useMemo(
     () => (value == null ? DEFAULT_VISUAL_BADGE_POSITION : clampOfferBadgeBlockPosition(value)),
@@ -72,6 +73,7 @@ export function BadgePositionControl({ value, onChange, onReset }: BadgePosition
   const resetPosition = useCallback(() => {
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
     rafRef.current = null
+    draggingRef.current = false
     latestPositionRef.current = DEFAULT_VISUAL_BADGE_POSITION
     setDragging(false)
     setVisualPosition(DEFAULT_VISUAL_BADGE_POSITION)
@@ -123,6 +125,7 @@ export function BadgePositionControl({ value, onChange, onReset }: BadgePosition
           )}
           style={{ touchAction: "none" }}
           onPointerDown={(event) => {
+            draggingRef.current = true
             setDragging(true)
             event.currentTarget.setPointerCapture?.(event.pointerId)
             if (!(event.target instanceof HTMLElement && event.target.closest("[data-badge-position-dot]"))) {
@@ -130,14 +133,18 @@ export function BadgePositionControl({ value, onChange, onReset }: BadgePosition
             }
           }}
           onPointerMove={(event) => {
-            if (dragging) updateFromPointer(event)
+            if (draggingRef.current) updateFromPointer(event)
           }}
           onPointerUp={(event) => {
+            draggingRef.current = false
             setDragging(false)
             event.currentTarget.releasePointerCapture?.(event.pointerId)
             updateFromPointer(event, true)
           }}
-          onPointerCancel={() => setDragging(false)}
+          onPointerCancel={() => {
+            draggingRef.current = false
+            setDragging(false)
+          }}
         >
           <span aria-hidden="true" className="pointer-events-none absolute inset-x-1.5 top-1.5 bottom-4 rounded border border-dashed border-[#4B1D83]/40 bg-[#4B1D83]/5" />
           <span aria-hidden="true" className="pointer-events-none absolute right-1.5 top-1.5 size-4 rounded-full border border-[#4B1D83]/50 bg-[#4B1D83]/20" />

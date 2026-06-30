@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Check, LayoutGrid, Package, Plus, Rows3, Search, X } from "lucide-react"
+import { Check, LayoutGrid, Loader2, Package, Plus, Rows3, Search, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { VirtualGrid } from "@/components/catalog/VirtualGrid"
@@ -88,11 +88,24 @@ interface ResultsGridProps {
   loading: boolean
   emptyText: string
   compact?: boolean
+  hasMore?: boolean
+  loadingMore?: boolean
+  onLoadMore?: () => void
   cardStateFor: (id: string) => CardState
   onCardClick: (row: ImageBankRow) => void
 }
 
-function ResultsGrid({ results, loading, emptyText, compact = false, cardStateFor, onCardClick }: ResultsGridProps) {
+function ResultsGrid({
+  results,
+  loading,
+  emptyText,
+  compact = false,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
+  cardStateFor,
+  onCardClick,
+}: ResultsGridProps) {
   const gridClass = cn(
     "grid max-h-[56vh] min-h-[340px] content-start overflow-auto pr-1",
     compact
@@ -129,6 +142,26 @@ function ResultsGrid({ results, loading, emptyText, compact = false, cardStateFo
       rowHeight={compact ? 166 : 220}
       gap={compact ? 8 : 12}
       className="max-h-[56vh] min-h-[340px]"
+      onEndReached={hasMore && !loadingMore ? onLoadMore : undefined}
+      endReachedMargin={compact ? 360 : 480}
+      endContent={
+        hasMore || loadingMore ? (
+          <div
+            data-testid="lookup-auto-load-status"
+            className="flex h-10 items-center justify-center gap-2 text-xs font-semibold text-muted-foreground"
+            aria-live="polite"
+          >
+            {loadingMore ? (
+              <>
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+                Loading more products...
+              </>
+            ) : (
+              <span className="sr-only">Scroll to load more products</span>
+            )}
+          </div>
+        ) : null
+      }
       getKey={(row) => row.id}
       renderItem={(row) => {
         const state = cardStateFor(row.id)
@@ -208,6 +241,9 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
   const [error, setError] = useState<string | null>(null)
   const [facets, setFacets] = useState<ImageBankFacets>({ categories: [], brands: [], total: 0 })
   const requestSeqRef = useRef(0)
+  const loadingMoreRef = useRef(false)
+  const resultsLengthRef = useRef(0)
+  const countRef = useRef(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -229,7 +265,11 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
     const requestId = ++requestSeqRef.current
     const pageLimit = compact ? IMAGE_BANK_COMPACT_PAGE_SIZE : IMAGE_BANK_PAGE_SIZE
     const searchParams = { query: debouncedQuery, category, brand, source: "system" }
+    loadingMoreRef.current = false
+    setLoadingMore(false)
     if (!shouldRequestProductLibraryPage(searchParams)) {
+      resultsLengthRef.current = 0
+      countRef.current = 0
       setResults([])
       setCount(0)
       setLoading(false)
@@ -251,12 +291,16 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
     )
       .then(({ results, count }) => {
         if (requestId !== requestSeqRef.current || controller.signal.aborted) return
+        resultsLengthRef.current = results.length
+        countRef.current = count
         setResults(results)
         setCount(count)
       })
       .catch((err) => {
         if (err.name === "AbortError") return
         if (requestId !== requestSeqRef.current || controller.signal.aborted) return
+        resultsLengthRef.current = 0
+        countRef.current = 0
         setError("Could not load products. Try again.")
         setResults([])
         setCount(0)
@@ -268,7 +312,12 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
   }, [debouncedQuery, category, brand, compact])
 
   async function loadMore() {
+    const currentLength = resultsLengthRef.current
+    const currentCount = countRef.current
+    if (loadingMoreRef.current || currentLength >= currentCount) return
+    loadingMoreRef.current = true
     setLoadingMore(true)
+    const requestId = requestSeqRef.current
     try {
       const pageLimit = compact ? IMAGE_BANK_COMPACT_PAGE_SIZE : IMAGE_BANK_PAGE_SIZE
       const page = await searchImageBank({
@@ -277,18 +326,23 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
         brand,
         source: "system",
         sort: debouncedQuery ? "branded_first" : "popular",
-        offset: results.length,
+        offset: currentLength,
         limit: pageLimit,
       })
+      if (requestId !== requestSeqRef.current) return
       setResults((current) => {
         const seen = new Set(current.map((row) => row.id))
-        return [...current, ...page.results.filter((row) => !seen.has(row.id))]
+        const next = [...current, ...page.results.filter((row) => !seen.has(row.id))]
+        resultsLengthRef.current = next.length
+        return next
       })
+      countRef.current = page.count
       setCount(page.count)
     } catch {
-      setError("Could not load more products. Try again.")
+      if (requestId === requestSeqRef.current) setError("Could not load more products. Try again.")
     } finally {
-      setLoadingMore(false)
+      loadingMoreRef.current = false
+      if (requestId === requestSeqRef.current) setLoadingMore(false)
     }
   }
 
@@ -302,7 +356,10 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
 
   return (
     <div className="grid gap-3">
-      <div className="flex items-center gap-2 rounded-[8px] border bg-background px-3">
+      <div
+        data-testid="lookup-product-search-shell"
+        className="flex items-center gap-2 rounded-[8px] border border-[#FACC15] bg-background px-3 shadow-[0_0_0_1px_rgba(250,204,21,0.35)] transition focus-within:ring-2 focus-within:ring-[#FACC15]/45"
+      >
         <Search className="size-4 text-muted-foreground" aria-hidden />
         <Input
           className="border-0 shadow-none focus-visible:ring-0"
@@ -382,24 +439,13 @@ function SearchTab({ cardStateFor, onCardClick }: TabProps) {
         results={results}
         loading={loading}
         compact={compact}
+        hasMore={!loading && results.length < count}
+        loadingMore={loadingMore}
+        onLoadMore={() => void loadMore()}
         emptyText={hasFilters ? "No matching products" : "Type to search or pick a category to browse"}
         cardStateFor={cardStateFor}
         onCardClick={onCardClick}
       />
-      {!loading && results.length < count ? (
-        <div className="flex justify-center">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={loadingMore}
-            onClick={() => void loadMore()}
-            data-testid="lookup-load-more"
-          >
-            {loadingMore ? "Loading..." : `Load More (${count - results.length} remaining)`}
-          </Button>
-        </div>
-      ) : null}
     </div>
   )
 }
@@ -638,7 +684,10 @@ export function ProductLookupDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] w-[min(1180px,96vw)] max-w-none overflow-y-auto sm:max-w-none">
+      <DialogContent
+        overlayClassName="!z-[120] bg-black/70 supports-backdrop-filter:backdrop-blur-md"
+        className="!z-[121] max-h-[90vh] w-[min(1180px,96vw)] max-w-none overflow-y-auto sm:max-w-none"
+      >
         <DialogHeader>
           <DialogTitle>{multi ? "Add Products to Basket" : "Product Lookup"}</DialogTitle>
         </DialogHeader>

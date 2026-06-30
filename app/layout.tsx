@@ -33,6 +33,22 @@ export const metadata: Metadata = {
   },
 };
 
+function getSupabasePreconnect() {
+  const value = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return {
+      origin: url.origin,
+      dnsPrefetch: `//${url.host}`,
+    };
+  } catch {
+    return null;
+  }
+}
+
+const supabasePreconnect = getSupabasePreconnect();
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -40,6 +56,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={cn(geistSans.variable, geistMono.variable, notoDevanagari.variable)} suppressHydrationWarning>
+      {supabasePreconnect ? (
+        <head>
+          <link rel="preconnect" href={supabasePreconnect.origin} crossOrigin="anonymous" />
+          <link rel="dns-prefetch" href={supabasePreconnect.dnsPrefetch} />
+        </head>
+      ) : null}
       <body className="antialiased transition-colors duration-300">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           {children}

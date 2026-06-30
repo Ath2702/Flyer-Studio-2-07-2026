@@ -32,6 +32,7 @@ describe("GET /api/account/status", () => {
     const response = await GET()
 
     expect(response.status).toBe(200)
+    expect(response.headers.get("Cache-Control")).toBe("private, max-age=30")
     await expect(response.json()).resolves.toMatchObject({ status: "trial", trialCreditsRemaining: 2 })
     expect(resolveAccountAccess).toHaveBeenCalledWith(supabase, "user-1", { accountEmail: "owner@example.com" })
   })

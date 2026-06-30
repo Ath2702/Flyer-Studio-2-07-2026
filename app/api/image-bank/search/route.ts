@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { resolveImageBankThumbnailUrl } from "@/lib/image-bank-thumbnails"
-import { withNoStore } from "@/lib/server/cache-control"
+import { publicShortCacheHeaders, withNoStore } from "@/lib/server/cache-control"
 import { withLogging } from "@/lib/server/logger"
 import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
@@ -129,7 +129,7 @@ async function searchImageBank(request: Request) {
         : rows.length
   const safeCount = Number.isFinite(count) ? Number(count) : rows.length
 
-  return NextResponse.json({
+  const response = NextResponse.json({
     results: rows,
     items: rows,
     count: safeCount,
@@ -138,6 +138,10 @@ async function searchImageBank(request: Request) {
     offset,
     limit,
   })
+  for (const [k, v] of Object.entries(publicShortCacheHeaders({ maxAge: 60, sMaxAge: 300, staleWhileRevalidate: 600 }))) {
+    response.headers.set(k, v)
+  }
+  return response
 }
 
-export const GET = withLogging(withNoStore(searchImageBank))
+export const GET = withLogging(searchImageBank)

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { readHeroFileDimensions } from "@/lib/hero-image/read-hero-file-dimensions"
 import { validateHeroAsset, type HeroAssetValidationResult } from "@/lib/hero-image/validate-hero-asset"
+import { deriveSupabaseImageBankThumbnailUrl } from "@/lib/image-bank-thumbnails"
 import { saveLocalImage, useLocalImages } from "@/lib/image-storage"
 import { applyProductImageOverride } from "@/lib/normalize-product-state"
 import { syncFlyerProductToInventory } from "@/lib/inventory-sync"
@@ -99,6 +100,10 @@ export function ImageEditor() {
       }
 
       const imageUrl = await saveLocalImage(file, "editor-upload")
+      if (!imageUrl) {
+        toast.error("Could not process this image. Try a smaller file or a different format.")
+        return
+      }
       updateZones((oldZones) => ({
         ...oldZones,
         hero: {
@@ -125,6 +130,10 @@ export function ImageEditor() {
 
     try {
       const imageUrl = await saveLocalImage(file, "library-upload", false)
+      if (!imageUrl) {
+        toast.error("Could not process this image. Try a smaller file or a different format.")
+        return
+      }
       saveStoreProfile({ logo_url: imageUrl })
       toast.success("Logo updated")
     } finally {
@@ -147,6 +156,10 @@ export function ImageEditor() {
 
     try {
       const imageUrl = await saveLocalImage(file, "editor-upload", false)
+      if (!imageUrl) {
+        toast.error("Could not process this image. Try a smaller file or a different format.")
+        return
+      }
       updateProductState(productId, (state) => applyProductImageOverride(state, imageUrl))
       // Remember the new product image (plus any price already on it) to store
       // inventory so it carries over to the next flyer. Best-effort.
@@ -420,7 +433,13 @@ export function ImageEditor() {
             {library.slice(0, 9).map((image) => (
               <button key={image.id} type="button" data-testid="library-image" className="overflow-hidden rounded-lg border border-slate-200/80 bg-white p-1 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 hover:shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] dark:border-white/10 dark:bg-white/5 dark:hover:border-white/20 dark:hover:bg-white/10" title={`Apply ${image.display_name}`} onClick={() => applyAsset(image.image_url)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image.image_url} alt={image.display_name} loading="lazy" className="aspect-square w-full object-contain" />
+                <img
+                  src={deriveSupabaseImageBankThumbnailUrl(image.image_url) ?? image.image_url}
+                  alt={image.display_name}
+                  loading="lazy"
+                  decoding="async"
+                  className="aspect-square w-full object-contain"
+                />
               </button>
             ))}
           </div>

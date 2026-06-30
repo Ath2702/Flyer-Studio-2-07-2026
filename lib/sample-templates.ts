@@ -14,6 +14,19 @@ export const AI_TEMPLATES_KEY = "ai_templates"
 export const SUPABASE_TEMPLATES_CACHE_KEY = "supabase_templates_v1"
 export const BROKEN_TEMPLATE_IMAGE_URLS_KEY = "template_broken_image_urls_v1"
 
+// Templates whose pre-baked hero PNG contains Devanagari (Marathi) text. They
+// must always render in Marathi mode even if the Supabase row says language=en,
+// otherwise they leak into the English templates list. The `-mr` suffix variants
+// are auto-covered by the `replace(/-mr$/, "")` in hasKnownMarathiArtworkSlug.
+const MARATHI_ARTWORK_TEMPLATE_SLUGS = new Set([
+  "pantry-kitchen-everyday-essentials",
+  "cleaning-monsoon-home-care-essentials",
+])
+
+function hasKnownMarathiArtworkSlug(slug: string) {
+  return slug.startsWith("marathi-") || MARATHI_ARTWORK_TEMPLATE_SLUGS.has(slug.replace(/-mr$/, ""))
+}
+
 // Keep this list empty unless each URL is verified public and returns HTTP 200.
 // Broken launch-era URLs make template cards stall before falling back.
 const TEMPLATE_IMAGE_URL_OVERRIDES: Partial<Record<string, string>> = {}
@@ -1236,7 +1249,8 @@ export function normalizeSupabaseTemplate(row: Record<string, unknown>, base?: T
   if (!heroUrl) return null
   const previewUrl = rowPreviewUrl ?? rowHeroUrl ?? imageOverride ?? base?.preview_image_url ?? slugUrl ?? heroUrl
 
-  const language: Lang = row.language === "mr" || row.language === "hi" ? row.language : base?.language ?? "en"
+  const forcedMarathiArtwork = hasKnownMarathiArtworkSlug(slug)
+  const language: Lang = forcedMarathiArtwork ? "mr" : row.language === "mr" || row.language === "hi" ? row.language : base?.language ?? "en"
   const name = nonEmptyString(row.name) ?? base?.name ?? slug
   const description = nonEmptyString(row.description) ?? base?.description ?? ""
   const title = nonEmptyString(row.title) ?? base?.title ?? name.toUpperCase()
@@ -1263,11 +1277,15 @@ export function normalizeSupabaseTemplate(row: Record<string, unknown>, base?: T
   const show_subheadline_overlay = typeof row.show_subheadline_overlay === "boolean" ? row.show_subheadline_overlay : (base?.show_subheadline_overlay ?? hero_mode === "editable_overlay")
   const show_date_badge = typeof row.show_date_badge === "boolean" ? row.show_date_badge : (base?.show_date_badge ?? hero_mode === "editable_overlay")
 
-  const supportedLanguages = normalizeSupportedLanguages(row.supported_languages ?? row.supportedLanguages ?? base?.supportedLanguages, defaultCopy)
+  const supportedLanguages = forcedMarathiArtwork
+    ? (["mr"] as Lang[])
+    : normalizeSupportedLanguages(row.supported_languages ?? row.supportedLanguages ?? base?.supportedLanguages, defaultCopy)
   const templateLanguages = hasMarathiTemplateFields(row) && !supportedLanguages.includes("mr")
     ? ([...supportedLanguages, "mr"] as Lang[])
     : supportedLanguages
-  const language_label = nonEmptyString(row.language_label) ?? base?.language_label ?? (language === "mr" ? "मराठी" : language === "hi" ? "हिन्दी" : "English")
+  const language_label = forcedMarathiArtwork
+    ? "Marathi"
+    : nonEmptyString(row.language_label) ?? base?.language_label ?? (language === "mr" ? "मराठी" : language === "hi" ? "हिन्दी" : "English")
   const template_group_key = nonEmptyString(row.template_group_key) ?? base?.template_group_key ?? slug.replace(/-mr$/, "")
   const taxonomy = getTemplateTaxonomy(template_group_key) ?? getTemplateTaxonomy(slug)
   const campaign_type = nonEmptyString(row.campaign_type) ?? base?.campaign_type ?? taxonomy?.campaign_type

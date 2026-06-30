@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
-import { getTemplateBySlug, getTemplates, MARATHI_TEMPLATES } from "@/lib/sample-templates"
+import { getTemplateBySlug, getTemplates, MARATHI_TEMPLATES, SUPABASE_TEMPLATES_CACHE_KEY } from "@/lib/sample-templates"
 
 describe("template language browse mode", () => {
   beforeEach(() => {
@@ -51,5 +51,32 @@ describe("template language browse mode", () => {
     const results = getTemplates({ language: "mr", search: "वीकेंड" })
     expect(results.length).toBeGreaterThan(0)
     expect(results.every((template) => template.language === "mr")).toBe(true)
+  })
+  it("does not show known Marathi artwork Supabase rows in the English browse mode", () => {
+    localStorage.setItem(
+      SUPABASE_TEMPLATES_CACHE_KEY,
+      JSON.stringify([
+        {
+          slug: "pantry-kitchen-everyday-essentials",
+          name: "Everyday Kitchen Essentials",
+          description: "Daily pantry offers.",
+          hero_image_url: "/templates/hero/pantry-kitchen-everyday-essentials.png",
+          preview_image_url: "/templates/hero/pantry-kitchen-everyday-essentials.png",
+          language: "en",
+          language_label: "English",
+          is_active: true,
+          is_published: true,
+          sort_order: -10,
+        },
+      ])
+    )
+
+    expect(getTemplates({ language: "en" }).some((template) => template.slug === "pantry-kitchen-everyday-essentials")).toBe(false)
+
+    const marathiTemplate = getTemplates({ language: "mr" }).find((template) => template.slug === "pantry-kitchen-everyday-essentials")
+    expect(marathiTemplate).toMatchObject({
+      language: "mr",
+      language_label: "Marathi",
+    })
   })
 })

@@ -49,9 +49,18 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
+      testIgnore: /touch-flows\.spec\.ts/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
+      },
+    },
+    {
+      name: "mobile",
+      testMatch: /touch-flows\.spec\.ts/,
+      use: {
+        ...devices["iPad (gen 7)"],
+        viewport: { width: 768, height: 1024 },
       },
     },
   ],

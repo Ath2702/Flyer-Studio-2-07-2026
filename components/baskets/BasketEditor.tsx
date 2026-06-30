@@ -128,6 +128,7 @@ export function BasketEditor({
   const persistedIdRef = useRef<string | null>(basketId ?? null)
   const persistedModeRef = useRef<"new" | "edit">(mode)
   const createdRef = useRef(false)
+  const savingRef = useRef(false)
   const draftReadyRef = useRef(mode !== "new")
   const draftRecoveryPendingRef = useRef(false)
   const skipBackgroundFlushRef = useRef(false)
@@ -305,6 +306,7 @@ export function BasketEditor({
       return false
     }
 
+    savingRef.current = true
     setSaving(true)
     try {
       const useEdit = persistedModeRef.current === "edit" && persistedIdRef.current
@@ -349,6 +351,7 @@ export function BasketEditor({
       if (!silent) toast.success(mode === "new" ? "Basket created" : "Basket saved")
       return true
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
@@ -388,6 +391,8 @@ export function BasketEditor({
     function flush() {
       if (skipBackgroundFlushRef.current) return
       if (!isDirty()) return
+      if (saving) return
+      if (savingRef.current) return
       const { trimmedName, payloadItems } = buildSavePayload()
       if (!trimmedName || payloadItems.length === 0) return
       const useEdit = persistedModeRef.current === "edit" && persistedIdRef.current

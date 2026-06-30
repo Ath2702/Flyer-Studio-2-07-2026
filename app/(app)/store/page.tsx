@@ -61,6 +61,10 @@ export default function StorePage() {
 
     try {
       const imageUrl = await fileToOptimizedDataUrl(file, { maxDimension: 512, quality: 0.86 })
+      if (!imageUrl) {
+        toast.error("Could not process this image. Try a smaller file or a different format.")
+        return
+      }
       update("logo_url", imageUrl)
     } catch {
       toast.error("Could not read logo image")

@@ -1,8 +1,10 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { Pipette } from "lucide-react"
 import { HexColorPicker } from "react-colorful"
 
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useRafColorPreview } from "@/components/editor/controls/useRafColorPreview"
@@ -31,6 +33,17 @@ function normalizeHex(value: string): string {
   return value
 }
 
+type NativeEyeDropper = {
+  open: () => Promise<{ sRGBHex: string }>
+}
+
+type NativeEyeDropperConstructor = new () => NativeEyeDropper
+
+function getNativeEyeDropper(): NativeEyeDropperConstructor | null {
+  if (typeof window === "undefined") return null
+  return (window as Window & { EyeDropper?: NativeEyeDropperConstructor }).EyeDropper ?? null
+}
+
 export function ColorField({ label, value, onChange, onPreview, className, description, disabled = false }: ColorFieldProps) {
   const smooth = Boolean(onPreview)
   const [draft, setDraft] = useState(value)
@@ -39,6 +52,7 @@ export function ColorField({ label, value, onChange, onPreview, className, descr
   const interactingRef = useRef(false)
   const [open, setOpen] = useState(false)
   const { schedulePreview, cancelPreview } = useRafColorPreview(onPreview, disabled)
+  const EyeDropper = getNativeEyeDropper()
 
   // Keep the local draft in sync with the external value, but never yank it mid-drag.
   useEffect(() => {
@@ -97,6 +111,21 @@ export function ColorField({ label, value, onChange, onPreview, className, descr
     if (disabled) return
     if (smooth) commit(latestRef.current)
     if (!/^#[0-9a-fA-F]{6}$/.test(draft)) setDraft(value)
+  }
+
+  async function handleScreenPick() {
+    if (disabled || !EyeDropper) return
+    try {
+      const result = await new EyeDropper().open()
+      const next = normalizeHex(result.sRGBHex).toUpperCase()
+      if (!/^#[0-9A-F]{6}$/.test(next)) return
+      setDraft(next)
+      latestRef.current = next
+      commit(next)
+      setOpen(false)
+    } catch {
+      // Browser eyedropper rejects when the user cancels.
+    }
   }
 
   const fieldValue = draft
@@ -158,8 +187,13 @@ export function ColorField({ label, value, onChange, onPreview, className, descr
             <PopoverTrigger
               aria-label={`${label} picker`}
               disabled={disabled}
+              data-testid="color-swatch"
+              data-touch="true"
               className="block h-8 w-9 cursor-pointer rounded-lg border bg-transparent p-1 disabled:cursor-not-allowed"
               type="button"
+              onPointerDown={(event) => event.stopPropagation()}
+              onTouchStart={(event) => event.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
             >
               <span
                 aria-hidden
@@ -167,8 +201,20 @@ export function ColorField({ label, value, onChange, onPreview, className, descr
                 style={{ background: safeColor }}
               />
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-3" align="start">
+            <PopoverContent className="w-auto p-3" align="start" sideOffset={8} collisionPadding={16}>
               <div className="space-y-2">
+                {EyeDropper ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 w-full justify-start gap-2 text-xs"
+                    onClick={handleScreenPick}
+                  >
+                    <Pipette className="size-3.5" aria-hidden />
+                    Pick color from screen
+                  </Button>
+                ) : null}
                 <HexColorPicker
                   color={safeColor}
                   onChange={handlePickerChange}

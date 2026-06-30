@@ -49,15 +49,25 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       redirect("/login")
     }
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession()
+    let session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"] = null
+    try {
+      const result = await supabase.auth.getSession()
+      session = result.data.session
+    } catch (error) {
+      console.error("[AppLayout] getSession failed", error)
+      redirect("/login")
+    }
 
     if (!session) {
       redirect("/login")
     }
 
-    accountAccess = await resolveAccountAccess(supabase, session.user.id, { accountEmail: session.user.email })
+    try {
+      accountAccess = await resolveAccountAccess(supabase, session.user.id, { accountEmail: session.user.email })
+    } catch (error) {
+      console.error("[AppLayout] resolveAccountAccess failed", error)
+      accountAccess = null
+    }
 
     if (accountAccess?.status === "pending_approval") {
       return (

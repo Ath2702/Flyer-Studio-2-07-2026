@@ -346,6 +346,7 @@ describe("ProductGridZone", () => {
     const zones = demoZonesWithFifteenProducts()
     zones.productGrid.productAreaBackground = "#FFF8E1"
     zones.productGrid.productAreaBackgroundOverride = true
+    zones.productGrid.productAreaBackgroundManualOverride = true
     zones.productGrid.cardBackground = "#FFFFFF"
     zones.productGrid.globalCardBackground = "#FFFFFF"
     zones.footer.backgroundColor = "#134E4A"

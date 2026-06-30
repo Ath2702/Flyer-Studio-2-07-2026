@@ -22,6 +22,8 @@ export function applyPaletteToZones(
 ): FlyerZones {
   const dateBadgeBackground = palette.date_badge_color ?? palette.accent_color
   const syncProductAreaBackground = options.syncProductAreaBackground === true
+  const keepManualGridBackground = zones.productGrid.productAreaBackgroundManualOverride === true
+  const keepManualFooterBackground = zones.footer.footerBackgroundManualOverride === true
   const dateContainer = normalizeDateContainerSettings(zones.hero.date_container, zones.hero)
   const pricing = normalizePricingSettings(
     {
@@ -51,12 +53,17 @@ export function applyPaletteToZones(
       // Hero-derived sync repaints stale template/grid colors so the grid and
       // footer move together after a hero image change.
       productAreaBackground:
-        !syncProductAreaBackground && zones.productGrid.productAreaBackgroundOverride === true
+        keepManualGridBackground
+          ? zones.productGrid.productAreaBackground
+          : !syncProductAreaBackground && zones.productGrid.productAreaBackgroundOverride === true
           ? zones.productGrid.productAreaBackground
           : palette.grid_bg,
-      productAreaBackgroundOverride: syncProductAreaBackground
+      productAreaBackgroundOverride: keepManualGridBackground
+        ? true
+        : syncProductAreaBackground
         ? true
         : zones.productGrid.productAreaBackgroundOverride,
+      productAreaBackgroundManualOverride: zones.productGrid.productAreaBackgroundManualOverride,
       // Deliberately NOT writing card background here. An auto palette controls
       // grid / footer / badge / date surfaces only; product cards stay on their
       // current background unless the user explicitly edits the card color.
@@ -67,8 +74,9 @@ export function applyPaletteToZones(
     },
     footer: {
       ...zones.footer,
-      backgroundColor: palette.footer_bg,
-      footerBackgroundOverride: syncProductAreaBackground ? true : zones.footer.footerBackgroundOverride,
+      backgroundColor: keepManualFooterBackground ? zones.footer.backgroundColor : palette.footer_bg,
+      footerBackgroundOverride: keepManualFooterBackground ? true : syncProductAreaBackground ? true : zones.footer.footerBackgroundOverride,
+      footerBackgroundManualOverride: zones.footer.footerBackgroundManualOverride,
       textColor: palette.footer_text_color,
       accentColor: palette.footer_accent_color,
     },

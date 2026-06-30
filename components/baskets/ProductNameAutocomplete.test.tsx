@@ -57,6 +57,12 @@ describe("ProductNameAutocomplete thumbnails", () => {
     }))
   })
 
+  it("highlights the basket product search input with the yellow search outline", () => {
+    render(<Harness onPick={vi.fn()} />)
+
+    expect(screen.getByTestId("basket-product-search-shell")).toHaveClass("border-[#FACC15]")
+  })
+
   it("debounces catalog search until typing pauses for 300ms", async () => {
     vi.useFakeTimers()
     vi.mocked(searchImageBank).mockResolvedValue({ count: 0, results: [] })

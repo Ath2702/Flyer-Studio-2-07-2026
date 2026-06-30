@@ -13,6 +13,7 @@ import { ProductCardToolbar } from "@/components/editor/product/ProductCardToolb
 import { useEditorStore } from "@/lib/editor-store"
 import { getProductPriceValues, resolveProductPricingSettings } from "@/lib/discount"
 import { makeDefaultProductState } from "@/lib/flyer"
+import { visibleSlotProductIds } from "@/lib/flyer/grid-slots"
 import { resolveFlyerSurfacePalette, type FlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
 import { resolveGridGutter, resolveGridOuterPadding } from "@/lib/flyer/grid-spacing"
 import { resolveProductCardBackground } from "@/lib/product-card-background"
@@ -49,7 +50,6 @@ import type { Product, ProductCardSize, ProductState } from "@/lib/types"
 const DEFAULT_GRID_WIDTH = 746
 const DEFAULT_GRID_HEIGHT = 520
 const DEFAULT_COLUMNS = 5
-const DEFAULT_ROWS = 3
 
 const EditProductModal = dynamic(() => import("@/components/editor/product/EditProductModal").then((mod) => mod.EditProductModal), { ssr: false })
 const ProductSelectorModal = dynamic(() => import("@/components/editor/product/ProductSelectorModal").then((mod) => mod.ProductSelectorModal), { ssr: false })
@@ -240,15 +240,11 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
   const gridColumns = grid?.columns
   const slotProductIds = useMemo(() => {
     if (!gridProductIds) return []
-    const baseIds = gridProductIds.length ? gridProductIds : sampleProducts.slice(0, gridProductCount ?? 0).map((product) => product.id)
-    // Drop already-removed/hidden products from the slot list so the grid
-    // visually compacts even for flyers saved BEFORE the hard-remove change
-    // landed. The product data + state are preserved in the store so the
-    // user can still re-add them via Choose from Baskets / Add Single Product.
-    return baseIds.filter((productId) => {
-      const state = stateByProductId.get(productId)
-      return !(state?.removed_from_flyer || state?.hidden)
-    })
+    return visibleSlotProductIds(
+      gridProductIds,
+      stateByProductId,
+      () => sampleProducts.slice(0, gridProductCount ?? 0).map((product) => product.id)
+    )
   }, [gridProductCount, gridProductIds, stateByProductId])
 
   // Prefer the active grid_layout's dimensions when present so the rendered
@@ -1007,6 +1003,7 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
           event.stopPropagation()
           selectElement({ type: "grid" })
         }}
+        onContextMenu={(event) => event.preventDefault()}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       >

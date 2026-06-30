@@ -75,9 +75,11 @@ export interface PaletteRoleReport {
 const MIN_VIVID_SATURATION = 0.18
 const MIN_VIVID_LUMINANCE = 0.03
 const MAX_VIVID_LUMINANCE = 0.9
+const MIN_SECONDARY_LUMINANCE = 0.08
+const MAX_SECONDARY_LUMINANCE = 0.92
 const MIN_ACCENT_HUE_DELTA = 35
 const MIN_GRID_BORDER_CONTRAST = 1.6
-const MIN_GRID_BG_LUMINANCE = 0.7
+const HERO_GRID_DARKEN_AMOUNT = 0.45
 
 function isVivid(s: Swatch): boolean {
   return (
@@ -100,6 +102,10 @@ function accentScore(s: Swatch): number {
 function supportScore(s: Swatch): number {
   const darkness = 1 - Math.min(1, s.luminance)
   return (s.population * 0.3 + (s.backgroundPopulation ?? s.population) * 0.4) * (0.3 + 0.7 * s.saturation) * (0.5 + 0.5 * darkness)
+}
+
+function isUsableSecondary(s: Swatch): boolean {
+  return s.luminance > MIN_SECONDARY_LUMINANCE && s.luminance < MAX_SECONDARY_LUMINANCE
 }
 
 function hueDelta(a: number, b: number): number {
@@ -185,25 +191,15 @@ function richSurface(hex: string): string {
 
 // A very light, low-saturation tint of a brand hue — used for the grid surface so
 // it reads as a faint wash behind white cards, never a saturated colour fill.
-function lightTint(hex: string): string {
-  let out = lighten(hex, 0.9)
-  // Guarantee it is genuinely light (passes as a near-white surface).
-  for (let i = 0; i < 4 && relativeLuminanceHex(out) < MIN_GRID_BG_LUMINANCE; i += 1) {
-    out = lighten(out, 0.4)
-  }
-  return out
+function heroGridSurface(hex: string): string {
+  return darken(hex, HERO_GRID_DARKEN_AMOUNT)
 }
 
 // A lightened tint of the hero's bottom band — keeps the hero hue so the grid
 // reads as a continuation of the image, but lifted toward white so white product
 // cards, price badges and text stay legible on it (the "safe blend").
-const MIN_HERO_GRID_LUMINANCE = 0.55
-function heroBottomGrid(hex: string): string {
-  let out = lighten(hex, 0.55)
-  for (let i = 0; i < 5 && relativeLuminanceHex(out) < MIN_HERO_GRID_LUMINANCE; i += 1) {
-    out = lighten(out, 0.3)
-  }
-  return out
+function footerSurface(hex: string): string {
+  return relativeLuminanceHex(hex) >= 0.45 ? hex : richSurface(hex)
 }
 
 function ensureBorderVisible(candidate: string, gridBg: string, fallback: string): string {
@@ -256,9 +252,12 @@ export function selectPaletteRoles(swatches: Swatch[], options: RoleOptions = {}
   // driven by the dominant `primary` so a purple hero yields purple surfaces, not
   // a surface tinted by a small red basket/product accent.
   const supportCandidates = vivid
-    .filter((s) => s.hex !== primaryHex)
+    .filter((s) => s.hex !== primaryHex && isUsableSecondary(s) && hueDelta(s.hue, primary!.hue) >= MIN_ACCENT_HUE_DELTA)
     .sort((a, b) => supportScore(b) - supportScore(a))
-  const support = supportCandidates[0] ?? primary
+  const sameHueSupportCandidates = vivid
+    .filter((s) => s.hex !== primaryHex && isUsableSecondary(s))
+    .sort((a, b) => supportScore(b) - supportScore(a))
+  const support = supportCandidates[0] ?? sameHueSupportCandidates[0] ?? primary
   const supportHex = support.hex
   const supportReason = supportCandidates[0]
     ? "strongest deep/saturated colour after primary"
@@ -290,12 +289,12 @@ export function selectPaletteRoles(swatches: Swatch[], options: RoleOptions = {}
   // footer_bg: the dominant hero colour, darkened until it reads as a strong brand
   // surface. This is what makes a purple/violet hero get a purple footer instead
   // of an unrelated family red.
-  const footerSource = options.footerSource ?? "dominant"
+  const footerSource = options.footerSource ?? "secondary"
   const footer_bg =
     footerSource === "classic"
       ? CLASSIC_FOOTER_BG
       : footerSource === "secondary"
-        ? ensureDarkEnough(richSurface(supportHex))
+        ? footerSurface(supportHex)
         : ensureDarkEnough(richSurface(primaryHex))
   const footerReason =
     footerSource === "classic"
@@ -303,7 +302,7 @@ export function selectPaletteRoles(swatches: Swatch[], options: RoleOptions = {}
       : footerSource === "secondary"
         ? "darkened secondary hero colour"
         : "darkened dominant hero colour"
-  const footer_text_color = ensureContrast("#FFFFFF", footer_bg, 4.5)
+  const footer_text_color = ensureContrast(readableText(footer_bg), footer_bg, 4.5)
 
   // grid_bg: a lightened tint of the hero's BOTTOM band so the grid blends into
   // the bottom of the hero. Falls back to a light tint of the dominant hue when no
@@ -311,8 +310,10 @@ export function selectPaletteRoles(swatches: Swatch[], options: RoleOptions = {}
   const bottomColor = typeof options.bottomColor === "string" && /^#?[0-9a-fA-F]{6}$/.test(options.bottomColor.trim())
     ? (options.bottomColor.trim().startsWith("#") ? options.bottomColor.trim() : `#${options.bottomColor.trim()}`).toUpperCase()
     : null
-  const grid_bg = bottomColor ? heroBottomGrid(bottomColor) : lightTint(primaryHex)
-  const gridReason = bottomColor ? "lightened tint of the hero bottom band" : "very light tint of the dominant hue"
+  const defaultGridSource = primary.luminance > 0.8 ? supportHex : primaryHex
+  const gridSource = bottomColor && relativeLuminanceHex(bottomColor) <= 0.8 ? bottomColor : defaultGridSource
+  const grid_bg = heroGridSurface(gridSource)
+  const gridReason = bottomColor && gridSource === bottomColor ? "darkened hero bottom band" : "darkened dominant hero hue"
 
   // grid_border: the dominant colour kept visible on the light grid; falls back to
   // the secondary support colour, then the accent, if contrast is insufficient.

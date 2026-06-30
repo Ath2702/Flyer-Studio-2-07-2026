@@ -6,9 +6,28 @@ const supabaseMocks = vi.hoisted(() => ({
   eq: vi.fn(),
   getUser: vi.fn(),
 }))
+const sharpMocks = vi.hoisted(() => {
+  const pipeline = {
+    resize: vi.fn(),
+    ensureAlpha: vi.fn(),
+    raw: vi.fn(),
+    toBuffer: vi.fn(),
+  }
+  pipeline.resize.mockReturnValue(pipeline)
+  pipeline.ensureAlpha.mockReturnValue(pipeline)
+  pipeline.raw.mockReturnValue(pipeline)
+  return {
+    sharp: vi.fn(() => pipeline),
+    pipeline,
+  }
+})
 
 vi.mock("@/lib/supabase/server", () => ({
   getServerSupabase: supabaseMocks.getServerSupabase,
+}))
+
+vi.mock("sharp", () => ({
+  default: sharpMocks.sharp,
 }))
 
 import { POST } from "@/app/api/templates/palette-from-hero/route"
@@ -32,6 +51,7 @@ function post(body: unknown) {
 describe("POST /api/templates/palette-from-hero", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.unstubAllGlobals()
     supabaseMocks.eq.mockResolvedValue({ error: null })
     supabaseMocks.update.mockReturnValue({ eq: supabaseMocks.eq })
     supabaseMocks.getUser.mockResolvedValue({ data: { user: { id: "u1" } } })
@@ -64,6 +84,31 @@ describe("POST /api/templates/palette-from-hero", () => {
   it("rejects an oversized payload", async () => {
     const res = await post({ pixels: new Array(200 * 200 * 4 + 4).fill(120) })
     expect(res.status).toBe(413)
+  })
+
+  it("extracts a palette from a public image URL on the server", async () => {
+    sharpMocks.pipeline.toBuffer.mockResolvedValue({
+      data: Buffer.from([
+        109, 40, 217, 255,
+        250, 204, 21, 255,
+        109, 40, 217, 255,
+        250, 204, 21, 255,
+      ]),
+      info: { width: 2, height: 2 },
+    })
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      headers: new Headers({ "content-length": "4" }),
+      arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer,
+    })))
+
+    const res = await post({ imageUrl: "https://example.test/hero.png" })
+
+    expect(res.status).toBe(200)
+    expect(fetch).toHaveBeenCalledWith("https://example.test/hero.png", { cache: "no-store" })
+    expect(sharpMocks.pipeline.resize).toHaveBeenCalledWith(64, 64, { fit: "fill" })
+    const { wrapper } = (await res.json()) as { wrapper: Record<string, unknown> }
+    expect(wrapper.palette_source).toBe("hero-auto")
   })
 
   it("save_default requires a templateSlug", async () => {

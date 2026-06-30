@@ -7,7 +7,7 @@ export const HERO_SAMPLE_SIZE = 64
 export async function readHeroPixels(src: string, size = HERO_SAMPLE_SIZE): Promise<number[] | null> {
   if (typeof document === "undefined" || !src) return null
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const img = new Image()
     img.crossOrigin = "anonymous"
     img.onload = () => {
@@ -20,9 +20,9 @@ export async function readHeroPixels(src: string, size = HERO_SAMPLE_SIZE): Prom
         ctx.drawImage(img, 0, 0, size, size)
         const data = ctx.getImageData(0, 0, size, size).data
         resolve(Array.from(data))
-      } catch {
+      } catch (error) {
         // Tainted canvas (cross-origin without CORS headers) or other failure.
-        resolve(null)
+        reject(error)
       }
     }
     img.onerror = () => resolve(null)

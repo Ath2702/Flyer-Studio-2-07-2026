@@ -13,7 +13,7 @@ const ACCESS_CACHE_TTL_MS = 30_000
 export async function fetchAccountAccess(signal?: AbortSignal): Promise<AccountAccess> {
   if (_accessCache && Date.now() < _accessCache.expiresAt) return _accessCache.data
   if (_inFlight && !signal) return _inFlight
-  const req = fetch("/api/account/status", { method: "GET", cache: "no-store", signal })
+  const req = fetch("/api/account/status", { method: "GET", signal })
     .then(async (response) => {
       if (!response.ok) throw new Error("Could not load account access")
       const data = await response.json() as AccountAccess

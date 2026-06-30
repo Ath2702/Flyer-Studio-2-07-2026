@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { contrastRatio, hexToRgb, hueOf } from "@/lib/palette/contrast"
+import { contrastRatio, hexToRgb, hueOf, relativeLuminance } from "@/lib/palette/contrast"
 import { resolveFlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
 import { DEFAULT_RETAIL_PALETTE } from "@/lib/template-palette"
 import { sampleTemplates } from "@/lib/sample-templates"
@@ -56,7 +56,9 @@ describe("resolveFlyerSurfacePalette", () => {
     const zones = zonesFor("weekend-big-deals")
     zones.productGrid.productAreaBackground = "#ECFDF5"
     zones.productGrid.gridBorderColor = "#000000"
+    zones.productGrid.productAreaBackgroundManualOverride = true
     zones.footer.backgroundColor = "#134E4A"
+    zones.footer.footerBackgroundManualOverride = true
     zones.footer.textColor = "#FFFFFF"
     zones.footer.footerTextColorOverride = true
     zones.footer.accentColor = "#FDE68A"
@@ -74,12 +76,106 @@ describe("resolveFlyerSurfacePalette", () => {
     expect(result.gridBorder).not.toBe("#000000")
   })
 
+  it("manual grid and footer overrides win over hero-derived palette_custom", () => {
+    const zones = zonesFor("weekend-big-deals")
+    zones.productGrid.productAreaBackground = "#ECFDF5"
+    zones.productGrid.productAreaBackgroundOverride = true
+    zones.productGrid.productAreaBackgroundManualOverride = true
+    zones.footer.backgroundColor = "#134E4A"
+    zones.footer.footerBackgroundOverride = true
+    zones.footer.footerBackgroundManualOverride = true
+    zones.style_json = {
+      palette_source: "hero-auto",
+      palette_last_generated: "2026-06-29T00:00:00.000Z",
+      palette_custom: {
+        heroDominant: "#6D28D9",
+        heroSecondary: "#FACC15",
+        gridBackground: "#2A0538",
+        footerBackground: "#FACC15",
+        footerText: "#111827",
+      },
+    }
+
+    const result = resolveFlyerSurfacePalette(zones)
+
+    expect(result.gridBackground).toBe("#ECFDF5")
+    expect(result.footerBackground).toBe("#134E4A")
+  })
+
+  it("auto-applied override flags re-derive from current hero palette", () => {
+    const zones = zonesFor("weekend-big-deals")
+    zones.productGrid.productAreaBackground = "#ECFDF5"
+    zones.productGrid.productAreaBackgroundOverride = true
+    zones.footer.backgroundColor = "#134E4A"
+    zones.footer.footerBackgroundOverride = true
+    zones.style_json = {
+      palette_source: "hero-auto",
+      palette_last_generated: "2026-06-29T00:00:00.000Z",
+      palette_custom: {
+        heroDominant: "#6D28D9",
+        heroSecondary: "#FACC15",
+        gridBackground: "#2A0538",
+        footerBackground: "#FACC15",
+        footerText: "#111827",
+      },
+    }
+
+    const result = resolveFlyerSurfacePalette(zones)
+
+    expect(result.gridBackground).toBe("#2A0538")
+    expect(result.footerBackground).toBe("#FACC15")
+    expect(result.gridBackground).not.toBe(DEFAULT_RETAIL_PALETTE.grid_bg)
+  })
+
+  it("derives a dark grid from heroSecondary when heroDominant is too light", () => {
+    const zones = zonesFor("weekend-big-deals")
+    zones.productGrid.productAreaBackground = DEFAULT_RETAIL_PALETTE.grid_bg
+    zones.productGrid.productAreaBackgroundOverride = true
+    zones.style_json = {
+      palette_source: "hero-auto",
+      palette_last_generated: "2026-06-29T00:00:00.000Z",
+      palette_custom: {
+        heroDominant: "#FDE68A",
+        heroSecondary: "#1D4ED8",
+      },
+    }
+
+    const result = resolveFlyerSurfacePalette(zones)
+    const gridHue = hueOf(hexToRgb(result.gridBackground))
+
+    expect(gridHue).toBeGreaterThanOrEqual(200)
+    expect(gridHue).toBeLessThanOrEqual(240)
+    expect(relativeLuminance(hexToRgb(result.gridBackground))).toBeLessThan(0.2)
+    expect(result.gridBackground).not.toBe(DEFAULT_RETAIL_PALETTE.grid_bg)
+  })
+
+  it("falls back when the hero secondary footer blends into the hero background", () => {
+    const zones = zonesFor("weekend-big-deals")
+    zones.style_json = {
+      palette_source: "hero-auto",
+      palette_last_generated: "2026-06-29T00:00:00.000Z",
+      palette_custom: {
+        heroDominant: "#7C3AED",
+        heroBackground: "#FDE68A",
+        heroSecondary: "#FACC15",
+        accent: "#0F766E",
+      },
+    }
+
+    const result = resolveFlyerSurfacePalette(zones)
+
+    expect(result.footerBackground).not.toBe("#FACC15")
+    expect(contrastRatio(result.footerBackground, "#FDE68A")).toBeGreaterThanOrEqual(3)
+  })
+
   it("lets an explicit product area override win even when it matches the template default", () => {
     const zones = zonesFor("weekend-big-deals")
     zones.productGrid.productAreaBackground = "#FFF8E1"
     zones.productGrid.productAreaBackgroundOverride = true
+    zones.productGrid.productAreaBackgroundManualOverride = true
     zones.productGrid.globalCardBackground = "#FFFFFF"
     zones.footer.backgroundColor = "#7A120F"
+    zones.footer.footerBackgroundManualOverride = true
 
     const result = resolveFlyerSurfacePalette(zones)
 
@@ -112,7 +208,7 @@ describe("resolveFlyerSurfacePalette", () => {
     const result = resolveFlyerSurfacePalette(zones, template)
 
     expect(result).toMatchObject({
-      gridBackground: "#0B534D",
+      gridBackground: "#08413D",
       gridBorder: "#22C55E",
       footerBackground: "#0E7490",
       footerAccent: "#6FD996",

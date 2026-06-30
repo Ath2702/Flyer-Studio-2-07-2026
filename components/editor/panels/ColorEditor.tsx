@@ -19,10 +19,16 @@ import { applySafeContrast } from "@/lib/palette"
 import { buildPaletteWrapper, paletteCustomFromTemplateStyle, type PaletteWrapper } from "@/lib/palette/wrapper"
 import { readHeroPixels } from "@/lib/palette/hero-pixels"
 import { normalizeTemplatePalette } from "@/lib/template-palette"
+import { heroPaletteImageHash } from "@/lib/flyer/palette-extraction"
 import { resolveFlyerSurfacePalette, type FlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
 import type { FlyerZones, PricingSettings, TemplateStyle } from "@/lib/types"
 
 type PricingColorPatch = Partial<Pick<PricingSettings, "price_badge_color" | "price_text_color" | "offer_badge_color" | "mrp_badge_color">>
+
+function shouldUseServerExtractionFirst() {
+  if (typeof navigator === "undefined") return false
+  return navigator.maxTouchPoints > 0 || (typeof window !== "undefined" && window.matchMedia?.("(hover: none)").matches)
+}
 
 function paletteFromZones(zones: FlyerZones | null): TemplateStyle {
   const surfacePalette = zones ? resolveFlyerSurfacePalette(zones) : null
@@ -130,6 +136,7 @@ export function ColorEditor() {
         ...oldZones.productGrid,
         productAreaBackground: color,
         productAreaBackgroundOverride: true,
+        productAreaBackgroundManualOverride: true,
       },
     })
   }
@@ -183,15 +190,16 @@ export function ColorEditor() {
     }
     setPaletteBusy(true)
     try {
-      const pixels = await readHeroPixels(heroSrc)
-      if (!pixels) {
-        toast.error("Could not read the hero image (it may block cross-origin access).")
-        return
-      }
+      const pixels = shouldUseServerExtractionFirst() ? null : await readHeroPixels(heroSrc).catch(() => null)
       const response = await fetch("/api/templates/palette-from-hero", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pixels, variant, ...(footerSource ? { footerSource } : {}) }),
+        body: JSON.stringify({
+          ...(pixels ? { pixels } : { imageUrl: heroSrc }),
+          imageHash: heroPaletteImageHash(heroSrc),
+          variant,
+          ...(footerSource ? { footerSource } : {}),
+        }),
       })
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as { error?: string } | null
@@ -263,6 +271,7 @@ export function ColorEditor() {
           ...oldZones.productGrid,
           productAreaBackground: templateZones.productGrid.productAreaBackground,
           productAreaBackgroundOverride: false,
+          productAreaBackgroundManualOverride: false,
           gridBorderColor: templateZones.productGrid.gridBorderColor,
         },
       }
@@ -273,6 +282,7 @@ export function ColorEditor() {
           ...oldZones.productGrid,
           productAreaBackground: palette.gridBackground,
           productAreaBackgroundOverride: false,
+          productAreaBackgroundManualOverride: false,
           gridBorderColor: palette.gridBorder,
         },
       }
@@ -308,6 +318,7 @@ export function ColorEditor() {
         productIds: oldZones.productGrid.productIds,
         productCount: oldZones.productGrid.productCount,
         productAreaBackgroundOverride: false,
+        productAreaBackgroundManualOverride: false,
         cardBackground: "#FFFFFF",
         globalCardBackground: "#FFFFFF",
         productNameBackground: undefined,
@@ -431,6 +442,16 @@ export function ColorEditor() {
           <Button
             type="button"
             variant="outline"
+            data-testid="palette-refresh-hero"
+            disabled={paletteBusy}
+            onClick={() => void generateFromHero(0)}
+            className="h-auto min-h-9 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs leading-tight"
+          >
+            Refresh palette from hero
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
             data-testid="palette-safe-contrast"
             disabled={paletteBusy}
             onClick={useSafeContrast}
@@ -495,7 +516,7 @@ export function ColorEditor() {
       {/* Section 2: Flyer Palette — global flyer / template surface colors */}
       <Card data-testid="flyer-palette-section" className="gap-4 rounded-lg p-4">
         <PanelAccentLabel icon={Paintbrush} testId="flyer-palette-title">Flyer palette</PanelAccentLabel>
-        <ColorField label="Footer background color" value={zones?.footer.backgroundColor ?? "#111827"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, backgroundColor: normalizeColorValue(value), footerBackgroundOverride: true } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, backgroundColor: normalizeColorValue(value), footerBackgroundOverride: true } }))} />
+        <ColorField label="Footer background color" value={zones?.footer.backgroundColor ?? "#111827"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, backgroundColor: normalizeColorValue(value), footerBackgroundOverride: true, footerBackgroundManualOverride: true } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, backgroundColor: normalizeColorValue(value), footerBackgroundOverride: true, footerBackgroundManualOverride: true } }))} />
         <ColorField label="Grid color" value={zones?.productGrid.productAreaBackground ?? "#f8fafc"} onPreview={previewProductAreaBackground} onChange={updateProductAreaBackground} />
         <ColorField label="Product card background color" value={zones?.productGrid.globalCardBackground ?? zones?.productGrid.cardBackground ?? "#ffffff"} description="Changes the full background of every product card." onPreview={previewCardBackground} onChange={updateCardBackground} />
         <ColorField label="Footer text color" value={zones?.footer.textColor ?? "#ffffff"} onPreview={(value) => updateZonesPreview((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, textColor: normalizeColorValue(value), footerTextColorOverride: true } }))} onChange={(value) => updateZones((oldZones) => ({ ...oldZones, footer: { ...oldZones.footer, textColor: normalizeColorValue(value), footerTextColorOverride: true } }))} />

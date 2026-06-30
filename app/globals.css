@@ -165,6 +165,14 @@ body.export-rendering .empty-logo-placeholder {
   display: none !important;
 }
 
+@media (hover: none) {
+  [data-testid="color-swatch"],
+  [data-color-swatch="true"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 /* Grid-edit resize handles: react-rnd renders invisible handle divs at the card
    edges/corners. Paint a small visible marker so users can see where to drag.
    These are .selection-chrome / .product-rnd-handle and are already hidden in

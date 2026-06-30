@@ -6,7 +6,6 @@ import { toast } from "sonner"
 
 import { LabeledSlider } from "@/components/editor/controls/LabeledSlider"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { fetchAccountAccess, useAccountAccess } from "@/lib/billing/account-access"
 import { useLocalEntitlements } from "@/lib/billing/entitlements"
 import { exportFlyerAsJpg, exportFlyerAsPdf, exportFlyerAsPng, exportPreparingMessage, shareFlyerToWhatsApp } from "@/lib/canvas-export"

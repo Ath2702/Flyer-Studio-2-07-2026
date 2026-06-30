@@ -7,9 +7,23 @@ import { sampleTemplates } from "@/lib/sample-templates"
 import { STORE_PROFILE_KEY } from "@/lib/store-profile"
 import type { TemplateStyle } from "@/lib/types"
 
-const saveLocalImageMock = vi.hoisted(() => vi.fn(async () => "data:image/png;base64,hero"))
+const saveLocalImageMock = vi.hoisted(() => vi.fn<() => Promise<string | null>>(async () => "data:image/png;base64,hero"))
 const readHeroFileDimensionsMock = vi.hoisted(() => vi.fn(async () => ({ width: 3840, height: 2160 })))
 const readHeroPixelsMock = vi.hoisted(() => vi.fn<() => Promise<number[] | null>>(async () => null))
+const toastMocks = vi.hoisted(() => ({
+  error: vi.fn(),
+  success: vi.fn(),
+  warning: vi.fn(),
+}))
+const localImagesMock = vi.hoisted(() => ({
+  items: [] as Array<{
+    id: string
+    display_name: string
+    image_url: string
+    created_at: string
+    source: "library-upload"
+  }>,
+}))
 
 function localWeekendZones() {
   const zones = JSON.parse(JSON.stringify(sampleTemplates[0].defaultZones))
@@ -22,12 +36,16 @@ function localWeekendZones() {
   return zones
 }
 
+vi.mock("sonner", () => ({
+  toast: toastMocks,
+}))
+
 vi.mock("@/lib/image-storage", async () => {
   const actual = await vi.importActual<typeof import("@/lib/image-storage")>("@/lib/image-storage")
   return {
     ...actual,
     saveLocalImage: saveLocalImageMock,
-    useLocalImages: () => [],
+    useLocalImages: () => localImagesMock.items,
   }
 })
 
@@ -42,10 +60,14 @@ vi.mock("@/lib/palette/hero-pixels", () => ({
 describe("ImageEditor hero controls", () => {
   beforeEach(() => {
     saveLocalImageMock.mockClear()
+    toastMocks.error.mockClear()
+    toastMocks.success.mockClear()
+    toastMocks.warning.mockClear()
     readHeroFileDimensionsMock.mockReset()
     readHeroFileDimensionsMock.mockResolvedValue({ width: 3840, height: 2160 })
     readHeroPixelsMock.mockReset()
     readHeroPixelsMock.mockResolvedValue(null)
+    localImagesMock.items = []
     window.localStorage.removeItem(STORE_PROFILE_KEY)
     useEditorStore.getState().init("image-editor-hero-test", localWeekendZones())
     useEditorStore.getState().selectElement({ type: "hero" })
@@ -92,6 +114,20 @@ describe("ImageEditor hero controls", () => {
     await screen.findByText("Hero image matches the 16:9 landscape standard.")
     expect(saveLocalImageMock).toHaveBeenCalledWith(file, "editor-upload")
     expect(useEditorStore.getState().zones?.hero.backgroundImage).toBe("data:image/png;base64,hero")
+  })
+
+  it("stops hero uploads when image processing returns null", async () => {
+    saveLocalImageMock.mockResolvedValueOnce(null)
+    render(<ImageEditor />)
+
+    const file = new File(["huge"], "huge.png", { type: "image/png" })
+
+    fireEvent.change(screen.getByLabelText("Replace hero image"), { target: { files: [file] } })
+
+    await waitFor(() => {
+      expect(toastMocks.error).toHaveBeenCalledWith("Could not process this image. Try a smaller file or a different format.")
+    })
+    expect(useEditorStore.getState().zones?.hero.backgroundImage).not.toBe("data:image/png;base64,hero")
   })
 
   it("syncs the generated hero palette to both grid and footer after replacing the hero image", async () => {
@@ -242,5 +278,26 @@ describe("ImageEditor hero controls", () => {
     fireEvent.pointerDown(pad, { clientX: 80, clientY: 30, pointerId: 4 })
 
     expect(useEditorStore.getState().zones?.hero.logo_position_xy).toEqual({ x: 80, y: 30 })
+  })
+
+  it("renders uploaded image-bank assets through render-endpoint thumbnails", () => {
+    localImagesMock.items = [
+      {
+        id: "oil-upload",
+        display_name: "Sunflower Oil",
+        image_url: "https://demo.supabase.co/storage/v1/object/public/image-bank/system/oil.png",
+        created_at: "2026-06-30T00:00:00.000Z",
+        source: "library-upload",
+      },
+    ]
+
+    render(<ImageEditor />)
+
+    const image = screen.getByAltText("Sunflower Oil")
+    expect(image).toHaveAttribute(
+      "src",
+      "https://demo.supabase.co/storage/v1/render/image/public/image-bank/system/oil.png?width=320&height=320&resize=contain&quality=70&format=webp"
+    )
+    expect(image).toHaveAttribute("decoding", "async")
   })
 })

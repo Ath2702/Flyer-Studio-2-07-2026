@@ -425,10 +425,27 @@ function adaptiveMosaic(slotCount: number) {
   return { columns: cols, rows: 4, cells }
 }
 
-// Adaptive "footer feature": uniform grid up top + one wide hero band along the bottom.
+// Adaptive "footer feature": centered hero at the bottom flanked by two small
+// product cells, with a uniform grid filling the top. Visually distinct from
+// banner-breaker (which has a single full-width banner at the bottom).
 function adaptiveFooterFeature(slotCount: number) {
-  // Similar to banner-breaker but the hero is centered with optional flanks.
-  return adaptiveBannerBreaker(slotCount)
+  if (slotCount <= 3) return makeBalancedUniformCells(slotCount)
+  const rest = slotCount - 3 // 3 slots reserved for hero + 2 flanks
+  const cols = Math.max(2, uniformColumns(rest))
+  const bottomH = 0.28
+  const topH = 1 - bottomH
+  const flankW = 0.2
+  const cells: GridLayoutCell[] = []
+  // Slot 0 = centered hero
+  cells.push(makeCell(0, flankW, topH, 1 - flankW * 2, bottomH))
+  // Slot 1 = left flank
+  cells.push(makeCell(1, 0, topH, flankW, bottomH))
+  // Slot 2 = right flank
+  cells.push(makeCell(2, 1 - flankW, topH, flankW, bottomH))
+  // Top grid: slots 3..N-1, stretched to fill via packBalanced
+  cells.push(...packBalanced(3, rest, { x: 0, y: 0, w: 1, h: topH }, cols))
+  const rows = Math.ceil(rest / cols) + 1
+  return { columns: cols, rows, cells }
 }
 
 // Adaptive "magazine zigzag": hero top-left + hero mid-right + uniform fillers.
@@ -587,7 +604,11 @@ function packedLayoutFor(layoutId: QuickGridLayoutId, slotCount: number): { colu
       result = adaptiveMosaic(slotCount)
       break
     case "footer-feature":
+      result = adaptiveFooterFeature(slotCount)
+      break
     case "magazine-zigzag":
+      result = adaptiveMagazineZigzag(slotCount)
+      break
     case "checkerboard":
     case "railroad":
     default:

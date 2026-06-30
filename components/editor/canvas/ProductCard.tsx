@@ -267,7 +267,7 @@ function ProductCardComponent({
           {hasMrp ? (
             <div
               data-testid="modern-chevron-mrp"
-              className="flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 text-white shadow-sm"
+              className="flex flex-col items-center justify-center gap-0 px-1.5 py-0.5 text-white shadow-sm"
               style={{
                 background: MODERN_CHEVRON_MRP_BG,
                 borderRadius: 0,
@@ -282,7 +282,7 @@ function ProductCardComponent({
           ) : null}
           <div
             data-testid="modern-chevron-price"
-            className="flex items-center justify-center py-1 pl-2 pr-3 font-black leading-none text-white shadow-sm"
+            className="flex items-center justify-center py-0.5 pl-2 pr-3 font-black leading-none text-white shadow-sm"
             style={{
               background: MODERN_CHEVRON_PRICE_BG,
               color: "#FFFFFF",

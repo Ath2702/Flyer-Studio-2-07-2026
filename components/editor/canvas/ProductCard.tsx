@@ -399,8 +399,12 @@ function ProductCardComponent({
       data-product-card="true"
       data-product-id={id}
       className={cn(
-        "group relative h-full min-h-0 border transition",
-        isModernChevron ? "overflow-visible" : "overflow-hidden",
+        // overflow-visible always: the inner image wrapper has its own
+        // overflow-hidden so the product image still clips correctly. Keeping
+        // the article visible lets the bottom action toolbar (and any badges
+        // that extend slightly past the card) render without being cropped on
+        // narrow 5-column grids.
+        "group relative h-full min-h-0 border transition overflow-visible",
         isSelected && "ring-2 ring-[#ED1648] ring-offset-2"
       )}
       style={{

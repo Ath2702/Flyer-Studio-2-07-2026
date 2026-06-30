@@ -1,89 +1,127 @@
 import { expect, test } from "../helpers/e2e-fixtures"
 
-// Watermark gating contract (see lib/billing/entitlements.ts):
-//   - plan === "starter" → watermark_required_on_preview = TRUE
-//   - plan === "growth"  → watermark_required_on_preview = FALSE
-//   - plan === "pro"     → watermark_required_on_preview = FALSE
+// Trial -> expired -> paid lifecycle contract (Flyer Studiyo business model).
 //
-// CanvasPreview.tsx additionally short-circuits the preview watermark to
-// hidden when access.status === "trial" (active trial gets a clean preview to
-// taste the product). This test pins that behavior so a future entitlements
-// refactor can't silently drop watermark gating — that would be a direct
-// revenue leak.
-test.describe("watermark gating by plan", () => {
-  test("starter plan shows the watermark; upgrading to pro hides it", async ({
+// Model (per user, confirmed 2026-06-30):
+//   - Day 1-3: ACTIVE TRIAL — full editor access, no watermark on canvas.
+//   - Day 4+:  EXPIRED TRIAL — store account_status flips to "locked",
+//              the (app) auth gate redirects to the "Access Expired" screen,
+//              and /studio/* is not reachable. No watermark involved because
+//              the user never sees the editor.
+//   - PAID (Growth / Pro): full editor access, no watermark on canvas.
+//
+// There is intentionally NO "free with watermark" tier — it's trial-or-pay.
+// The watermark code path in entitlements.ts (starter plan with
+// watermark_required_on_preview = true) is dead-code residue from an earlier
+// business model; this test does NOT exercise it.
+//
+// Pins:
+//   1. Active trial can open /studio/* and sees no diagonal watermark.
+//   2. Expired trial (account_status="locked") is redirected to the Access
+//      Expired screen and CANNOT reach the editor.
+//   3. Pro plan can open /studio/* and sees no diagonal watermark.
+//
+// Requires .env.test pointing at a test Supabase project. Won't run against
+// production by design.
+
+const TEMPLATE_URL = "/studio/weekend-big-deals"
+
+test.describe("trial → expired → paid lifecycle", () => {
+  test("active trial: full editor access, no watermark", async ({
     page,
     supabaseAdmin,
     authenticatedUser,
   }) => {
-    // 1. Force the store to the post-trial "starter" plan (free tier).
-    //    This is the state where watermark SHOULD render in the canvas preview.
-    const setStarter = await supabaseAdmin
+    // Set up an active trial: status=approved, plan=starter, trial still has time left.
+    const setTrial = await supabaseAdmin
       .from("stores")
       .update({
-        plan: "starter",
         account_status: "approved",
-        // Drain trial credits so the short-circuit for active trial doesn't apply.
-        trial_credits_used: 3,
+        plan: "starter",
         trial_credits_total: 3,
+        trial_credits_used: 0,
+        trial_started_at: new Date().toISOString(),
+        trial_expires_at: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+        access_locked_at: null,
       })
       .eq("id", authenticatedUser.storeId)
-    expect(setStarter.error?.message ?? null).toBeNull()
+    expect(setTrial.error?.message ?? null).toBeNull()
 
-    // 2. Open a fresh template flyer (template slug bypasses UUID load path,
-    //    so the editor mounts CanvasPreview with current entitlement state).
-    await page.goto("/studio/weekend-big-deals")
+    await page.goto(TEMPLATE_URL)
 
-    // Wait for the studio shell to finish hydrating.
+    // Editor loaded — user is in /studio/*, not bounced to /billing.
     await expect(page.getByTestId("studio-shell")).toBeVisible({ timeout: 30_000 })
+    expect(new URL(page.url()).pathname).toMatch(/^\/studio\//)
 
-    // 3. Assert the diagonal "CREATED WITH FLYER STUDIYO" watermark is rendered.
-    //    This is the actual revenue-protecting visual on every starter export.
-    const watermark = page.getByTestId("flyer-watermark")
-    await expect(watermark, "starter plan must render the watermark in the preview").toBeVisible({
-      timeout: 15_000,
-    })
-
-    // 4. Upgrade the store to "pro". Reload so entitlements re-fetch.
-    const setPro = await supabaseAdmin
-      .from("stores")
-      .update({ plan: "pro" })
-      .eq("id", authenticatedUser.storeId)
-    expect(setPro.error?.message ?? null).toBeNull()
-    await page.reload()
-    await expect(page.getByTestId("studio-shell")).toBeVisible({ timeout: 30_000 })
-
-    // 5. Assert the watermark is no longer present in the DOM.
-    //    `toHaveCount(0)` is stronger than `not.toBeVisible` here — it confirms
-    //    the FlyerWatermark component returned null, not just CSS-hidden.
+    // No watermark for active trial (CanvasPreview short-circuits when
+    // access.status === "trial"). This is the "let them taste it" stage.
     await expect(
       page.getByTestId("flyer-watermark"),
-      "pro plan must NOT render the watermark"
+      "active trial must NOT render a watermark on the canvas"
     ).toHaveCount(0, { timeout: 15_000 })
   })
 
-  test("growth plan also hides the watermark", async ({
+  test("expired trial: locked out of /studio entirely", async ({
     page,
     supabaseAdmin,
     authenticatedUser,
   }) => {
-    const setGrowth = await supabaseAdmin
+    // Trial expired: account_status = "locked", access_locked_at set.
+    const setLocked = await supabaseAdmin
       .from("stores")
       .update({
-        plan: "growth",
-        account_status: "approved",
-        trial_credits_used: 3,
+        account_status: "locked",
+        plan: "starter",
         trial_credits_total: 3,
+        trial_credits_used: 3,
+        trial_started_at: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
+        trial_expires_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+        access_locked_at: new Date().toISOString(),
       })
       .eq("id", authenticatedUser.storeId)
-    expect(setGrowth.error?.message ?? null).toBeNull()
+    expect(setLocked.error?.message ?? null).toBeNull()
 
-    await page.goto("/studio/weekend-big-deals")
+    // Attempt to open the editor. The (app) layout's resolveAccountAccess gate
+    // catches the locked status and renders the AccountGateScreen instead.
+    await page.goto(TEMPLATE_URL)
+
+    // We should NOT see the studio shell.
+    await expect(
+      page.getByTestId("studio-shell"),
+      "locked accounts must NOT see the editor"
+    ).toHaveCount(0, { timeout: 10_000 })
+
+    // We SHOULD see the access-expired screen pointing to billing.
+    await expect(
+      page.getByRole("heading", { name: /access expired/i }),
+      "locked accounts must see the Access Expired gate"
+    ).toBeVisible({ timeout: 10_000 })
+  })
+
+  test("pro plan: full editor access, no watermark", async ({
+    page,
+    supabaseAdmin,
+    authenticatedUser,
+  }) => {
+    // Active Pro subscription.
+    const setPro = await supabaseAdmin
+      .from("stores")
+      .update({
+        account_status: "approved",
+        plan: "pro",
+        plan_expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+        access_locked_at: null,
+      })
+      .eq("id", authenticatedUser.storeId)
+    expect(setPro.error?.message ?? null).toBeNull()
+
+    await page.goto(TEMPLATE_URL)
+
     await expect(page.getByTestId("studio-shell")).toBeVisible({ timeout: 30_000 })
 
     await expect(
       page.getByTestId("flyer-watermark"),
-      "growth plan must NOT render the watermark"
+      "pro plan must NOT render a watermark on the canvas"
     ).toHaveCount(0, { timeout: 15_000 })
   })
 })

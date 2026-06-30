@@ -300,42 +300,69 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
     return new Map(activeGridLayout.cells.map((cell) => [cell.slot_index, cell]))
   }, [activeGridLayout])
 
-  const slotEntries = useMemo<ProductSlotEntry[]>(() => slotProductIds.map((productId, index) => {
-    const baseProduct = productById.get(productId)
-    const rawState = stateByProductId.get(productId)
-    const state = rawState && baseProduct ? normalizeProductControls(rawState, baseProduct) : rawState
-    const quickCell = quickCellBySlot.get(index)
-    const layout = quickCell
-      ? normalizedCellToLayout(quickCell, metrics, activeGridLayout?.columns ?? columns, activeGridLayout?.rows ?? rows)
-      : normalizeLayout(state?.layout, index, metrics)
-    const sizeVariant = quickCell ? getCardSizeKind(quickCell) : undefined
+  const slotEntries = useMemo<ProductSlotEntry[]>(() => {
+    const entries: ProductSlotEntry[] = slotProductIds.map((productId, index) => {
+      const baseProduct = productById.get(productId)
+      const rawState = stateByProductId.get(productId)
+      const state = rawState && baseProduct ? normalizeProductControls(rawState, baseProduct) : rawState
+      const quickCell = quickCellBySlot.get(index)
+      const layout = quickCell
+        ? normalizedCellToLayout(quickCell, metrics, activeGridLayout?.columns ?? columns, activeGridLayout?.rows ?? rows)
+        : normalizeLayout(state?.layout, index, metrics)
+      const sizeVariant = quickCell ? getCardSizeKind(quickCell) : undefined
 
-    if (!baseProduct || state?.removed_from_flyer || state?.hidden) {
+      if (!baseProduct || state?.removed_from_flyer || state?.hidden) {
+        return {
+          kind: "empty",
+          key: `slot-${index}-${productId || "empty"}`,
+          slotIndex: index,
+          productId,
+          state,
+          layout,
+          cell: quickCell,
+          sizeVariant,
+        }
+      }
+
       return {
-        kind: "empty",
-        key: `slot-${index}-${productId || "empty"}`,
+        kind: "product",
+        key: productId,
         slotIndex: index,
         productId,
-        state,
+        baseProduct,
+        state: state ?? normalizeProductControls(makeDefaultProductState(productId, index), baseProduct),
+        product: mergeProductWithState(baseProduct, state),
         layout,
         cell: quickCell,
         sizeVariant,
       }
+    })
+
+    // Pad with trailing "+" Add Product slots so the user can re-add products
+    // after removing some. When there's no active Quick Layout (the simple
+    // uniform grid case), fill the current columns × rows grid with empties.
+    // Cap at 20 to avoid runaway placeholders. With a Quick Layout active, the
+    // layout cells already define exactly N slots — adding extras would break
+    // the hand-tuned positions, so we skip padding in that case.
+    const hasQuickLayout = activeGridLayout != null && activeGridLayout.cells.length > 0
+    if (!hasQuickLayout) {
+      const targetSlotCount = Math.max(entries.length, Math.min(20, columns * rows))
+      for (let index = entries.length; index < targetSlotCount; index += 1) {
+        entries.push({
+          kind: "empty",
+          key: `slot-empty-${index}`,
+          slotIndex: index,
+          productId: "",
+          state: undefined,
+          layout: normalizeLayout(undefined, index, metrics),
+          cell: undefined,
+          sizeVariant: undefined,
+        })
+      }
     }
 
-    return {
-      kind: "product",
-      key: productId,
-      slotIndex: index,
-      productId,
-      baseProduct,
-      state: state ?? normalizeProductControls(makeDefaultProductState(productId, index), baseProduct),
-      product: mergeProductWithState(baseProduct, state),
-      layout,
-      cell: quickCell,
-      sizeVariant,
-    }
-  }), [activeGridLayout?.columns, activeGridLayout?.rows, columns, metrics, productById, quickCellBySlot, rows, slotProductIds, stateByProductId])
+    return entries
+  }, [activeGridLayout, columns, metrics, productById, quickCellBySlot, rows, slotProductIds, stateByProductId])
 
   const productEntries = useMemo(() => slotEntries.filter((entry): entry is Extract<ProductSlotEntry, { kind: "product" }> => entry.kind === "product"), [slotEntries])
   const emptyEntries = useMemo(() => slotEntries.filter((entry): entry is Extract<ProductSlotEntry, { kind: "empty" }> => entry.kind === "empty"), [slotEntries])

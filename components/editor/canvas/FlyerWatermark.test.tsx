@@ -9,7 +9,7 @@ describe("FlyerWatermark", () => {
 
     const watermark = screen.getByTestId("flyer-watermark")
     const pattern = screen.getByTestId("flyer-watermark-pattern")
-    const marks = screen.getAllByText("CREATED WITH FLYER STUDIO")
+    const marks = screen.getAllByText("CREATED WITH FLYER STUDIYO")
 
     expect(watermark).toBeInTheDocument()
     expect(watermark).toHaveClass("pointer-events-none")

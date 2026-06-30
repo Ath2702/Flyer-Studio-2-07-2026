@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react"
 
-const WATERMARK_TEXT = "CREATED WITH FLYER STUDIO"
+const WATERMARK_TEXT = "CREATED WITH FLYER STUDIYO"
 const WATERMARK_CELLS = Array.from({ length: 30 }, (_, index) => index)
 
 const patternStyle = {

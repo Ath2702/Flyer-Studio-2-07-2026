@@ -191,7 +191,7 @@ function ProductCardComponent({
   const cardBg = cardTransparent ? "transparent" : cardBackground
   const visualCardRadius = resolveProductCardRadius(cardRadius)
   const nameStripBg = productNameBackground?.trim() ? productNameBackground : "transparent"
-  const NAME_STRIP_HEIGHT = 44 // px; reserved at bottom of card so image area never shrinks when price toggles
+  const NAME_STRIP_HEIGHT = 32 // px; reserved at bottom of card so image area never shrinks when price toggles. 32 is enough for a 2-line product name at 12px font (1.1 line-height = 26px) plus 6px padding — anything taller starts eating into the image area on narrow grid cards.
   const priceStackTop = PRICE_STACK_TOP_BY_VARIANT[sizeVariant] ?? PRICE_STACK_TOP_BY_VARIANT.medium
   const showNameStrip = showName && Boolean(name)
   const pricePosition = priceBlockPosition ? clampPriceBlockPosition(priceBlockPosition) : null
@@ -438,10 +438,12 @@ function ProductCardComponent({
       {/* Offer badge layer (z-30): absolute top-right, non-blocking. */}
       <div className="pointer-events-none">{renderOfferBadge()}</div>
 
-      {/* Name strip: absolute bottom. */}
+      {/* Name strip: absolute bottom. Padding tightened to py-0.5 so the 32px
+         strip can hold a 2-line product name at 12px font without overflowing
+         and without claiming more vertical space than necessary. */}
       {showNameStrip ? (
         <div
-          className="absolute inset-x-0 bottom-0 z-20 grid place-items-center px-1.5 py-1 text-center"
+          className="absolute inset-x-0 bottom-0 z-20 grid place-items-center px-1.5 py-0.5 text-center"
           style={{ minHeight: NAME_STRIP_HEIGHT, background: nameStripBg }}
         >
           <div
@@ -452,7 +454,7 @@ function ProductCardComponent({
               fontSize: nameFontSize,
               fontWeight: 800,
               lineHeight: 1.1,
-              maxHeight: 36,
+              maxHeight: 28,
               overflow: "hidden",
               color: productNameTextColor,
             }}

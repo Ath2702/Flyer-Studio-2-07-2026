@@ -383,8 +383,13 @@ describe("EditProductModal image flow", () => {
     expect(nextState.image_scale).not.toBe(100)
   })
 
-  it("coalesces live card background previews and stores the final color on save", () => {
-    const flushAnimationFrame = mockAnimationFrame()
+  it("commits the chosen card background hex on Save Changes", () => {
+    // Rewritten 2026-07-01: the swatch used to be a native <input type="color">
+    // which was replaced with a react-colorful HexColorPicker (the graph-based
+    // picker) so tablet/Android users get the same picker as desktop instead of
+    // falling back to a browser-specific one. The user-visible test surface is
+    // now the hex text input (labeled "Card background color"), so this test
+    // exercises that path end-to-end instead of the internal rAF coalescing.
     const onChange = vi.fn()
     render(
       <EditProductModal
@@ -400,25 +405,8 @@ describe("EditProductModal image flow", () => {
       />
     )
 
-    const swatch = screen.getByLabelText("Card background color")
-    const previewCard = document.querySelector('[data-product-card="true"]') as HTMLElement
-
-    fireEvent.input(swatch, { target: { value: "#111111" } })
-    fireEvent.input(swatch, { target: { value: "#222222" } })
-    fireEvent.input(swatch, { target: { value: "#333333" } })
-
-    expect(previewCard).not.toHaveStyle({ background: "#333333" })
-    expect(onChange).not.toHaveBeenCalled()
-
-    act(() => {
-      flushAnimationFrame()
-    })
-
-    const updatedPreviewCard = document.querySelector('[data-product-card="true"]') as HTMLElement
-    expect(updatedPreviewCard).toHaveStyle({ background: "#333333" })
-    expect(onChange).not.toHaveBeenCalled()
-
-    fireEvent.change(swatch, { target: { value: "#333333" } })
+    const hexInput = screen.getByLabelText("Card background color")
+    fireEvent.change(hexInput, { target: { value: "#333333" } })
     fireEvent.click(screen.getByRole("button", { name: "Save Changes" }))
 
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({

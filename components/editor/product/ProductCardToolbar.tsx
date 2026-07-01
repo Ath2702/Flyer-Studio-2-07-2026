@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode, type SyntheticEvent } from "react"
 import { Palette, Pencil, Trash2, Wand2 } from "lucide-react"
+import { HexColorPicker } from "react-colorful"
 
 import {
   AlertDialog,
@@ -120,24 +121,26 @@ export function ProductCardToolbar({
               </Button>
             }
           />
-          <PopoverContent className="w-56" align="end" side="bottom">
+          <PopoverContent className="w-auto p-3" align="end" side="bottom">
             <div className="grid gap-3">
               <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Card Background</div>
-              <label className="grid grid-cols-[36px_minmax(0,1fr)] items-center gap-2">
-                <input
-                  aria-label="Product card background swatch"
-                  type="color"
-                  className="h-8 w-9 rounded-md border bg-transparent p-1"
-                  value={color || DEFAULT_PRODUCT_CARD_BACKGROUND}
-                  onChange={(event) => onColorChange(event.target.value)}
-                />
-                <input
-                  aria-label="Product card background hex"
-                  className="h-8 rounded-md border bg-background px-2 font-mono text-xs uppercase"
-                  value={color || DEFAULT_PRODUCT_CARD_BACKGROUND}
-                  onChange={(event) => onColorChange(event.target.value)}
-                />
-              </label>
+              {/* Graph-based color picker (react-colorful) — same widget the
+                 QuickPaletteBar and ColorField already use. Replaces the
+                 native <input type="color"> which fell back to a browser-
+                 specific picker on tablet/Android that varied per device,
+                 so users on those platforms had no reliable way to pick a
+                 custom color. */}
+              <HexColorPicker
+                color={color || DEFAULT_PRODUCT_CARD_BACKGROUND}
+                onChange={onColorChange}
+                style={{ width: 200, height: 160 }}
+              />
+              <input
+                aria-label="Product card background hex"
+                className="h-9 w-full rounded-md border bg-background px-2 font-mono text-xs uppercase text-foreground"
+                value={color || DEFAULT_PRODUCT_CARD_BACKGROUND}
+                onChange={(event) => onColorChange(event.target.value)}
+              />
               <Button type="button" size="sm" variant="outline" onClick={onColorReset}>
                 Reset Background
               </Button>

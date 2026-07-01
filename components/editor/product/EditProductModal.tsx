@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react"
 import { ClipboardPaste, Loader2, RefreshCw, Upload } from "lucide-react"
 import dynamic from "next/dynamic"
+import { HexColorPicker } from "react-colorful"
 
 import { ProductCard } from "@/components/editor/canvas/ProductCard"
 import { SegmentedToggle } from "@/components/editor/controls/SegmentedToggle"
@@ -898,24 +899,26 @@ export function EditProductModal({
               </Section>
 
               <Section title="Card Background">
-                <Label className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-sm font-medium">
-                  <input
-                    type="color"
-                    aria-label="Card background color"
-                    className="h-9 w-11 rounded-md border bg-transparent p-1"
-                    value={cardBackgroundInputValue}
-                    onInput={(event) => scheduleCardBackgroundPreview(event.currentTarget.value)}
-                    onChange={(event) => {
-                      if (event.nativeEvent.type === "input") return
-                      commitCardBackground(event.target.value)
-                    }}
+                {/* Graph-based color picker (react-colorful) — replaces the
+                   native <input type="color"> which fell back to a browser-
+                   specific picker on tablet/Android that users could not
+                   rely on to pick a custom color. schedulePreview streams
+                   rAF-coalesced updates during drag; commit is called on
+                   release via onPointerUp. */}
+                <div className="grid gap-2">
+                  <HexColorPicker
+                    color={cardBackgroundInputValue}
+                    onChange={scheduleCardBackgroundPreview}
+                    onPointerUp={() => commitCardBackground(cardBackgroundInputValue)}
+                    style={{ width: 200, height: 160 }}
                   />
                   <Input
+                    aria-label="Card background color"
                     value={cardBackgroundInputValue}
                     onChange={(event) => commitCardBackground(event.target.value)}
                     className="font-mono text-xs uppercase"
                   />
-                </Label>
+                </div>
                 <Toggle
                   label="Transparent card"
                   checked={Boolean(activeDraft.card_transparent)}

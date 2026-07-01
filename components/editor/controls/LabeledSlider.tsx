@@ -53,6 +53,13 @@ export function LabeledSlider({
   const rafRef = useRef<number | null>(null)
   const latestRef = useRef(value)
   const interactingRef = useRef(false)
+  // Touch-safety net: on tablets, the Radix slider's `onValueCommitted` event
+  // (pointer-up) is unreliable — sometimes it never fires, so the preview flow
+  // updates the display but the actual commit + autosave never runs. Users
+  // then see their change "revert" on reload because localStorage still has
+  // the pre-drag value. This debounce force-commits the pending preview value
+  // after 500 ms of stability so the change persists no matter what.
+  const commitFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     if (!interactingRef.current) setDisplayValue(value)
@@ -62,6 +69,7 @@ export function LabeledSlider({
   useEffect(() => () => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current)
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+    if (commitFallbackRef.current) clearTimeout(commitFallbackRef.current)
   }, [])
 
   // Drag path: when an onPreview channel exists, stream rAF-coalesced previews
@@ -78,6 +86,17 @@ export function LabeledSlider({
         rafRef.current = null
         onPreview(latestRef.current)
       })
+      // Touch-safety net: (re)schedule a fallback commit 500 ms after the last
+      // preview update. If onValueCommitted fires normally (the desktop path),
+      // `commit()` clears this timer before it runs — no double commit.
+      if (commitFallbackRef.current) clearTimeout(commitFallbackRef.current)
+      commitFallbackRef.current = setTimeout(() => {
+        commitFallbackRef.current = null
+        if (interactingRef.current) {
+          interactingRef.current = false
+          onChange(latestRef.current)
+        }
+      }, 500)
       return
     }
 
@@ -98,6 +117,10 @@ export function LabeledSlider({
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current)
       rafRef.current = null
+    }
+    if (commitFallbackRef.current) {
+      clearTimeout(commitFallbackRef.current)
+      commitFallbackRef.current = null
     }
     interactingRef.current = false
     setDisplayValue(nextValue)

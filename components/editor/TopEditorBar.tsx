@@ -45,7 +45,19 @@ export function TopEditorBar({ title, onTitleChange }: TopEditorBarProps) {
   const saveStatus = useEditorStore((state) => state.saveStatus)
   const paperSize = useEditorStore((state) => state.paperSize)
   const lang = useLang()
-  const needsLeaveGuard = isDirty
+  // Only block navigation when work is genuinely at risk. "isDirty" alone is
+  // too aggressive because it stays true after a local-only save (localStorage
+  // draft holds the work, which restores on reload) and during in-flight saves.
+  // Users were seeing "Changes may not be saved" even when the top bar clearly
+  // read "SAVED LOCALLY" — that's a false alarm and it eroded trust.
+  //
+  // Guard fires only when:
+  //   - saveStatus === "unsaved" → autosave hasn't fired yet, data lives only
+  //     in the in-memory Zustand store.
+  //   - saveStatus === "failed"  → neither remote nor local save succeeded.
+  //
+  // "saved-local" and "saving" and "saved" are all considered safe to leave.
+  const needsLeaveGuard = saveStatus === "unsaved" || saveStatus === "failed"
 
   function navigateToTemplates() {
     router.push("/templates")

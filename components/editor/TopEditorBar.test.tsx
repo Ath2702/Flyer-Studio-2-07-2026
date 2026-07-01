@@ -78,15 +78,20 @@ describe("TopEditorBar", () => {
     expect(screen.getByText("Cancel")).toBeInTheDocument()
   }, 15000)
 
-  it("opens the leave guard when edits are only saved locally", () => {
+  it("navigates away directly when the last save was local-only (no leave guard)", () => {
+    // User feedback (2026-06-30): the browser's "Changes may not be saved"
+    // dialog was firing on every navigation even when the top bar clearly
+    // showed "SAVED LOCALLY". The localStorage draft restores on reload so
+    // there is no data-loss risk — the warning was a false alarm and
+    // eroded trust. Guard now fires only for "unsaved" or "failed".
     useEditorStore.setState({ isDirty: true, saveStatus: "saved-local" })
 
     render(<TopEditorBar title="Weekend Big Deals" onTitleChange={() => undefined} />)
 
     fireEvent.click(screen.getByLabelText("Back to templates"))
 
-    expect(screen.getByText("Do you want to save your flyer before leaving?")).toBeInTheDocument()
-    expect(router.push).not.toHaveBeenCalled()
+    expect(screen.queryByText("Do you want to save your flyer before leaving?")).not.toBeInTheDocument()
+    expect(router.push).toHaveBeenCalledWith("/templates")
   }, 15000)
 
   it("shows accurate dirty lifecycle labels", () => {

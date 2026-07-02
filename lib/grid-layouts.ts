@@ -592,9 +592,137 @@ function sortCellsBySlot(result: { columns: number; rows: number; cells: GridLay
   }
 }
 
+function packedSmallLayout(layoutId: QuickGridLayoutId, slotCount: number): { columns: number; rows: number; cells: GridLayoutCell[] } {
+  if (slotCount <= 2 || layoutId === "uniform-grid") {
+    return makeBalancedUniformCells(slotCount)
+  }
+
+  const cells: GridLayoutCell[] = []
+
+  if (slotCount === 3) {
+    switch (layoutId) {
+      case "hero-top-left":
+        cells.push(makeCell(0, 0, 0, 2/3, 1), makeCell(1, 2/3, 0, 1/3, 1/2), makeCell(2, 2/3, 1/2, 1/3, 1/2))
+        return { columns: 3, rows: 2, cells }
+      case "center-stage":
+      case "railroad":
+        cells.push(makeCell(0, 0, 0, 1/4, 1), makeCell(1, 1/4, 0, 1/2, 1), makeCell(2, 3/4, 0, 1/4, 1))
+        return { columns: 4, rows: 1, cells }
+      case "twin-peaks":
+        cells.push(makeCell(0, 0, 0, 2/5, 1), makeCell(1, 2/5, 0, 2/5, 1), makeCell(2, 4/5, 0, 1/5, 1))
+        return { columns: 5, rows: 1, cells }
+      case "banner-breaker":
+      case "mosaic":
+      case "checkerboard":
+        cells.push(makeCell(0, 0, 0, 1, 1/2), makeCell(1, 0, 1/2, 1/2, 1/2), makeCell(2, 1/2, 1/2, 1/2, 1/2))
+        return { columns: 2, rows: 2, cells }
+      case "footer-feature":
+        cells.push(makeCell(0, 0, 0, 1/2, 2/3), makeCell(1, 1/2, 0, 1/2, 2/3), makeCell(2, 0, 2/3, 1, 1/3))
+        return { columns: 2, rows: 3, cells }
+      case "magazine-zigzag":
+        cells.push(makeCell(0, 0, 0, 1/2, 1/2), makeCell(1, 1/2, 0, 1/2, 1), makeCell(2, 0, 1/2, 1/2, 1/2))
+        return { columns: 2, rows: 2, cells }
+    }
+  }
+
+  if (slotCount === 4) {
+    switch (layoutId) {
+      case "hero-top-left":
+      case "magazine-zigzag":
+        cells.push(makeCell(0, 0, 0, 2/3, 1), makeCell(1, 2/3, 0, 1/3, 1/3), makeCell(2, 2/3, 1/3, 1/3, 1/3), makeCell(3, 2/3, 2/3, 1/3, 1/3))
+        return { columns: 3, rows: 3, cells }
+      case "center-stage":
+        cells.push(makeCell(0, 1/4, 0, 1/2, 2/3), makeCell(1, 0, 0, 1/4, 2/3), makeCell(2, 3/4, 0, 1/4, 2/3), makeCell(3, 0, 2/3, 1, 1/3))
+        return { columns: 4, rows: 3, cells }
+      case "twin-peaks":
+        cells.push(makeCell(0, 0, 0, 1/2, 2/3), makeCell(1, 1/2, 0, 1/2, 2/3), makeCell(2, 0, 2/3, 1/2, 1/3), makeCell(3, 1/2, 2/3, 1/2, 1/3))
+        return { columns: 2, rows: 3, cells }
+      case "banner-breaker":
+        cells.push(makeCell(0, 0, 0, 1, 1/3), makeCell(1, 0, 1/3, 1, 1/3), makeCell(2, 0, 2/3, 1/2, 1/3), makeCell(3, 1/2, 2/3, 1/2, 1/3))
+        return { columns: 2, rows: 3, cells }
+      case "mosaic":
+      case "checkerboard":
+        cells.push(makeCell(0, 0, 0, 2/3, 1/2), makeCell(1, 2/3, 0, 1/3, 1/2), makeCell(2, 0, 1/2, 1/3, 1/2), makeCell(3, 1/3, 1/2, 2/3, 1/2))
+        return { columns: 3, rows: 2, cells }
+      case "footer-feature":
+        cells.push(makeCell(0, 0, 0, 1/3, 2/3), makeCell(1, 1/3, 0, 1/3, 2/3), makeCell(2, 2/3, 0, 1/3, 2/3), makeCell(3, 0, 2/3, 1, 1/3))
+        return { columns: 3, rows: 3, cells }
+      case "railroad":
+        cells.push(makeCell(0, 0, 0, 1/3, 1), makeCell(1, 2/3, 0, 1/3, 1), makeCell(2, 1/3, 0, 1/3, 1/2), makeCell(3, 1/3, 1/2, 1/3, 1/2))
+        return { columns: 3, rows: 2, cells }
+    }
+  }
+
+  if (slotCount === 5) {
+    switch (layoutId) {
+      case "hero-top-left":
+        cells.push(makeCell(0, 0, 0, 2/3, 2/3), makeCell(1, 2/3, 0, 1/3, 1/3), makeCell(2, 2/3, 1/3, 1/3, 1/3), makeCell(3, 0, 2/3, 1/2, 1/3), makeCell(4, 1/2, 2/3, 1/2, 1/3))
+        return { columns: 6, rows: 3, cells }
+      case "center-stage":
+        cells.push(makeCell(0, 1/4, 0, 1/2, 1), makeCell(1, 0, 0, 1/4, 1/2), makeCell(2, 0, 1/2, 1/4, 1/2), makeCell(3, 3/4, 0, 1/4, 1/2), makeCell(4, 3/4, 1/2, 1/4, 1/2))
+        return { columns: 4, rows: 2, cells }
+      case "twin-peaks":
+        cells.push(makeCell(0, 0, 0, 1/2, 1/2), makeCell(1, 1/2, 0, 1/2, 1/2), makeCell(2, 0, 1/2, 1/3, 1/2), makeCell(3, 1/3, 1/2, 1/3, 1/2), makeCell(4, 2/3, 1/2, 1/3, 1/2))
+        return { columns: 6, rows: 2, cells }
+      case "banner-breaker":
+        cells.push(makeCell(0, 0, 0, 1, 1/3), makeCell(1, 0, 1/3, 1/2, 1/3), makeCell(2, 1/2, 1/3, 1/2, 1/3), makeCell(3, 0, 2/3, 1/2, 1/3), makeCell(4, 1/2, 2/3, 1/2, 1/3))
+        return { columns: 2, rows: 3, cells }
+      case "mosaic":
+        cells.push(makeCell(0, 0, 0, 2/3, 1/2), makeCell(1, 2/3, 0, 1/3, 1/2), makeCell(2, 0, 1/2, 1/3, 1/2), makeCell(3, 1/3, 1/2, 1/3, 1/2), makeCell(4, 2/3, 1/2, 1/3, 1/2))
+        return { columns: 3, rows: 2, cells }
+      case "footer-feature":
+        cells.push(makeCell(0, 0, 0, 1/2, 1/3), makeCell(1, 1/2, 0, 1/2, 1/3), makeCell(2, 0, 1/3, 1/2, 1/3), makeCell(3, 1/2, 1/3, 1/2, 1/3), makeCell(4, 0, 2/3, 1, 1/3))
+        return { columns: 2, rows: 3, cells }
+      case "magazine-zigzag":
+        cells.push(makeCell(0, 0, 0, 1/2, 2/3), makeCell(1, 1/2, 0, 1/2, 1/3), makeCell(2, 1/2, 1/3, 1/2, 1/3), makeCell(3, 0, 2/3, 1/2, 1/3), makeCell(4, 1/2, 2/3, 1/2, 1/3))
+        return { columns: 2, rows: 3, cells }
+      case "checkerboard":
+        cells.push(makeCell(0, 0, 0, 2/3, 1/3), makeCell(1, 2/3, 0, 1/3, 1/3), makeCell(2, 0, 1/3, 1/3, 1/3), makeCell(3, 1/3, 1/3, 2/3, 1/3), makeCell(4, 0, 2/3, 1, 1/3))
+        return { columns: 3, rows: 3, cells }
+      case "railroad":
+        cells.push(makeCell(0, 0, 0, 1/4, 1), makeCell(1, 3/4, 0, 1/4, 1), makeCell(2, 1/4, 0, 1/2, 1/3), makeCell(3, 1/4, 1/3, 1/2, 1/3), makeCell(4, 1/4, 2/3, 1/2, 1/3))
+        return { columns: 4, rows: 3, cells }
+    }
+  }
+
+  // slotCount === 6
+  switch (layoutId) {
+    case "hero-top-left":
+      cells.push(makeCell(0, 0, 0, 2/3, 2/3), makeCell(1, 2/3, 0, 1/3, 1/3), makeCell(2, 2/3, 1/3, 1/3, 1/3), makeCell(3, 0, 2/3, 1/3, 1/3), makeCell(4, 1/3, 2/3, 1/3, 1/3), makeCell(5, 2/3, 2/3, 1/3, 1/3))
+      return { columns: 3, rows: 3, cells }
+    case "center-stage":
+      cells.push(makeCell(0, 1/4, 0, 1/2, 2/3), makeCell(1, 0, 0, 1/4, 1/3), makeCell(2, 0, 1/3, 1/4, 1/3), makeCell(3, 3/4, 0, 1/4, 1/3), makeCell(4, 3/4, 1/3, 1/4, 1/3), makeCell(5, 0, 2/3, 1, 1/3))
+      return { columns: 4, rows: 3, cells }
+    case "twin-peaks":
+      cells.push(makeCell(0, 0, 0, 1/2, 1/2), makeCell(1, 1/2, 0, 1/2, 1/2), makeCell(2, 0, 1/2, 1/4, 1/2), makeCell(3, 1/4, 1/2, 1/4, 1/2), makeCell(4, 2/4, 1/2, 1/4, 1/2), makeCell(5, 3/4, 1/2, 1/4, 1/2))
+      return { columns: 4, rows: 2, cells }
+    case "banner-breaker":
+      cells.push(makeCell(0, 0, 0, 1, 1/3), makeCell(1, 0, 1/3, 1/2, 1/3), makeCell(2, 1/2, 1/3, 1/2, 1/3), makeCell(3, 0, 2/3, 1/3, 1/3), makeCell(4, 1/3, 2/3, 1/3, 1/3), makeCell(5, 2/3, 2/3, 1/3, 1/3))
+      return { columns: 6, rows: 3, cells }
+    case "mosaic":
+      cells.push(makeCell(0, 0, 0, 2/3, 1/3), makeCell(1, 2/3, 0, 1/3, 1/3), makeCell(2, 0, 1/3, 1/3, 1/3), makeCell(3, 1/3, 1/3, 2/3, 1/3), makeCell(4, 0, 2/3, 1/2, 1/3), makeCell(5, 1/2, 2/3, 1/2, 1/3))
+      return { columns: 6, rows: 3, cells }
+    case "footer-feature":
+      cells.push(makeCell(0, 0, 0, 1/3, 1/3), makeCell(1, 1/3, 0, 1/3, 1/3), makeCell(2, 2/3, 0, 1/3, 1/3), makeCell(3, 0, 1/3, 1/2, 1/3), makeCell(4, 1/2, 1/3, 1/2, 1/3), makeCell(5, 0, 2/3, 1, 1/3))
+      return { columns: 6, rows: 3, cells }
+    case "magazine-zigzag":
+      cells.push(makeCell(0, 0, 0, 1/3, 1/3), makeCell(1, 1/3, 0, 2/3, 1/3), makeCell(2, 0, 1/3, 2/3, 1/3), makeCell(3, 2/3, 1/3, 1/3, 1/3), makeCell(4, 0, 2/3, 1/3, 1/3), makeCell(5, 1/3, 2/3, 2/3, 1/3))
+      return { columns: 3, rows: 3, cells }
+    case "checkerboard":
+      cells.push(makeCell(0, 0, 0, 2/5, 1/3), makeCell(1, 2/5, 0, 3/5, 1/3), makeCell(2, 0, 1/3, 3/5, 1/3), makeCell(3, 3/5, 1/3, 2/5, 1/3), makeCell(4, 0, 2/3, 2/5, 1/3), makeCell(5, 2/5, 2/3, 3/5, 1/3))
+      return { columns: 5, rows: 3, cells }
+    case "railroad":
+      cells.push(makeCell(0, 0, 0, 1/4, 1/2), makeCell(1, 0, 1/2, 1/4, 1/2), makeCell(2, 3/4, 0, 1/4, 1/2), makeCell(3, 3/4, 1/2, 1/4, 1/2), makeCell(4, 1/4, 0, 1/2, 1/2), makeCell(5, 1/4, 1/2, 1/2, 1/2))
+      return { columns: 4, rows: 2, cells }
+  }
+
+  return makeBalancedUniformCells(slotCount)
+}
+
 function packedLayoutFor(layoutId: QuickGridLayoutId, slotCount: number): { columns: number; rows: number; cells: GridLayoutCell[] } {
   // For 15 products, keep the hand-tuned designs (back-compat with saved flyers).
   if (slotCount === 15) return packedFifteenCells(layoutId)
+  if (slotCount >= 3 && slotCount <= 6) return packedSmallLayout(layoutId, slotCount)
 
   // Fancy layouts don't add value at very small counts — feature cells dominate
   // and there's no room for the supporting grid. Use the uniform grid for these

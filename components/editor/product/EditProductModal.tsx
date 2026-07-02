@@ -548,20 +548,24 @@ export function EditProductModal({
 
     try {
       const response = await fetch(removableImageUrl)
+      if (!response.ok) {
+        throw new Error(`image fetch failed (HTTP ${response.status})`)
+      }
       const blob = await response.blob()
       const file = new File([blob], "image.png", { type: blob.type })
-      
+
       const dataUrl = await saveLocalImage(file, "editor-upload", true)
       if (!dataUrl) {
         toast.error("Could not process this image. Try a smaller file or a different format.")
         return
       }
-      
+
       setBgProgress(100)
       commitImage((current) => applyProductImageOverride(current, dataUrl))
     } catch (err) {
       console.error("Background Removal Error:", err)
-      toast.error("Failed to remove background")
+      const detail = err instanceof Error && err.message ? `: ${err.message.slice(0, 90)}` : ""
+      toast.error(`Failed to remove background${detail}`)
     } finally {
       clearInterval(interval)
       setTimeout(() => {
@@ -707,6 +711,12 @@ export function EditProductModal({
                     </span>
                   ) : "Remove Background"}
                 </Button>
+              ) : null}
+              {isRemovingBg ? (
+                <p className="text-[11px] leading-snug text-muted-foreground">
+                  First use downloads a ~50 MB AI model and can take a few minutes on slower
+                  connections. Keep this dialog open.
+                </p>
               ) : null}
               <Button type="button" variant="ghost" size="sm" onClick={() => commitImage(resetProductImageOverride)}>
                 Reset to inventory image

@@ -49,6 +49,27 @@ const nextConfig = {
           },
         ],
       },
+      // Background-removal model/wasm chunks are content-hashed filenames (~55 MB total),
+      // so cache them hard — otherwise every editor session revalidates ~70 files.
+      {
+        source: "/imgly/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+      // …except the manifest, whose name never changes across model updates.
+      {
+        source: "/imgly/resources.json",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=0, must-revalidate",
+          },
+        ],
+      },
     ];
   },
   webpack: (config, { isServer }) => {

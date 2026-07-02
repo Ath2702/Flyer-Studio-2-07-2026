@@ -1,6 +1,6 @@
 import type { Plan } from "@/lib/plan"
 
-export type BillingPeriodKey = "monthly" | "quarterly" | "half_yearly" | "annual"
+export type BillingPeriodKey = "monthly" | "half_yearly" | "annual"
 
 export interface BillingPeriod {
   key: BillingPeriodKey
@@ -35,14 +35,12 @@ export interface BillingPlan {
 
 export const BILLING_PERIODS: BillingPeriod[] = [
   { key: "monthly", label: "Monthly", months: 1, savingSuffix: "" },
-  { key: "quarterly", label: "3 months", months: 3, savingSuffix: "over 3 months" },
   { key: "half_yearly", label: "6 months", months: 6, savingSuffix: "over 6 months" },
   { key: "annual", label: "12 months", months: 12, savingSuffix: "over 12 months" },
 ]
 
 const GROWTH_PER_MONTH: Record<BillingPeriodKey, number> = {
   monthly: 1499,
-  quarterly: 1299,
   half_yearly: 999,
   annual: 899,
 }
@@ -62,7 +60,6 @@ function priceCell(perMonth: number, periodKey: BillingPeriodKey): PriceCell {
 function fixedPlanPrices(perMonthByPeriod: Record<BillingPeriodKey, number>): Record<BillingPeriodKey, PriceCell> {
   return {
     monthly: priceCell(perMonthByPeriod.monthly, "monthly"),
-    quarterly: priceCell(perMonthByPeriod.quarterly, "quarterly"),
     half_yearly: priceCell(perMonthByPeriod.half_yearly, "half_yearly"),
     annual: priceCell(perMonthByPeriod.annual, "annual"),
   }
@@ -71,7 +68,6 @@ function fixedPlanPrices(perMonthByPeriod: Record<BillingPeriodKey, number>): Re
 function fixedTotalPrices(totalByPeriod: Record<BillingPeriodKey, number>): Record<BillingPeriodKey, PriceCell> {
   return {
     monthly: { perMonth: totalByPeriod.monthly, total: totalByPeriod.monthly },
-    quarterly: { perMonth: Math.round(totalByPeriod.quarterly / 3), total: totalByPeriod.quarterly },
     half_yearly: { perMonth: Math.round(totalByPeriod.half_yearly / 6), total: totalByPeriod.half_yearly },
     annual: { perMonth: Math.round(totalByPeriod.annual / 12), total: totalByPeriod.annual },
   }
@@ -98,7 +94,6 @@ export const BILLING_PLANS: BillingPlan[] = [
     tagline: "Start with one editable flyer each month.",
     prices: fixedPlanPrices({
       monthly: 0,
-      quarterly: 0,
       half_yearly: 0,
       annual: 0,
     }),
@@ -134,7 +129,6 @@ export const BILLING_PLANS: BillingPlan[] = [
     tagline: "For busy stores running daily promotions.",
     prices: fixedTotalPrices({
       monthly: 2599,
-      quarterly: 5999,
       half_yearly: 7999,
       annual: 14999,
     }),

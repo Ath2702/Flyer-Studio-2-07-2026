@@ -1,6 +1,37 @@
 # Progress
 
-Last updated: 2026-07-01
+Last updated: 2026-07-02
+
+## Session checkpoint - new Claude session starting - 2026-07-02
+
+What Was Done:
+- User is starting a new Claude session; this is a handoff checkpoint of repo state at the switch.
+- Confirmed `origin/main` and local branch `safe/editor-polish-plus-bg-removal` are in sync at
+  commit `298d45c` ("Remove-bg: surface real errors, first-run model note, immutable /imgly
+  caching"). Fixed a missing `remote.origin.fetch` refspec earlier today that had been hiding
+  new commits pushed straight to main (see git-workflow notes) - `git fetch` now tracks all
+  remote branches correctly.
+- A separate parallel session/terminal on this machine has uncommitted, in-progress work not
+  yet reviewed or committed:
+  - `supabase/migrations/20260702114114_admin_control.sql` - new `admin_control` table mirroring
+    billing controls from `stores`, with sync triggers back to `stores`. **Not yet applied to
+    production Supabase** (local CLI isn't linked to the live project ref).
+  - `lib/admin-control-migration.test.ts` - guard test for the above (passing locally).
+  - `docs/PROGRESS.md` local edits (the admin_control entry further down this file).
+  - 4 new template thumbnail pairs under `public/templates/thumbs/` (`.webp` + `.blur.txt`) and a
+    regenerated `lib/generated/template-thumb-map.json`.
+- None of the above has been committed or pushed. The next session should review it, decide
+  whether to finish/commit it, then re-sync main via `git push origin <branch>:main`
+  (fast-forward only, no force push - see git-workflow-gotchas memory).
+
+Files Changed:
+- `docs/PROGRESS.md` (this note only)
+
+Verified:
+- `git fetch` + `git rev-parse HEAD origin/main` confirmed branch and main both at `298d45c`
+  before this checkpoint was written.
+
+---
 
 ## Mandatory onboarding and legal acceptance gate - 2026-07-01
 
@@ -1327,3 +1358,21 @@ Verification:
 - `npm test -- lib/canvas-export.test.ts app/api/export/image-proxy/route.test.ts components/editor/canvas/HeroZone.test.tsx` passed: 3 files / 42 tests.
 - `npm run build` passed. Build still prints the existing Tailwind `duration-[10s]` ambiguity warning and Edge runtime static-generation warning.
 - Playwright export QA passed: opened the studio flyer, exported PNG through the WhatsApp PNG flow, saved the download, and checked the top 40% hero area. Near-white pixel ratio was `0.0075`, confirming the hero area is not blank.
+
+## Latest Update - Admin Control Plan Table
+
+- Added a Supabase migration for a protected `admin_control` table labeled as ADMIN CONTROL.
+- The table mirrors customer/store billing controls from `stores`: active plan, expiry, mobile number, account status, credits, AI pass, and manual payment notes.
+- Added privileged triggers so admin edits in `admin_control` sync plan/status/contact/credit changes back to `stores`, while ordinary authenticated users still cannot self-upgrade protected billing columns.
+- Added a migration guard test for the admin table, RLS hardening, service-role grant, and sync triggers.
+
+Files modified/created:
+
+- `supabase/migrations/20260702114114_admin_control.sql`
+- `lib/admin-control-migration.test.ts`
+- `docs/PROGRESS.md`
+
+Verification:
+
+- `npm test -- --run lib/admin-control-migration.test.ts` passed: 1 file / 1 test.
+- Production Supabase apply is pending because this local CLI is not linked to the live project ref and Chrome dashboard automation timed out while opening SQL Editor.

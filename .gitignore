@@ -87,3 +87,9 @@ PUSH-TO-GITHUB.sh
 .env.test
 .env.production
 .env.development
+
+# Supabase CLI temp state
+supabase/.temp/
+
+# Private working notes (kept out of the repo deliberately)
+PROJECT_MEMORY.md

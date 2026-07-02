@@ -11,7 +11,8 @@ describe("root page", () => {
     )
 
     expect(source).toContain("APP_BRAND.name")
-    expect(source).toContain("APP_BRAND.logoSrc")
+    // The landing logo is an inline SVG + "STUDIYO" wordmark (no raw logoSrc <img>).
+    expect(source).toContain("STUDIYO")
     expect(source).toContain('href="/login"')
     expect(source).toContain('href="/templates"')
     expect(source).not.toContain("Get started by editing")

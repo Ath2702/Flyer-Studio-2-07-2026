@@ -93,8 +93,10 @@ describe("ProductCard pricing display", () => {
 
     const badge = screen.getByTestId("offer-badge")
     expect(badge).toHaveAttribute("data-offer-badge", "bogo")
-    expect(badge).toHaveTextContent("BUY 1 GET 1")
-    expect(badge).toHaveTextContent("FREE")
+    expect(badge).toHaveTextContent("BUY 1 GET 1 FREE")
+    expect(badge).toHaveClass("flex-row")
+    expect(badge).toHaveClass("h-[18px]")
+    expect(badge).toHaveClass("whitespace-nowrap")
     // BOGO is standalone — no MRP strike-through shown next to it.
     expect(screen.queryByText("MRP")).not.toBeInTheDocument()
   })
@@ -116,7 +118,7 @@ describe("ProductCard pricing display", () => {
 
     const priceBlock = screen.getByTestId("price-block")
 
-    expect(priceBlock).toHaveStyle({ left: "8px", top: "48px" })
+    expect(priceBlock).toHaveStyle({ left: "4px", top: "4px" })
     expect(priceBlock).toHaveTextContent("MRP")
     expect(priceBlock).toHaveTextContent("113")
   })
@@ -152,7 +154,7 @@ describe("ProductCard pricing display", () => {
     const priceBlock = screen.getByTestId("price-block")
     const offerBadge = screen.getByTestId("offer-badge")
 
-    expect(priceBlock).toHaveStyle({ left: "8px", top: "48px" })
+    expect(priceBlock).toHaveStyle({ left: "4px", top: "4px" })
     expect(offerBadge).toHaveStyle({
       left: "0%",
       top: "0%",
@@ -168,7 +170,7 @@ describe("ProductCard pricing display", () => {
       right: "auto",
       transform: "translate(-100%, -35%) scale(1)",
     })
-    expect(screen.getByTestId("price-block")).toHaveStyle({ left: "8px", top: "48px" })
+    expect(screen.getByTestId("price-block")).toHaveStyle({ left: "4px", top: "4px" })
   })
 
   it("uses the configured MRP badge color", () => {
@@ -204,9 +206,9 @@ describe("ProductCard pricing display", () => {
       transform: "translate(-18%, -22%)",
     })
     expect(screen.getByTestId("price-strip")).toHaveAttribute("data-price-style", "modern_chevron")
-    // Chevron is scaled up (1.15x base) and pulled flush into the corner (no top/left gap).
+    // Chevron is scaled up (1.15x base) and anchored inside the corner (no top/left gap).
     expect(screen.getByTestId("price-strip").style.transform).toContain("scale(1.15")
-    expect(screen.getByTestId("price-strip").style.transform).toContain("translate(-4px, -4px)")
+    expect(screen.getByTestId("price-strip").style.transform).toContain("translate(0px, 0px)")
     expect(screen.getByTestId("modern-chevron-mrp")).toHaveStyle({ background: "#F12A1D" })
     expect(screen.getByTestId("modern-chevron-mrp")).toHaveStyle({ borderRadius: "0px" })
     expect(screen.getByTestId("modern-chevron-mrp")).toHaveTextContent("MRP")
@@ -223,7 +225,7 @@ describe("ProductCard pricing display", () => {
     render(<ProductCard {...baseProps} pricingContainerStyle="modern_chevron" />)
 
     expect(screen.getByTestId("price-block")).toHaveStyle({ left: "0px", top: "0px" })
-    expect(screen.getByTestId("price-strip").style.transform).toContain("translate(-4px, -4px)")
+    expect(screen.getByTestId("price-strip").style.transform).toContain("translate(0px, 0px)")
   })
 
   it("keeps Modern Chevron compact in small quick-layout cards so corner badges are not clipped", () => {

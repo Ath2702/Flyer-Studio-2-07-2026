@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 
 import { isUnlimitedDemoAccount } from "@/lib/billing/demo-account"
 import { isPlan, type Plan } from "@/lib/plan"
+import { getSupabaseAdmin } from "@/lib/supabase/admin"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const TRIAL_GRACE_DAYS = 5
@@ -84,7 +85,7 @@ function access(
   }
 }
 
-function blocked(status: "pending_approval" | "locked" | "suspended", message: string) {
+function blocked(status: "locked" | "suspended", message: string) {
   return access(status, { editor: false, export: false, download: false, preview: false }, { message })
 }
 
@@ -93,7 +94,11 @@ function isPaidPlanActive(plan: Plan, expiresAt: Date | null, now: Date) {
 }
 
 async function lockStore(supabase: SupabaseClient, storeId: string, now: Date) {
-  await supabase
+  // account_status/access_locked_at are billing/account columns locked from the
+  // user role by the stores_protect_billing trigger, so this must write via the
+  // service-role client (falls back to the passed client in tests without a key).
+  const writer = getSupabaseAdmin() ?? supabase
+  await writer
     .from("stores")
     .update({ account_status: "locked", access_locked_at: now.toISOString() })
     .eq("id", storeId)
@@ -120,9 +125,6 @@ export async function resolveAccountAccess(
     return access("active", { editor: true, export: true, download: true, preview: true })
   }
 
-  if (accountStatus === "pending_approval") {
-    return blocked("pending_approval", "Your account is pending approval. We will notify you once approved.")
-  }
   if (accountStatus === "locked") {
     return blocked("locked", "Your access is locked. Please upgrade your plan to continue.")
   }

@@ -178,6 +178,76 @@ describe("Library page image-bank search", () => {
     })
   })
 
+  it("starts typed product searches after a short debounce", async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "https://example.test")
+      if (url.pathname === "/api/image-bank/facets") {
+        return okJson({ categories: ["dairy"], brands: ["Amul"], total: 25 })
+      }
+      return okJson({
+        items: [row({ id: "dahi", display_name: "Amul Dahi Curd", brand: "Amul", category: "dairy" })],
+        count: 1,
+      })
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    render(<LibraryPage />)
+
+    fireEvent.change(screen.getByPlaceholderText(/Search biscuits/i), { target: { value: "DAHI" } })
+    await act(async () => {
+      vi.advanceTimersByTime(175)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(searchUrls(fetchMock).some((url) => url.searchParams.get("q") === "DAHI")).toBe(true)
+    vi.useRealTimers()
+  })
+
+  it("keeps current results visible while a new product search is loading", async () => {
+    const amulResponse = deferred<ReturnType<typeof okJson>>()
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = new URL(String(input), "https://example.test")
+      if (url.pathname === "/api/image-bank/facets") {
+        return Promise.resolve(okJson({ categories: ["dairy", "tea-coffee"], brands: ["Amul", "Tata"], total: 25 }))
+      }
+      if (url.searchParams.get("q") === "AMUL") return amulResponse.promise
+      return Promise.resolve(
+        okJson({
+          items: [row({ id: "tata-tea", display_name: "Tata Tea Premium", brand: "Tata", category: "tea-coffee" })],
+          count: 1,
+        })
+      )
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    render(<LibraryPage />)
+
+    expect(await screen.findByText("Tata Tea Premium")).toBeInTheDocument()
+
+    fireEvent.change(screen.getByPlaceholderText(/Search biscuits/i), { target: { value: "AMUL" } })
+    await flushDebounce()
+    await waitFor(() => expect(searchUrls(fetchMock).at(-1)?.searchParams.get("q")).toBe("AMUL"))
+
+    expect(screen.getByText("Tata Tea Premium")).toBeInTheDocument()
+    expect(screen.getByRole("status")).toHaveTextContent("Searching...")
+
+    await act(async () => {
+      amulResponse.resolve(
+        okJson({
+          items: [row({ id: "amul-dahi", display_name: "Amul Dahi Curd", brand: "Amul", category: "dairy" })],
+          count: 1,
+        })
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(await screen.findByText("Amul Dahi Curd")).toBeInTheDocument()
+    expect(screen.queryByText("Tata Tea Premium")).toBeNull()
+  })
+
   it("returns to All Images with branded-first results when the search query is cleared", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), "https://example.test")

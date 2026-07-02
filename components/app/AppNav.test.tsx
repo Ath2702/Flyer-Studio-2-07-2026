@@ -12,11 +12,13 @@ vi.mock("@/lib/supabase/client", () => ({
 }))
 
 describe("DesktopAppSidebar", () => {
-  it("keeps the Flyer Studio outline mark visible when collapsed", () => {
+  it("keeps the Flyer Studiyo outline mark visible when collapsed", () => {
     render(<DesktopAppSidebar collapsed />)
 
     expect(screen.getByRole("complementary")).toHaveAttribute("data-collapsed", "true")
-    expect(screen.getByAltText("Flyer Studio")).toHaveAttribute("src", expect.stringContaining("flyer-studio-mark-outline"))
+    // The brand mark is now the inline-SVG <FlyerStudioLogo> component, which exposes
+    // the brand name as sr-only text (no raw <img alt>).
+    expect(screen.getByText("Flyer Studiyo")).toBeInTheDocument()
   })
 
   it("orders the main workflow nav for flyer creation", () => {

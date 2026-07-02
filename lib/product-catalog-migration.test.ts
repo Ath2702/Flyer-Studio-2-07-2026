@@ -32,4 +32,19 @@ describe("product catalog search migration", () => {
     expect(sql).toContain("image_bank_cache_invalidation_notify")
     expect(sql).toContain("my_library_images_cache_invalidation_notify")
   })
+
+  it("ships a launch drift repair for image-bank public reads and product catalog columns", () => {
+    const sql = readFileSync(
+      join(process.cwd(), "supabase", "migrations", "20260702094500_launch_db_drift_repair.sql"),
+      "utf8"
+    )
+
+    expect(sql).toContain("alter table public.image_bank enable row level security")
+    expect(sql).toContain('drop policy if exists "public read image_bank" on public.image_bank')
+    expect(sql).toContain("grant select on table public.image_bank to anon, authenticated")
+    expect(sql).toContain("grant execute on function public.search_product_images")
+    expect(sql).toContain("grant execute on function public.image_bank_facets()")
+    expect(sql).toContain("alter table public.products add column if not exists barcode text")
+    expect(sql).toContain("products_store_barcode_idx")
+  })
 })

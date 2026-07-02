@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 
-import { publicShortCacheHeaders, withNoStore } from "@/lib/server/cache-control"
+import { withNoStore } from "@/lib/server/cache-control"
 import { withLogging } from "@/lib/server/logger"
 import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
@@ -19,13 +19,6 @@ function toSortedValues(entries: FacetEntry[] | null | undefined): string[] {
     if (value) set.add(value)
   }
   return Array.from(set).sort((a, b) => a.localeCompare(b))
-}
-
-function withFacetCache<T extends Response>(response: T): T {
-  for (const [k, v] of Object.entries(publicShortCacheHeaders({ maxAge: 60, sMaxAge: 300, staleWhileRevalidate: 600 }))) {
-    response.headers.set(k, v)
-  }
-  return response
 }
 
 // Legacy fallback: aggregate distinct category/brand in route code from a bounded
@@ -66,9 +59,11 @@ async function legacyFacets(
 // image_bank_facets() so the filter dropdowns never stream the whole table into
 // the Next.js process. Falls back to a bounded route-side aggregate when the RPC
 // has not been deployed yet.
-// Phase-1 cache stance: NO-STORE. Aggregates over `image_bank`, which can include
-// user-contributed `source=upload` rows, so brand/category facets are not provably
-// system-only. Candidate for a public short cache in a later phase once proven.
+// Cache stance: NO-STORE, matching the cache-policy map (client_session_cache_only)
+// and the route header tests. `image_bank` is public-read (RLS `using (true)`) and
+// this route does not vary by user, so a public short cache would be SAFE and could
+// be enabled later purely as a scale optimization — but the documented policy keeps
+// it no-store for now, so we do not diverge from it here.
 async function getImageBankFacets(request: Request) {
   const limit429 = await rateLimit("image-bank-facets", getClientIp(request), { limit: 300, windowMs: 60_000 })
   if (limit429.limited) return rateLimitResponse(limit429)
@@ -85,11 +80,11 @@ async function getImageBankFacets(request: Request) {
     const totalRaw = row?.total
     const total =
       typeof totalRaw === "number" ? totalRaw : typeof totalRaw === "string" ? Number(totalRaw) : 0
-    return withFacetCache(NextResponse.json({
+    return NextResponse.json({
       categories: toSortedValues(row?.categories),
       brands: toSortedValues(row?.brands),
       total: Number.isFinite(total) ? total : 0,
-    }))
+    })
   }
 
   // RPC missing (not migrated yet) → bounded legacy aggregation.
@@ -97,7 +92,7 @@ async function getImageBankFacets(request: Request) {
   if ("error" in fallback) {
     return NextResponse.json({ error: fallback.error }, { status: 500 })
   }
-  return withFacetCache(NextResponse.json(fallback))
+  return NextResponse.json(fallback)
 }
 
-export const GET = withLogging(getImageBankFacets)
+export const GET = withLogging(withNoStore(getImageBankFacets))

@@ -1,13 +1,15 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Pipette } from "lucide-react"
+import { Pipette, Image as ImageIcon } from "lucide-react"
 import { HexColorPicker } from "react-colorful"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useRafColorPreview } from "@/components/editor/controls/useRafColorPreview"
+import { useHeroImageUrl } from "@/components/editor/controls/HeroImagePickerContext"
+import { ImageColorPicker } from "@/components/editor/controls/ImageColorPicker"
 import { cn } from "@/lib/utils"
 
 interface ColorFieldProps {
@@ -51,8 +53,10 @@ export function ColorField({ label, value, onChange, onPreview, className, descr
   const committedRef = useRef(value)
   const interactingRef = useRef(false)
   const [open, setOpen] = useState(false)
+  const [imagePickerOpen, setImagePickerOpen] = useState(false)
   const { schedulePreview, cancelPreview } = useRafColorPreview(onPreview, disabled)
   const EyeDropper = getNativeEyeDropper()
+  const heroImageUrl = useHeroImageUrl()
 
   // Keep the local draft in sync with the external value, but never yank it mid-drag.
   useEffect(() => {
@@ -126,6 +130,20 @@ export function ColorField({ label, value, onChange, onPreview, className, descr
     } catch {
       // Browser eyedropper rejects when the user cancels.
     }
+  }
+
+  function openImagePicker() {
+    if (disabled || !heroImageUrl) return
+    setImagePickerOpen(true)
+    setOpen(false)
+  }
+
+  function handleImagePickerPick(next: string) {
+    const normalized = normalizeHex(next).toUpperCase()
+    if (!/^#[0-9A-F]{6}$/.test(normalized)) return
+    setDraft(normalized)
+    latestRef.current = normalized
+    commit(normalized)
   }
 
   const fieldValue = draft
@@ -203,6 +221,18 @@ export function ColorField({ label, value, onChange, onPreview, className, descr
             </PopoverTrigger>
             <PopoverContent className="w-auto p-3" align="start" sideOffset={8} collisionPadding={16}>
               <div className="space-y-2">
+                {heroImageUrl ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 w-full justify-start gap-2 text-xs"
+                    onClick={openImagePicker}
+                  >
+                    <ImageIcon className="size-3.5" aria-hidden />
+                    Pick from hero image
+                  </Button>
+                ) : null}
                 {EyeDropper ? (
                   <Button
                     type="button"
@@ -240,6 +270,14 @@ export function ColorField({ label, value, onChange, onPreview, className, descr
           className="font-mono text-xs uppercase"
         />
       </span>
+      {heroImageUrl ? (
+        <ImageColorPicker
+          imageUrl={heroImageUrl}
+          open={imagePickerOpen}
+          onPick={handleImagePickerPick}
+          onClose={() => setImagePickerOpen(false)}
+        />
+      ) : null}
     </label>
   )
 }

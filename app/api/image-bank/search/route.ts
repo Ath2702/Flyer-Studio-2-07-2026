@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { resolveImageBankThumbnailUrl } from "@/lib/image-bank-thumbnails"
-import { publicShortCacheHeaders, withNoStore } from "@/lib/server/cache-control"
+import { withNoStore } from "@/lib/server/cache-control"
 import { withLogging } from "@/lib/server/logger"
 import { getClientIp, rateLimit, rateLimitResponse } from "@/lib/server/request-guards"
 import { getServerSupabase } from "@/lib/supabase/server"
@@ -42,10 +42,11 @@ function normalizeSource(value: string | null) {
   return ""
 }
 
-// Phase-1 cache stance: NO-STORE. This looks public, but the `source=upload`
-// filter can surface user-contributed rows and it runs on the cookie-bound
-// Supabase client, so cross-user leakage cannot be ruled out yet. Revisit for a
-// public short cache only after proving it returns system rows exclusively.
+// Cache stance: NO-STORE, matching the cache-policy map (client_session_cache_only)
+// and the route header tests. `image_bank` is public-read (RLS `using (true)`) and
+// results depend only on the query params (no per-user data), so a public short
+// cache would be SAFE and could be enabled later purely as a scale optimization —
+// but we keep it no-store to stay consistent with the documented policy.
 async function searchImageBank(request: Request) {
   // Public/intended read, but it hits a relatively expensive RPC — cap per IP.
   const url = new URL(request.url)
@@ -129,7 +130,7 @@ async function searchImageBank(request: Request) {
         : rows.length
   const safeCount = Number.isFinite(count) ? Number(count) : rows.length
 
-  const response = NextResponse.json({
+  return NextResponse.json({
     results: rows,
     items: rows,
     count: safeCount,
@@ -138,10 +139,6 @@ async function searchImageBank(request: Request) {
     offset,
     limit,
   })
-  for (const [k, v] of Object.entries(publicShortCacheHeaders({ maxAge: 60, sMaxAge: 300, staleWhileRevalidate: 600 }))) {
-    response.headers.set(k, v)
-  }
-  return response
 }
 
-export const GET = withLogging(searchImageBank)
+export const GET = withLogging(withNoStore(searchImageBank))

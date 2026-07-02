@@ -236,7 +236,7 @@ describe("ProductGridZone", () => {
 
     expect(watermark.closest('[data-testid="zone-grid"]')).toBe(screen.getByTestId("zone-grid"))
     expect(watermark).toHaveClass("pointer-events-none")
-    expect(screen.getAllByText("CREATED WITH FLYER STUDIO").length).toBeGreaterThanOrEqual(24)
+    expect(screen.getAllByText("CREATED WITH FLYER STUDIYO").length).toBeGreaterThanOrEqual(24)
   })
 
   it("keeps the product-grid watermark visible during export while add slots stay export-hidden", () => {
@@ -635,6 +635,21 @@ describe("ProductGridZone", () => {
     document.body.classList.remove("export-rendering")
   })
 
+  it("uses the visible grid border color for product card outlines", () => {
+    const zones = demoZonesWithFifteenProducts()
+    useEditorStore.getState().init("visible-grid-border-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+    const surfacePalette = {
+      ...resolveFlyerSurfacePalette(zones),
+      gridBorder: "#22C55E",
+      cardBorder: "#99F6E4",
+    }
+
+    render(<ProductGridZone surfacePalette={surfacePalette} />)
+
+    expect(screen.getByTestId("product-card-0")).toHaveStyle({ borderColor: "#22C55E" })
+  })
+
   it("marking a product removed compacts the grid (no empty placeholder)", () => {
     const zones = demoZonesWithFifteenProducts()
     zones.productGrid.productCount = 2
@@ -701,7 +716,7 @@ describe("ProductGridZone", () => {
     expect(image?.style.objectPosition).toBe("center")
     expect(image?.style.transform ?? "").toBe("translate(12%, -8%) scale(1.25)")
 
-    expect(within(card).getByTestId("price-block")).toHaveStyle({ left: "8px" })
+    expect(within(card).getByTestId("price-block")).toHaveStyle({ left: "4px" })
     expect(within(card).getByText("MRP").parentElement).toHaveStyle({ background: "#F97316" })
     expect(within(card).getByTestId("offer-badge")).toHaveStyle({ right: "8px", top: "8px" })
   })

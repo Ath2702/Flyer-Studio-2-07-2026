@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { GET } from "@/app/api/image-bank/search/route"
+import { NO_STORE_HEADERS } from "@/lib/server/cache-control"
 import { getServerSupabase } from "@/lib/supabase/server"
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -38,7 +39,7 @@ describe("image-bank search route", () => {
     )
 
     expect(response.status).toBe(200)
-    expect(response.headers.get("Cache-Control")).toBe("public, max-age=60, s-maxage=300, stale-while-revalidate=600")
+    expect(response.headers.get("Cache-Control")).toBe(NO_STORE_HEADERS["Cache-Control"])
     await expect(response.json()).resolves.toMatchObject({
       results: [{ id: "p1", display_name: "Amul Milk", thumb_url: "/amul-thumb.webp" }],
       count: 1,

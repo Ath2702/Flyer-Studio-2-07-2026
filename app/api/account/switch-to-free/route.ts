@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { withNoStore } from "@/lib/server/cache-control"
 import { withLogging } from "@/lib/server/logger"
 import { requireAuth, requireStore } from "@/lib/server/request-guards"
+import { getSupabaseAdmin } from "@/lib/supabase/admin"
 
 // User-triggered downgrade escape hatch. It can only downgrade to starter/free.
 async function switchToFree() {
@@ -12,7 +13,12 @@ async function switchToFree() {
   const storeResult = await requireStore(auth.supabase, auth.user.id)
   if (!storeResult.ok) return storeResult.response
 
-  const { error } = await auth.supabase
+  // These are billing/account columns, locked from the user role by the
+  // stores_protect_billing trigger. requireStore already confirmed the caller owns
+  // this store, so this downgrade-only change is applied via the service-role
+  // client (falls back to the user client in tests without a service key).
+  const writer = getSupabaseAdmin() ?? auth.supabase
+  const { error } = await writer
     .from("stores")
     .update({
       plan: "starter",

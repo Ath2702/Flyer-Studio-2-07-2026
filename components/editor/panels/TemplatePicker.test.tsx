@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TemplatePicker } from "@/components/editor/panels/TemplatePicker"
 import { useEditorStore } from "@/lib/editor-store"
 import { sampleTemplates, SUPABASE_TEMPLATES_CACHE_KEY } from "@/lib/sample-templates"
+import { localThumbnailPath } from "@/lib/template-thumbs"
 
 vi.mock("@/lib/supabase-templates", () => ({
   fetchSupabaseTemplates: vi.fn(async () => []),
@@ -29,7 +30,7 @@ describe("TemplatePicker", () => {
 
     expect(card).toHaveAttribute("data-template-slug", template.slug)
     expect(screen.getAllByTestId("editor-template-preview").length).toBeGreaterThan(0)
-    expect(image.getAttribute("src")).toBe(template.preview_image_url)
+    expect(decodeURIComponent(image.getAttribute("src") ?? "")).toContain(localThumbnailPath(template.slug, template.language) ?? template.preview_image_url)
   })
 
   it("shows live Supabase templates first by newest update time", () => {
@@ -61,6 +62,36 @@ describe("TemplatePicker", () => {
     )
   })
 
+  it("uses the Supabase row image before a local thumbnail for reused slugs", () => {
+    const template = sampleTemplates[0]
+    const previewUrl = `https://ktlosjkidtwypppohiuf.supabase.co/storage/v1/object/public/header-images-en/${template.slug}.png`
+    localStorage.setItem(
+      SUPABASE_TEMPLATES_CACHE_KEY,
+      JSON.stringify([
+        {
+          slug: template.slug,
+          name: template.name,
+          description: template.description,
+          language: "en",
+          is_active: true,
+          is_published: true,
+          product_slots: template.product_slots,
+          sort_order: -1000,
+          updated_at: "2026-07-02T10:00:00.000Z",
+          preview_image_url: previewUrl,
+          hero_image_url: previewUrl,
+        },
+      ])
+    )
+
+    render(<TemplatePicker />)
+
+    const image = screen.getByRole("img", { name: `${template.name} preview` })
+    const src = decodeURIComponent(image.getAttribute("src") ?? "")
+    expect(src).toContain(previewUrl)
+    expect(src).not.toContain(localThumbnailPath(template.slug, template.language) ?? "")
+  })
+
   it("reveals templates in batches and shows an end marker when all are visible", () => {
     render(<TemplatePicker />)
 
@@ -79,7 +110,7 @@ describe("TemplatePicker", () => {
     expect(screen.getByText("You've reached the bottom.")).toBeInTheDocument()
   })
 
-  it("lets Marathi templates be previewed and applies Marathi language only from that picker state", () => {
+  it("lets Marathi templates be previewed and applies Marathi language only from that picker state", async () => {
     render(<TemplatePicker />)
 
     fireEvent.change(screen.getByLabelText("Template preview language"), { target: { value: "mr" } })
@@ -89,7 +120,9 @@ describe("TemplatePicker", () => {
 
     fireEvent.click(screen.getAllByRole("button", { name: "Apply" })[0])
 
-    expect(useEditorStore.getState().zones?.language).toBe("mr")
-    expect(useEditorStore.getState().zones?.templateSlug).toMatch(/-mr$/)
+    await waitFor(() => {
+      expect(useEditorStore.getState().zones?.language).toBe("mr")
+      expect(useEditorStore.getState().zones?.templateSlug).toMatch(/-mr$/)
+    })
   })
 })

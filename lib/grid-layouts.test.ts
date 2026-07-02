@@ -215,6 +215,15 @@ describe("quick grid layout generation", () => {
     expect(getCardSizeKind(result.cells[1])).toBe("tall")
   })
 
+  it("keeps magazine zigzag lower-left cells readable at 13 products", () => {
+    const result = getQuickGridLayout("magazine-zigzag", 13)
+    const lowerLeftCells = result.cells.filter((cell) => cell.x < 0.66 && cell.y >= 0.5)
+
+    expect(validateGridLayout(result).valid).toBe(true)
+    expect(lowerLeftCells.length).toBeLessThanOrEqual(4)
+    expect(Math.min(...lowerLeftCells.map((cell) => cell.h))).toBeGreaterThanOrEqual(0.24)
+  })
+
   it("unknown or broken layout ids fall back safely to uniform grid", () => {
     const result = getQuickGridLayout("not-a-layout" as QuickGridLayoutId, 6)
 

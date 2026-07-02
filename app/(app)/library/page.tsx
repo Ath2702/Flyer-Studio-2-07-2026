@@ -43,6 +43,7 @@ import { buildQueryCacheKey, cachedQuery } from "@/lib/client/query-cache"
 import { cn } from "@/lib/utils"
 
 const ALL = "__all__"
+const LIBRARY_SEARCH_DEBOUNCE_MS = 150
 
 type LibraryTab = "popular" | "all" | "system" | "uploads" | "needs_details"
 type SourceFilter = "all" | "system" | "upload" | "needs_details"
@@ -231,7 +232,7 @@ export default function LibraryPage() {
   }, [handleFiles])
 
   useEffect(() => {
-    const handle = setTimeout(() => setDebouncedSearch(search), 300)
+    const handle = setTimeout(() => setDebouncedSearch(search), LIBRARY_SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(handle)
   }, [search])
 
@@ -275,8 +276,6 @@ export default function LibraryPage() {
     }
 
     setBankLoading(true)
-    setBankRows([])
-    setBankCount(0)
     searchImageBank(
       {
         q: debouncedSearch,
@@ -411,6 +410,7 @@ export default function LibraryPage() {
   const canLoadMore = (effectiveSource === "all" || effectiveSource === "system") && bankRows.length < bankCount
   const showUploadTarget = uploadOpen || dragging
   const suggestions = getSuggestedImageBankQueries(debouncedSearch)
+  const isRefreshingBankRows = bankLoading && bankRows.length > 0
 
   function clearFilters() {
     setSearch("")
@@ -723,6 +723,11 @@ export default function LibraryPage() {
           {isSearchMode ? "Search results: " : ""}Showing {bankRows.length} of {bankCount} system image{bankCount === 1 ? "" : "s"}
           {bankFiltered && bankTotal ? ` (${bankTotal} in the full bank)` : ""}
           {effectiveSource === "all" && uploadItems.length ? ` + ${uploadItems.length} upload${uploadItems.length === 1 ? "" : "s"}` : ""}
+        </p>
+      ) : null}
+      {isRefreshingBankRows ? (
+        <p role="status" className="text-xs font-semibold text-[#22C55E]">
+          Searching...
         </p>
       ) : null}
 

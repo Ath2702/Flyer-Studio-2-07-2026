@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState, type MouseEvent } from "react"
 import { ArrowLeft, ChevronDown, Eye, FileImage, FileText, Loader2, MessageCircle, Printer, Redo2, Save, Settings, Undo2 } from "lucide-react"
-import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 

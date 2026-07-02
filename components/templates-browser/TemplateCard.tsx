@@ -65,15 +65,16 @@ export function TemplateCard({
   // Local PNG fallback only when this template actually has a local hero asset.
 
   // Ordered, de-duplicated image sources. If all fail the card hides itself, so the
-  // customer never sees a blank/broken card (thumb -> DB url -> slug url -> local -> pollinations).
+  // customer never sees a blank/broken card. Supabase rows must prefer the live
+  // row image; otherwise an older prebuilt thumbnail can mask a freshly uploaded hero.
   const candidates = useMemo(
-    () =>
-      [
-        thumbnailUrl,
-        ...getCustomerCardImageCandidates(template),
-        slugHeroUrl,
-        heroFallbackUrl,
-      ].filter((url, index, all): url is string => Boolean(url) && all.indexOf(url) === index),
+    () => {
+      const cardImages = getCustomerCardImageCandidates(template)
+      const ordered = template.is_supabase
+        ? [...cardImages, thumbnailUrl, slugHeroUrl, heroFallbackUrl]
+        : [thumbnailUrl, ...cardImages, slugHeroUrl, heroFallbackUrl]
+      return ordered.filter((url, index, all): url is string => Boolean(url) && all.indexOf(url) === index)
+    },
     [heroFallbackUrl, slugHeroUrl, template, thumbnailUrl]
   )
 
@@ -131,31 +132,10 @@ export function TemplateCard({
     event.preventDefault()
     setPending(true)
 
-    const accountAccess = await fetchAccountAccess().catch(() => null)
-    if (accountAccess && !accountAccess.canUseEditor) {
-      toast.error(accountAccess.message || "Please upgrade your plan to edit flyers.")
-      setPending(false)
-      return
-    }
-
-    if ((!accountAccess || accountAccess.status === "free") && !entitlements.can_create_draft) {
+    if (!entitlements.can_create_draft) {
       toast.error(entitlements.draft_limit_message || "You have used your 1 flyer template credit for this month. Please upgrade to customize more.")
       setPending(false)
       return
-    }
-
-    if (accountAccess?.status === "trial") {
-      const trialResponse = await fetch("/api/trial/use-credit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ templateSlug: template.slug }),
-      })
-      if (!trialResponse.ok) {
-        const payload = await trialResponse.json().catch(() => null) as { error?: string } | null
-        toast.error(payload?.error ?? "Trial credits used up. Upgrade to continue.")
-        setPending(false)
-        return
-      }
     }
 
     // Snapshot the templates browse view (scroll + filters) so returning restores it.
@@ -166,6 +146,28 @@ export function TemplateCard({
     const timeoutId = window.setTimeout(() => controller.abort(), 5000)
     void (async () => {
       try {
+        const accountAccess = await fetchAccountAccess(controller.signal).catch(() => null)
+        if (accountAccess && !accountAccess.canUseEditor) {
+          toast.error(accountAccess.message || "Please upgrade your plan to edit flyers.")
+          router.replace("/billing")
+          return
+        }
+
+        if (accountAccess?.status === "trial") {
+          const trialResponse = await fetch("/api/trial/use-credit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({ templateSlug: template.slug }),
+          })
+          if (!trialResponse.ok) {
+            const payload = await trialResponse.json().catch(() => null) as { error?: string } | null
+            toast.error(payload?.error ?? "Trial credits used up. Upgrade to continue.")
+            router.replace("/billing")
+            return
+          }
+        }
+
         const response = await fetch("/api/flyers/create", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

@@ -130,8 +130,10 @@ describe("HeroZone", () => {
     fireEvent.error(screen.getByTestId("hero-image"))
 
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("trying Supabase preview image"))
+    // The chosen full-res hero is carried in data-export-src (used for export);
+    // the visible src is a resized editor render derived from it.
     expect(screen.getByTestId("hero-image")).toHaveAttribute(
-      "src",
+      "data-export-src",
       "https://proj.supabase.co/storage/v1/object/public/header-images/template-weekend-big-deals-grocery-v2.jpg"
     )
     expect(JSON.parse(localStorage.getItem(BROKEN_TEMPLATE_IMAGE_URLS_KEY) ?? "[]")).toEqual([
@@ -192,7 +194,7 @@ describe("HeroZone", () => {
     render(createElement(HeroZone))
 
     expect(screen.getByTestId("hero-image")).toHaveAttribute(
-      "src",
+      "data-export-src",
       "https://proj.supabase.co/storage/v1/object/public/header-images/weekend-big-deals-v2.png"
     )
   })

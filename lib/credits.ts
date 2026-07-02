@@ -1,8 +1,21 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import { isPlan, PLAN_LIMITS, type Plan } from "@/lib/plan"
+import { getSupabaseAdmin } from "@/lib/supabase/admin"
 
 const RESET_INTERVAL_MS = 30 * 24 * 60 * 60 * 1000
+
+// Billing/account columns on `stores` (plan, credits_used, trial_*, account_status,
+// …) are locked from the `authenticated` role at the DB level — a BEFORE UPDATE
+// trigger reverts any change made by a non-service-role caller (see the
+// stores_protect_billing migration). That closes the paywall-bypass where a user
+// could self-grant Pro/credits via the client SDK. Consequently these legitimate
+// server writes MUST go through the service-role admin client or they'd be silently
+// reverted. Falls back to the caller's client when no service key is configured
+// (unit tests), which keeps those deterministic.
+function billingWriter(fallback: SupabaseClient): SupabaseClient {
+  return getSupabaseAdmin() ?? fallback
+}
 
 export interface CreditsState {
   plan: Plan
@@ -129,7 +142,7 @@ export async function resolveCreditsForUser(
   }
 
   if (Object.keys(updates).length > 0) {
-    await supabase.from("stores").update(updates).eq("id", row.id)
+    await billingWriter(supabase).from("stores").update(updates).eq("id", row.id)
   }
 
   const { remaining, canExport } = deriveRemaining(plan, creditsUsed)
@@ -160,7 +173,7 @@ export async function consumeCredit(
 
     if (storeRow) {
       const nextUsed = (storeRow.credits_used ?? 0) + 1
-      await supabase.from("stores").update({ credits_used: nextUsed }).eq("id", storeRow.id)
+      await billingWriter(supabase).from("stores").update({ credits_used: nextUsed }).eq("id", storeRow.id)
       return {
         ok: true,
         state: {
@@ -195,7 +208,7 @@ export async function consumeTrialCredit(
   const plan: Plan = isPlan(row.plan) ? row.plan : "starter"
   const state = trialState(row)
 
-  if (row.account_status === "pending_approval" || row.account_status === "locked" || row.account_status === "suspended") {
+  if (row.account_status === "locked" || row.account_status === "suspended") {
     return { ok: false, reason: "account_blocked", state }
   }
 
@@ -222,7 +235,7 @@ export async function consumeTrialCredit(
 
   const nextUsed = state.trialCreditsUsed + 1
   const nextTemplates = [...templatesUsed, normalizedTemplateId]
-  await supabase
+  await billingWriter(supabase)
     .from("stores")
     .update({
       trial_credits_used: nextUsed,

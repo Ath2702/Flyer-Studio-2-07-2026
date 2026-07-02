@@ -55,33 +55,24 @@ describe("brand and sample image demo guardrails", () => {
     })
 
     expect(offenders).toEqual([])
-    expect(source("lib", "brand.ts")).toContain('name: "Flyer Studio"')
+    expect(source("lib", "brand.ts")).toContain('name: "Flyer Studiyo"')
     expect(source("app", "layout.tsx")).toContain("APP_BRAND.name")
     expect(JSON.parse(source("package.json")).name).toBe("shelfsnap")
   })
 
-  it("surfaces the Flyer Studio logo on the required app screens and icons", () => {
-    const requiredLogoFiles = [
-      ["components", "brand", "FlyerStudioLogo.tsx"],
-      ["components", "auth", "AuthShowcase.tsx"],
-      ["app", "page.tsx"],
-      ["components", "studio", "StudioLayout.tsx"],
-      ["components", "editor", "TopEditorBar.tsx"],
-    ]
-
-    for (const segments of requiredLogoFiles) {
-      const text = source(...segments)
-      expect(text).toContain("APP_BRAND.logoSrc")
-    }
-
-    expect(existsSync(join(process.cwd(), "public", "logos", "flyer-studio-logo-transparent.png"))).toBe(true)
-    expect(existsSync(join(process.cwd(), "public", "logos", "flyer-studio-mark-outline.png"))).toBe(true)
-    expect(source("lib", "brand.ts")).toContain("logoMarkSrc")
-    expect(source("components", "brand", "FlyerStudioLogo.tsx")).toContain("APP_BRAND.name")
-    expect(source("components", "brand", "FlyerStudioLogo.tsx")).toContain("APP_BRAND.logoMarkSrc")
-    expect(source("components", "app", "AppNav.tsx")).toContain("<FlyerStudioLogo markOnly")
-    expect(source("components", "auth", "AuthShowcase.tsx")).toContain("APP_BRAND.name")
+  it("surfaces the Flyer Studiyo logo on the required app screens and icons", () => {
+    // Logo surfaces render the inline-SVG <FlyerStudioLogo> component (which exposes
+    // the brand name + STUDIYO wordmark), not a raw APP_BRAND.logoSrc <img>.
+    expect(source("components", "app", "AppNav.tsx")).toContain("<FlyerStudioLogo")
+    expect(source("app", "loading.tsx")).toContain("<FlyerStudioLogo")
     expect(source("app", "page.tsx")).toContain("APP_BRAND.name")
+
+    const logo = source("components", "brand", "FlyerStudioLogo.tsx")
+    expect(logo).toContain("APP_BRAND.name")
+    expect(logo).toContain("STUDIYO")
+
+    expect(existsSync(join(process.cwd(), "public", "logos", "flyer-studiyo-mark.svg"))).toBe(true)
+    expect(source("lib", "brand.ts")).toContain("logoMarkSrc")
     expect(existsSync(join(process.cwd(), "app", "icon.png"))).toBe(true)
     expect(existsSync(join(process.cwd(), "app", "apple-icon.png"))).toBe(true)
   })

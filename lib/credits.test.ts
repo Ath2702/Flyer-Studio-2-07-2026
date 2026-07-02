@@ -78,6 +78,26 @@ describe("trial credit flow", () => {
     })
   })
 
+  it("lets self-serve pending accounts use their trial credits", async () => {
+    const { client, updates } = clientFor(trialStore({ account_status: "pending_approval" }))
+
+    const result = await consumeTrialCredit(client as never, "user-1", "template-1")
+
+    expect(result).toMatchObject({
+      ok: true,
+      alreadyUsed: false,
+      state: {
+        trialCreditsUsed: 1,
+        trialCreditsRemaining: 2,
+        trialTemplatesUsed: ["template-1"],
+      },
+    })
+    expect(updates).toContainEqual({
+      trial_credits_used: 1,
+      trial_templates_used: ["template-1"],
+    })
+  })
+
   it("does not consume a second credit for an already opened template", async () => {
     const { client, updates } = clientFor(trialStore({
       trial_credits_used: 1,

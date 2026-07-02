@@ -1,5 +1,6 @@
 import { toast } from "sonner"
 
+import { createBasketGridLayout } from "@/lib/basket-grid-layout"
 import { rememberRecentBasket } from "@/lib/basket-storage"
 import { makeDefaultProductState } from "@/lib/flyer"
 import { enrichProductLocale, getProductLocaleCatalog } from "@/lib/product-locale-enrichment"
@@ -68,6 +69,8 @@ export async function loadBasketIntoEditor(
   const localeCatalog = getProductLocaleCatalog()
   const products = items.map((item, index) => basketItemToProduct(item, index, localeCatalog))
   const states = items.map((item, index) => basketItemToState(item, index, products[index].id))
+  const productIds = products.map((product) => product.id)
+  const basketGridLayout = createBasketGridLayout(products.length)
 
   actions.setProducts(products)
   actions.setProductStates(states)
@@ -75,8 +78,10 @@ export async function loadBasketIntoEditor(
     ...zones,
     productGrid: {
       ...zones.productGrid,
-      productIds: products.map((product) => product.id),
+      productIds,
       productCount: products.length,
+      gridLayoutType: "uniform_5x3",
+      grid_layout: basketGridLayout,
     },
   }))
 

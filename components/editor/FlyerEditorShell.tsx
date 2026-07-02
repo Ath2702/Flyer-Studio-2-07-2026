@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { CanvasPreview } from "@/components/editor/CanvasPreview"
+import { HeroImageUrlProvider } from "@/components/editor/controls/HeroImagePickerContext"
 import { HeroPaletteAutoSync } from "@/components/editor/HeroPaletteAutoSync"
 import { LeftSidebar } from "@/components/editor/LeftSidebar"
 import { QuickPaletteBar } from "@/components/editor/QuickPaletteBar"
@@ -223,7 +224,7 @@ function normalizeZones(flyerId: string, ignoreLocalStorage = false): { title: s
   const selectedTemplateHeroUrl = readCachedSupabaseTemplateHeroUrl(flyer.template_slug) ?? template?.defaultZones.hero.backgroundImage ?? flyer.header_image_url
   const inventoryProducts = getInventoryProducts(sampleProducts)
   const baseZones = cloneZones(flyer.zones ?? template?.defaultZones ?? getTemplateBySlug("weekend-big-deals")!.defaultZones)
-  const productStates = readStoredProductStates(flyerId, flyer.product_states)
+  const productStates = ignoreLocalStorage ? flyer.product_states : readStoredProductStates(flyerId, flyer.product_states)
   const productIds = productStates.map((state) => state.productId)
   const zones = reconcileTemplateHeroImage(withBilingualDefaults({
     ...baseZones,
@@ -293,6 +294,9 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
   const setProducts = useEditorStore((state) => state.setProducts)
   const setProductStates = useEditorStore((state) => state.setProductStates)
   const updateZones = useEditorStore((state) => state.updateZones)
+  // Exposed to <ColorField> via <HeroImageUrlProvider> so the "pick from hero"
+  // button can sample colors from whatever hero image is currently on the flyer.
+  const heroImageUrlForPicker = useEditorStore((state) => state.zones?.hero?.backgroundImage ?? null)
   const { access } = useAccountAccess()
 
   useEffect(() => {
@@ -460,6 +464,7 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
   }
 
   return (
+    <HeroImageUrlProvider url={heroImageUrlForPicker}>
     <div data-testid="studio-shell" className="relative flex h-[calc(100dvh-64px)] min-h-0 flex-col bg-muted/40 md:h-dvh">
       <HeroPaletteAutoSync flyerId={flyerId} />
       <TopEditorBar title={title} onTitleChange={setTitle} />
@@ -519,5 +524,6 @@ export function FlyerEditorShell({ flyerId }: { flyerId: string }) {
         </div>
       ) : null}
     </div>
+    </HeroImageUrlProvider>
   )
 }

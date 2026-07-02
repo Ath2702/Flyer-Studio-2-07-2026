@@ -64,9 +64,9 @@ const MRP_BADGE_TEXT = "#111827"
 const MODERN_CHEVRON_PRICE_BG = "#2563EB"
 const MODERN_CHEVRON_MRP_BG = "#F12A1D"
 // The modern chevron badge reads a touch small vs. reference flyers, so scale it
-// up slightly and pull it flush into the top-left corner.
+// up slightly while keeping it anchored inside the top-left corner.
 const MODERN_CHEVRON_SIZE = 1.15
-const MODERN_CHEVRON_CORNER_NUDGE = 4 // px
+const MODERN_CHEVRON_CORNER_NUDGE = 0 // px
 const SAVE_BADGE_DEFAULT = "#15803D"
 const PERCENT_BADGE_DEFAULT = "#4B1D83"
 
@@ -76,11 +76,11 @@ const PERCENT_BADGE_DEFAULT = "#4B1D83"
 // Price stack sits on the top-left of the image area (the SAVE/percent badge lives in the
 // opposite top-right corner, so the two never collide).
 const PRICE_STACK_TOP_BY_VARIANT: Record<ProductCardSize, number> = {
-  small: 42,
-  medium: 48,
-  large: 54,
-  wide: 50,
-  tall: 52,
+  small: 4,
+  medium: 4,
+  large: 4,
+  wide: 4,
+  tall: 4,
 }
 
 // Per-size multipliers for price / name / MRP / offer badge in mixed layouts.
@@ -198,7 +198,7 @@ function ProductCardComponent({
   const priceBlockStyle = !pricePosition
     ? isModernChevron
       ? ({ left: 0, top: 0 } as const)
-      : ({ left: 8, top: priceStackTop } as const)
+      : ({ left: 4, top: priceStackTop } as const)
     : ({
         left: `${pricePosition.x}%`,
         top: `${pricePosition.y}%`,
@@ -256,13 +256,17 @@ function ProductCardComponent({
       const chevronPaddingRight = tightChevron ? 16 : 18
       const priceMinWidth = tightChevron ? 48 : 76
       const priceContent = hasSalePrice ? formatInr(sale_price) : "₹—"
+      const chevronOffset =
+        MODERN_CHEVRON_CORNER_NUDGE === 0
+          ? "translate(0px, 0px)"
+          : `translate(-${MODERN_CHEVRON_CORNER_NUDGE}px, -${MODERN_CHEVRON_CORNER_NUDGE}px)`
 
       return (
         <div
           data-testid="price-strip"
           data-price-style="modern_chevron"
           className="inline-flex flex-row items-stretch leading-none"
-          style={{ transform: `translate(-${MODERN_CHEVRON_CORNER_NUDGE}px, -${MODERN_CHEVRON_CORNER_NUDGE}px) scale(${priceScale * MODERN_CHEVRON_SIZE})`, transformOrigin: "left top" }}
+          style={{ transform: `${chevronOffset} scale(${priceScale * MODERN_CHEVRON_SIZE})`, transformOrigin: "left top" }}
         >
           {hasMrp ? (
             <div
@@ -349,15 +353,15 @@ function ProductCardComponent({
         <div
           data-testid="offer-badge"
           data-offer-badge="bogo"
-          className="absolute right-2 top-2 z-30 flex max-w-[60%] flex-col items-center justify-center rounded-[14px] border-2 border-white px-2 py-1 text-center font-black uppercase leading-[0.95] text-white"
+          className="absolute right-2 top-2 z-30 flex h-[18px] flex-row items-center justify-center whitespace-nowrap rounded-full border-2 border-white px-1.5 py-0.5 text-center text-[7px] font-black uppercase leading-none text-white"
           style={{
             background: offerBadgeBg,
+            maxWidth: "calc(100% - 8px)",
             boxShadow: "0 2px 6px rgba(0,0,0,0.28)",
             ...offerBadgePositionStyle(6),
           }}
         >
-          <span className="text-[9px] tracking-tight">BUY 1 GET 1</span>
-          <span className="text-[8px] tracking-tight">FREE</span>
+          <span className="tracking-tight">BUY 1 GET 1 FREE</span>
         </div>
       )
     }

@@ -124,6 +124,13 @@ async function handleExtract(body: ExtractBody) {
 
   let wrapper: PaletteWrapper = buildPaletteFromPixels(pixels, { bits, variant, width, height, imageHash, footerSource })
 
+  // COST INVARIANT — do not break: the deterministic engine above is the ONLY
+  // palette path for end users. The optional Gemini review below runs ONLY when a
+  // caller explicitly opts in with geminiReview:true, which is reserved for the
+  // admin template-onboarding tool (adding/importing a template + its hero). The
+  // user-facing callers (HeroPaletteAutoSync, ColorEditor, ImageEditor) never send
+  // it, so a user opening a template — or swapping in their own hero — costs ₹0 of
+  // Gemini. Never wire geminiReview:true into a user-triggered request.
   if (body.geminiReview === true) {
     // Lazy import so the deterministic path (and the build) never depends on it.
     const { reviewPaletteWithGemini } = await import("@/lib/palette/gemini-review")

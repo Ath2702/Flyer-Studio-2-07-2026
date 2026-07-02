@@ -8,6 +8,13 @@ import { contrastRatio, darken, ensureContrast, lighten, normalizeHex } from "./
 
 export type PaletteSource = "hero-auto" | "manual" | "fallback" | "auto_v1" | "auto_v1_gemini" | "template_default"
 
+// Bump when the deterministic engine's role math changes in a way that should
+// invalidate previously auto-extracted palettes. v2 = grid sourced from the hero's
+// true background field (top/side edges) instead of the product-contaminated bottom
+// band. A hero-auto wrapper stamped with an older/absent version is treated as stale
+// and recomputed (free, deterministic) the next time its flyer opens.
+export const PALETTE_ENGINE_VERSION = 2
+
 export interface FlyerPaletteCustom {
   heroDominant: string
   heroBackground: string
@@ -32,6 +39,7 @@ export interface PaletteWrapper {
   palette_source: PaletteSource
   palette_last_generated: string
   palette_image_hash?: string
+  palette_engine_version?: number
   palette_custom: FlyerPaletteCustom
   extracted_colors: string[]
   palette: TemplateStyle
@@ -57,6 +65,7 @@ export interface BuildWrapperInput {
   source?: PaletteSource
   generatedAt?: string
   imageHash?: string
+  engineVersion?: number
 }
 
 export function buildPaletteWrapper(input: BuildWrapperInput): PaletteWrapper {
@@ -69,6 +78,7 @@ export function buildPaletteWrapper(input: BuildWrapperInput): PaletteWrapper {
     palette_source: input.source ?? "hero-auto",
     palette_last_generated: input.generatedAt ?? new Date().toISOString(),
     ...(input.imageHash ? { palette_image_hash: input.imageHash } : {}),
+    ...(input.engineVersion !== undefined ? { palette_engine_version: input.engineVersion } : {}),
     palette_custom,
     extracted_colors: (input.extracted_colors ?? []).map(normalizeHex),
     palette: {

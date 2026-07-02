@@ -59,6 +59,29 @@ describe("buildPaletteFromPixels", () => {
     expect(contrastRatio(custom.dateBadgeText, custom.dateBadgeBackground)).toBeGreaterThanOrEqual(4.5)
   })
 
+  it("grid blends with a blue hero field even when green product packs sit low (the reported bug)", () => {
+    // Mimics the "Essential Pick" hero: a blue background field with green product
+    // packs occupying the lower-centre. The grid MUST follow the blue field, not the
+    // green packs and not a white/grey default.
+    const width = 24
+    const height = 24
+    const pixels = imagePixels(width, height, [30, 58, 138]) // blue field (#1E3A8A)
+    // Green product packs low-centre (bottom band + centre — never the top/side edges).
+    paintRect(pixels, width, 6, 14, 12, 9, [22, 163, 74]) // green (#16A34A)
+
+    const wrapper = buildPaletteFromPixels(pixels, { width, height, bits: 8 })
+    const gridHue = hueOf(hexToRgb(wrapper.palette_custom.gridBackground))
+    const gridRgb = hexToRgb(wrapper.palette_custom.gridBackground)
+
+    // Grid is blue (hue ~200-260), NOT green (~90-160), NOT a white/grey wash.
+    expect(gridHue).toBeGreaterThanOrEqual(200)
+    expect(gridHue).toBeLessThanOrEqual(260)
+    expect(gridRgb.b).toBeGreaterThan(gridRgb.g) // blue channel beats green
+    // Not a near-white default (which is the wrong look being reported).
+    const isNearWhite = gridRgb.r > 220 && gridRgb.g > 220 && gridRgb.b > 220
+    expect(isNearWhite).toBe(false)
+  })
+
   it("returns a warm saved palette for brown/gold/orange hero backgrounds", () => {
     const width = 8
     const height = 8

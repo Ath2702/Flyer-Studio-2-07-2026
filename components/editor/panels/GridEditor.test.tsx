@@ -15,6 +15,15 @@ function gridPanelZones() {
   return zones
 }
 
+function previewGeometry(layoutId: string) {
+  return screen.getAllByTestId(new RegExp(`quick-layout-preview-cell-${layoutId}-`)).map((cell) => ({
+    left: cell.style.left,
+    top: cell.style.top,
+    width: cell.style.width,
+    height: cell.style.height,
+  }))
+}
+
 describe("GridEditor quick layouts", () => {
   beforeEach(() => {
     localStorage.clear()
@@ -138,6 +147,27 @@ describe("GridEditor quick layouts", () => {
       expect(preview).toHaveAttribute("aria-hidden", "true")
       expect(screen.getAllByTestId(new RegExp(`quick-layout-preview-cell-${layout.id}-`))).toHaveLength(15)
     }
+  })
+
+  it("keeps low-count Checkerboard and Railroad previews visually distinct without changing applied layout logic", () => {
+    const zones = gridPanelZones()
+    zones.productGrid.productIds = sampleProducts.slice(0, 6).map((product) => product.id)
+    zones.productGrid.productCount = 6
+    zones.productGrid.grid_layout = getQuickGridLayout("uniform-grid", 6)
+    useEditorStore.getState().init("grid-editor-low-count-preview-test", zones)
+    useEditorStore.getState().setProducts(sampleProducts)
+
+    render(<GridEditor />)
+
+    const uniformPreview = previewGeometry("uniform-grid")
+    expect(previewGeometry("checkerboard")).not.toEqual(uniformPreview)
+    expect(previewGeometry("railroad")).not.toEqual(uniformPreview)
+
+    fireEvent.click(screen.getByTestId("quick-layout-tile-railroad"))
+    const appliedLayout = useEditorStore.getState().zones?.productGrid.grid_layout
+    const productionLayout = getQuickGridLayout("railroad", 6)
+    expect(appliedLayout?.layout_id).toBe("railroad")
+    expect(appliedLayout?.cells).toEqual(productionLayout.cells)
   })
 
   it("is layout-only: keeps card spacing/radius/size + image scale but renders no color controls", () => {

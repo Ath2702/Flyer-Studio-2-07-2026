@@ -7,7 +7,7 @@ import {
   shouldRegenerateHeroPalette,
 } from "@/lib/flyer/palette-extraction"
 import { hexToRgb, hueOf } from "@/lib/palette/contrast"
-import { buildPaletteWrapper } from "@/lib/palette/wrapper"
+import { buildPaletteWrapper, PALETTE_ENGINE_VERSION } from "@/lib/palette/wrapper"
 import { DEFAULT_RETAIL_PALETTE } from "@/lib/template-palette"
 import { sampleTemplates } from "@/lib/sample-templates"
 import type { FlyerZones } from "@/lib/types"
@@ -99,8 +99,37 @@ describe("shouldRegenerateHeroPalette", () => {
       source: "hero-auto",
       confidence_score: 0.9,
       imageHash: "hero-url:https://example.test/hero.png",
+      engineVersion: PALETTE_ENGINE_VERSION,
     })
     expect(shouldRegenerateHeroPalette(zones)).toBe(false)
+  })
+
+  it("regenerates a hero-extracted wrapper stamped by an older engine version", () => {
+    const zones = freshTemplateZones()
+    zones.style_json = buildPaletteWrapper({
+      palette: DEFAULT_RETAIL_PALETTE,
+      source: "hero-auto",
+      confidence_score: 0.9,
+      imageHash: "hero-url:https://example.test/hero.png",
+      engineVersion: PALETTE_ENGINE_VERSION - 1,
+    })
+
+    expect(shouldRegenerateHeroPalette(zones)).toBe(true)
+    expect(describeRegenerateDecision(zones).reason).toMatch(/older engine/i)
+  })
+
+  it("regenerates a hero-extracted wrapper with no engine version stamp (pre-v2 palette)", () => {
+    const zones = freshTemplateZones()
+    zones.style_json = buildPaletteWrapper({
+      palette: DEFAULT_RETAIL_PALETTE,
+      source: "hero-auto",
+      confidence_score: 0.9,
+      imageHash: "hero-url:https://example.test/hero.png",
+      // no engineVersion → treated as pre-v2 → stale
+    })
+
+    expect(shouldRegenerateHeroPalette(zones)).toBe(true)
+    expect(describeRegenerateDecision(zones).reason).toMatch(/older engine/i)
   })
 
   it("regenerates a hero-extracted wrapper when confidence is low", () => {
@@ -110,6 +139,7 @@ describe("shouldRegenerateHeroPalette", () => {
       source: "hero-auto",
       confidence_score: 0.4,
       imageHash: "hero-url:https://example.test/hero.png",
+      engineVersion: PALETTE_ENGINE_VERSION,
     })
 
     expect(shouldRegenerateHeroPalette(zones)).toBe(true)
@@ -123,6 +153,7 @@ describe("shouldRegenerateHeroPalette", () => {
       source: "hero-auto",
       confidence_score: 0.9,
       imageHash: "hero-url:https://example.test/old-hero.png",
+      engineVersion: PALETTE_ENGINE_VERSION,
     })
 
     expect(shouldRegenerateHeroPalette(zones)).toBe(true)

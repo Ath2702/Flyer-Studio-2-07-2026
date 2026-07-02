@@ -1,27 +1,86 @@
 ﻿"use client"
 
 import { useEffect, useMemo, useState } from "react"
-import Image from "next/image"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useEditorStore } from "@/lib/editor-store"
-import { getCustomerCardImageCandidates, getTemplates } from "@/lib/sample-templates"
+import { getCustomerCardImageCandidates, getTemplates, readCachedSupabaseTemplateHeroUrl } from "@/lib/sample-templates"
 import { fetchSupabaseTemplates } from "@/lib/supabase-templates"
+import { localThumbnailPath, templateBlurDataUrl } from "@/lib/template-thumbs"
 import type { Lang, TemplateDefinition } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 const categories = ["all", "festival", "weekend", "combo", "match", "monsoon", "school"] as const
 const TEMPLATE_BATCH_SIZE = 8
+const TEMPLATE_HERO_PRELOAD_TIMEOUT_MS = 1800
 const previewLanguages: ReadonlyArray<{ value: Lang; label: string }> = [
   { value: "en", label: "English" },
   { value: "hi", label: "हिन्दी" },
   { value: "mr", label: "मराठी" },
 ]
 
+const heroPreloadCache = new Map<string, Promise<void>>()
+
+function uniqueStrings(values: Array<string | null | undefined>) {
+  return values.filter((value, index, all): value is string => Boolean(value) && all.indexOf(value) === index)
+}
+
+function preloadImage(src: string, timeoutMs = TEMPLATE_HERO_PRELOAD_TIMEOUT_MS) {
+  if (typeof window === "undefined" || !src) return Promise.resolve()
+  if (process.env.NODE_ENV === "test") return Promise.resolve()
+  const cached = heroPreloadCache.get(src)
+  if (cached) return cached
+
+  const promise = new Promise<void>((resolve) => {
+    const image = new window.Image()
+    let settled = false
+    const done = () => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timeout)
+      resolve()
+    }
+    const timeout = window.setTimeout(done, timeoutMs)
+    image.decoding = "async"
+    image.onload = done
+    image.onerror = done
+    image.src = src
+    if (image.complete) done()
+  })
+
+  heroPreloadCache.set(src, promise)
+  return promise
+}
+
+function templateHeroPreloadSrc(template: TemplateDefinition) {
+  return (
+    readCachedSupabaseTemplateHeroUrl(template.slug) ??
+    template.defaultZones.hero.backgroundImage ??
+    template.hero_image_url ??
+    template.preview_image_url ??
+    null
+  )
+}
+
+function preloadTemplateHero(template: TemplateDefinition) {
+  const src = templateHeroPreloadSrc(template)
+  return src ? preloadImage(src) : Promise.resolve()
+}
+
 function TemplatePanelPreview({ template }: { template: TemplateDefinition }) {
-  const candidates = useMemo(() => getCustomerCardImageCandidates(template), [template])
+  const thumbnailUrl = useMemo(() => localThumbnailPath(template.slug, template.language), [template.slug, template.language])
+  const blurDataURL = useMemo(() => templateBlurDataUrl(template.slug, template.language), [template.slug, template.language])
+  const candidates = useMemo(
+    () => {
+      const cardImages = getCustomerCardImageCandidates(template)
+      return template.is_supabase
+        ? uniqueStrings([...cardImages, thumbnailUrl])
+        : uniqueStrings([thumbnailUrl, ...cardImages])
+    },
+    [template, thumbnailUrl]
+  )
   const [srcIndex, setSrcIndex] = useState(0)
   const [failed, setFailed] = useState(false)
   const currentSrc = candidates[srcIndex]
@@ -43,14 +102,14 @@ function TemplatePanelPreview({ template }: { template: TemplateDefinition }) {
   return (
     <div data-testid="editor-template-preview" className="relative aspect-[4/3] w-28 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
       {!failed && currentSrc ? (
-        <Image
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
           src={currentSrc}
           alt={`${template.name} preview`}
-          fill
-          sizes="112px"
           loading="lazy"
           decoding="async"
-          className="object-cover"
+          className="h-full w-full object-cover"
+          style={blurDataURL && currentSrc === thumbnailUrl ? { backgroundImage: `url(${blurDataURL})`, backgroundSize: "cover" } : undefined}
           onError={handleError}
         />
       ) : (
@@ -70,6 +129,7 @@ export function TemplatePicker() {
   const updateZones = useEditorStore((state) => state.updateZones)
   const [previewLanguage, setPreviewLanguage] = useState<Lang>(zones?.language ?? "en")
   const [visibleCount, setVisibleCount] = useState(TEMPLATE_BATCH_SIZE)
+  const [applyingSlug, setApplyingSlug] = useState<string | null>(null)
   // Re-read localStorage-backed Supabase rows whenever the live fetch/version event lands.
   void templatesVersion
   const templates = getTemplates({
@@ -126,6 +186,27 @@ export function TemplatePicker() {
   const hasMoreTemplates = visibleTemplates.length < filtered.length
   const reachedEnd = filtered.length > 0 && !hasMoreTemplates
 
+  async function applyTemplate(template: TemplateDefinition) {
+    if (applyingSlug) return
+    setApplyingSlug(template.slug)
+    try {
+      await preloadTemplateHero(template)
+      updateZones((oldZones) => ({
+        ...template.defaultZones,
+        language: previewLanguage === "mr" ? "mr" : oldZones.language,
+        copyOverrides: oldZones.copyOverrides,
+        templateSlug: template.slug,
+        productGrid: {
+          ...template.defaultZones.productGrid,
+          productIds: oldZones.productGrid.productIds,
+          productCount: oldZones.productGrid.productIds.length || template.defaultZones.productGrid.productCount,
+        },
+      }))
+    } finally {
+      setApplyingSlug(null)
+    }
+  }
+
   return (
     <div data-editor-panel="templates" data-testid="panel-templates" className="grid gap-6 p-5">
       <header>
@@ -164,8 +245,15 @@ export function TemplatePicker() {
       <div className="grid gap-3">
         {visibleTemplates.map((template) => {
           const current = zones?.templateSlug === template.slug
+          const applying = applyingSlug === template.slug
           return (
-            <div key={template.slug} data-testid="template-card" data-template-slug={template.slug} className={cn("grid gap-3 rounded-lg p-3", current && "ring-2 ring-primary")}>
+            <div
+              key={template.slug}
+              data-testid="template-card"
+              data-template-slug={template.slug}
+              className={cn("grid gap-3 rounded-lg p-3", current && "ring-2 ring-primary")}
+              onPointerEnter={() => void preloadTemplateHero(template)}
+            >
               <div className="flex items-start gap-3">
                 <TemplatePanelPreview template={template} />
                 <div className="min-w-0 flex-1">
@@ -187,21 +275,11 @@ export function TemplatePicker() {
                 type="button"
                 variant={current ? "secondary" : "ghost"}
                 className={cn("w-full rounded-lg font-bold transition-all", current ? "bg-emerald-500/20 text-emerald-700 shadow-[inset_0_1px_0_rgba(16,185,129,0.1)] hover:bg-emerald-500/30 dark:text-emerald-400" : "bg-zinc-100 text-zinc-600 hover:bg-red-100 hover:text-red-600 dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:bg-red-500/10 dark:hover:text-red-400")}
-                onClick={() =>
-                  updateZones((oldZones) => ({
-                    ...template.defaultZones,
-                    language: previewLanguage === "mr" ? "mr" : oldZones.language,
-                    copyOverrides: oldZones.copyOverrides,
-                    templateSlug: template.slug,
-                    productGrid: {
-                      ...template.defaultZones.productGrid,
-                      productIds: oldZones.productGrid.productIds,
-                      productCount: oldZones.productGrid.productIds.length || template.defaultZones.productGrid.productCount,
-                    },
-                  }))
-                }
+                disabled={Boolean(applyingSlug) || current}
+                onFocus={() => void preloadTemplateHero(template)}
+                onClick={() => void applyTemplate(template)}
               >
-                {current ? "Applied" : "Apply"}
+                {applying ? "Applying..." : current ? "Applied" : "Apply"}
               </Button>
             </div>
           )

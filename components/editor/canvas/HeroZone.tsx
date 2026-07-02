@@ -13,7 +13,7 @@ import { resolveFlyerSurfacePalette } from "@/lib/flyer/palette-resolver"
 import { normalizeDateContainerSettings } from "@/lib/hero-date"
 import { resolveCopy, useLang } from "@/lib/i18n"
 import { BROKEN_TEMPLATE_IMAGE_URLS_KEY, getTemplateBySlug, readCachedSupabaseTemplateHeroUrl } from "@/lib/sample-templates"
-import { localHeroPath, resolveHeroFallbackUrl } from "@/lib/template-assets"
+import { localHeroPath, resolveEditorHeroUrl, resolveHeroFallbackUrl } from "@/lib/template-assets"
 import { cn } from "@/lib/utils"
 import type { FlyerZones } from "@/lib/types"
 
@@ -259,10 +259,11 @@ export function HeroZone() {
       {heroSrc ? (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img
-          src={heroSrc}
+          src={resolveEditorHeroUrl(heroSrc) ?? heroSrc}
           alt=""
           data-testid="hero-image"
           data-export-inline="true"
+          data-export-src={heroSrc}
           data-hero-fit-mode={heroFit}
           className="absolute inset-0 h-full w-full"
           style={{

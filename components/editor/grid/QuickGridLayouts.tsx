@@ -4,7 +4,8 @@ import { LayoutGrid } from "lucide-react"
 import { useMemo } from "react"
 
 import { QuickLayoutTile } from "@/components/editor/grid/QuickLayoutTile"
-import { QUICK_GRID_LAYOUTS, getQuickGridLayout, type QuickGridLayoutId } from "@/lib/grid-layouts"
+import { getQuickGridLayoutPreviewCells } from "@/components/editor/grid/quick-layout-preview-cells"
+import { QUICK_GRID_LAYOUTS, type QuickGridLayoutId } from "@/lib/grid-layouts"
 
 interface QuickGridLayoutsProps {
   activeLayoutId?: QuickGridLayoutId
@@ -15,7 +16,7 @@ interface QuickGridLayoutsProps {
 export function QuickGridLayouts({ activeLayoutId, productCount = 15, onApply }: QuickGridLayoutsProps) {
   const previewSlotCount = Math.max(1, Math.min(15, Math.floor(Number.isFinite(productCount) ? productCount : 15)))
   const previews = useMemo(
-    () => new Map(QUICK_GRID_LAYOUTS.map((layout) => [layout.id, getQuickGridLayout(layout.id, previewSlotCount).cells])),
+    () => new Map(QUICK_GRID_LAYOUTS.map((layout) => [layout.id, getQuickGridLayoutPreviewCells(layout.id, previewSlotCount)])),
     [previewSlotCount]
   )
 

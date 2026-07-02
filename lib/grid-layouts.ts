@@ -452,7 +452,9 @@ function adaptiveFooterFeature(slotCount: number) {
 function adaptiveMagazineZigzag(slotCount: number) {
   if (slotCount <= 2) return makeBalancedUniformCells(slotCount)
   const rest = slotCount - 2
-  const cols = Math.max(5, Math.min(7, Math.ceil((rest + 4) / 3)))
+  // Use wider late-count zigzags so the bottom-left strip does not wrap into
+  // tiny unreadable product cards before the 15-product hand-tuned layout.
+  const cols = rest >= 10 ? 7 : rest >= 9 ? 6 : 5
   const cellW = 1 / cols
   const cells: GridLayoutCell[] = []
   // Hero 1: top-left, 2 cols × 2 rows
@@ -489,6 +491,32 @@ function adaptiveMagazineZigzag(slotCount: number) {
 // Adaptive "checkerboard": 3 wide cells stepped diagonally + uniform fill cells.
 function adaptiveCheckerboard(slotCount: number) {
   if (slotCount <= 3) return makeBalancedUniformCells(slotCount)
+  if (Number.isInteger(slotCount)) {
+    const rowH = 1 / 3
+    const base = Math.floor(slotCount / 3)
+    const extra = slotCount % 3
+    const rowCounts = [0, 1, 2].map((row) => base + (row < extra ? 1 : 0))
+    const cells: GridLayoutCell[] = []
+
+    let slot = 0
+    for (let row = 0; row < 3; row += 1) {
+      const count = rowCounts[row]
+      if (count <= 0) continue
+
+      const featureIndex = row === 0 ? 0 : row === 1 ? Math.floor(count / 2) : count - 1
+      const totalUnits = count + (count > 1 ? 1 : 0)
+      let x = 0
+      for (let index = 0; index < count; index += 1) {
+        const units = count > 1 && index === featureIndex ? 2 : 1
+        const w = units / totalUnits
+        cells.push(makeCell(slot, x, row * rowH, w, rowH))
+        x += w
+        slot += 1
+      }
+    }
+
+    return { columns: Math.max(...rowCounts) + 1, rows: 3, cells }
+  }
   // Keep the 3-feature step: features at (0,0), (mid,1), (right,2) each spanning 2 cols.
   const rest = slotCount - 3
   const cols = Math.max(6, Math.min(8, Math.ceil((rest + 2) / 3) + 2))
@@ -545,13 +573,13 @@ function adaptiveRailroad(slotCount: number) {
   cells.push(makeCell(1, 1 - edgeW, 0, edgeW, 1))
   // Middle: 3 horizontal bands
   const innerCols = cols - 2
-  const rowsCount = Math.min(3, Math.max(1, Math.ceil(rest / innerCols)))
+  const rowsCount = Math.max(1, Math.ceil(rest / innerCols))
   const rowH = 1 / rowsCount
   let slot = 2
   for (let r = 0; r < rowsCount && slot < slotCount; r += 1) {
     const remaining = slotCount - slot
     const rowCells = Math.min(innerCols, remaining)
-    cells.push(...packGridIntoRegion(slot, rowCells, { x: edgeW, y: r * rowH, w: innerW, h: rowH }, innerCols))
+    cells.push(...packGridIntoRegion(slot, rowCells, { x: edgeW, y: r * rowH, w: innerW, h: rowH }, rowCells))
     slot += rowCells
   }
   return { columns: cols, rows: rowsCount, cells }
@@ -610,7 +638,11 @@ function packedLayoutFor(layoutId: QuickGridLayoutId, slotCount: number): { colu
       result = adaptiveMagazineZigzag(slotCount)
       break
     case "checkerboard":
+      result = adaptiveCheckerboard(slotCount)
+      break
     case "railroad":
+      result = adaptiveRailroad(slotCount)
+      break
     default:
       result = makeBalancedUniformCells(slotCount)
   }

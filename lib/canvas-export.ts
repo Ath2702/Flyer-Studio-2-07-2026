@@ -125,7 +125,11 @@ async function inlineExportImagesForCapture(node: HTMLElement): Promise<InlinedE
 
   const inlinedImages: InlinedExportImage[] = []
   for (const image of images) {
-    const sourceUrl = image.currentSrc || image.src || image.getAttribute("src") || ""
+    // Prefer data-export-src: the editor may display a smaller/resized image for
+    // speed (e.g. the hero), but export must use the full-resolution original for
+    // print quality. Falls back to the displayed src for images without it.
+    const sourceUrl =
+      image.getAttribute("data-export-src") || image.currentSrc || image.src || image.getAttribute("src") || ""
     const fetchUrl = exportInlineFetchUrl(sourceUrl)
     if (!fetchUrl) continue
 

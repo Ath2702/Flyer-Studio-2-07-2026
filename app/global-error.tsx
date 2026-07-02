@@ -7,6 +7,8 @@ export default function GlobalError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  void error
+
   return (
     <html lang="en">
       <body style={{ fontFamily: "system-ui, sans-serif", padding: "2rem", display: "grid", placeItems: "center", minHeight: "100vh", margin: 0, background: "#fafafa" }}>

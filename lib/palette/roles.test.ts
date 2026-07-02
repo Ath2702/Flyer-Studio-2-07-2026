@@ -49,6 +49,21 @@ describe("grid blends with the hero bottom", () => {
     const result = selectPaletteRoles(swatches)
     expect(result.report.roles.grid_bg.reason).toContain("dominant")
   })
+
+  it("prefers the hero background field over the bottom band and keeps its hue (blend)", () => {
+    // Purple hero field; a green product colour is also present. The grid must
+    // follow the purple background (blend), never the green product / bottom band.
+    const swatches = [swatch("#3A1E86", 0.4), swatch("#16A34A", 0.35), swatch("#FFFFFF", 0.25)]
+    const result = selectPaletteRoles(swatches, { backgroundColor: "#3A1E86", bottomColor: "#16A34A" })
+    expect(result.report.roles.grid_bg.reason).toContain("hero background")
+    const rgb = hexToRgb(result.palette.grid_bg)
+    expect(rgb.b).toBeGreaterThan(rgb.g) // blue/purple dominant, not green
+    const gridHueDelta = (() => {
+      const d = Math.abs(hueOfHex(result.palette.grid_bg) - hueOfHex("#3A1E86")) % 360
+      return d > 180 ? 360 - d : d
+    })()
+    expect(gridHueDelta).toBeLessThan(25) // stays on the background hue (blends)
+  })
 })
 
 describe("footer source modes", () => {

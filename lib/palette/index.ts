@@ -3,9 +3,9 @@
 // (palette_source / extracted_colors / palette / confidence_score / warnings).
 
 import type { TemplateStyle } from "@/lib/types"
-import { extractHeroBottomColor, extractSwatches, type ExtractOptions } from "./extract"
+import { extractHeroBackgroundColor, extractHeroBottomColor, extractSwatches, type ExtractOptions } from "./extract"
 import { mapSwatchesToPalette, type RoleOptions } from "./roles"
-import { buildPaletteWrapper, type PaletteWrapper } from "./wrapper"
+import { buildPaletteWrapper, PALETTE_ENGINE_VERSION, type PaletteWrapper } from "./wrapper"
 import { contrastRatio, ensureContrast } from "./contrast"
 
 export * from "./contrast"
@@ -21,9 +21,11 @@ export interface BuildPaletteOptions extends ExtractOptions, RoleOptions {
 
 export function buildPaletteFromPixels(pixels: ArrayLike<number>, options: BuildPaletteOptions = {}): PaletteWrapper {
   const swatches = extractSwatches(pixels, options)
-  // Sample the hero's bottom band so the grid surface can blend into it.
+  // Sample the hero's true flat background (top + side edges) so the grid blends
+  // into the hero field; fall back to the bottom band for legacy behaviour.
+  const backgroundColor = options.backgroundColor ?? extractHeroBackgroundColor(pixels, options) ?? undefined
   const bottomColor = options.bottomColor ?? extractHeroBottomColor(pixels, options) ?? undefined
-  const { palette, warnings, confidence_score } = mapSwatchesToPalette(swatches, { ...options, bottomColor })
+  const { palette, warnings, confidence_score } = mapSwatchesToPalette(swatches, { ...options, backgroundColor, bottomColor })
   return buildPaletteWrapper({
     palette,
     extracted_colors: swatches.map((s) => s.hex),
@@ -32,6 +34,7 @@ export function buildPaletteFromPixels(pixels: ArrayLike<number>, options: Build
     source: options.source ?? "hero-auto",
     generatedAt: options.generatedAt,
     imageHash: options.imageHash,
+    engineVersion: PALETTE_ENGINE_VERSION,
   })
 }
 

@@ -38,6 +38,12 @@ export interface RoleOptions {
   // Average colour of the hero's bottom band. When present the grid surface is a
   // lightened tint of it so the grid blends/dissolves into the bottom of the hero.
   bottomColor?: string
+  // The hero's true flat BACKGROUND colour (from the top band + side margins, via
+  // the dominant bucket — see extractHeroBackgroundColor). When present it is the
+  // preferred grid source so the grid reads as the same field as the hero and the
+  // white cards sit on a continuation of the background (the "blend" the manual
+  // eyedropper pick achieves). Takes priority over bottomColor for the grid.
+  backgroundColor?: string
   // Which hero colour drives the footer surface:
   //   "dominant"  → the main hero colour (default; e.g. a blue hero → blue footer)
   //   "secondary" → the secondary/support hero colour (e.g. a gold "dealer" footer)
@@ -195,6 +201,21 @@ function heroGridSurface(hex: string): string {
   return darken(hex, HERO_GRID_DARKEN_AMOUNT)
 }
 
+// Grid surface derived from the hero's TRUE flat background. Unlike heroGridSurface
+// (which darkens the dominant hue), this keeps the background colour essentially
+// as-is so the grid blends into the hero — only nudging lightness when the field
+// is so light that white cards/price badges would disappear on it. This matches
+// what the manual eyedropper pick produced (grid ≈ hero background = seamless).
+function heroBackgroundGridSurface(hex: string): string {
+  const lum = relativeLuminanceHex(hex)
+  // Very light field (near-white hero) → gentle darken so white cards still read.
+  if (lum > 0.6) return darken(hex, 0.3)
+  // Already a medium/dark saturated field (purple, navy, maroon) → keep it; this
+  // is the seamless-blend case. A hair of darkening steadies card contrast.
+  if (lum > 0.2) return darken(hex, 0.08)
+  return hex
+}
+
 // A lightened tint of the hero's bottom band — keeps the hero hue so the grid
 // reads as a continuation of the image, but lifted toward white so white product
 // cards, price badges and text stay legible on it (the "safe blend").
@@ -304,16 +325,33 @@ export function selectPaletteRoles(swatches: Swatch[], options: RoleOptions = {}
         : "darkened dominant hero colour"
   const footer_text_color = ensureContrast(readableText(footer_bg), footer_bg, 4.5)
 
-  // grid_bg: a lightened tint of the hero's BOTTOM band so the grid blends into
-  // the bottom of the hero. Falls back to a light tint of the dominant hue when no
-  // bottom colour is available (e.g. geometry unknown).
-  const bottomColor = typeof options.bottomColor === "string" && /^#?[0-9a-fA-F]{6}$/.test(options.bottomColor.trim())
-    ? (options.bottomColor.trim().startsWith("#") ? options.bottomColor.trim() : `#${options.bottomColor.trim()}`).toUpperCase()
-    : null
+  // grid_bg source priority:
+  //   1. the hero's TRUE flat background (top+side edges, dominant bucket) — best
+  //      "blend" and what fixes the green-grid-on-purple-hero bug, kept close to
+  //      the actual background colour rather than darkened into a new shade;
+  //   2. else the hero BOTTOM band (legacy blend-into-bottom behaviour);
+  //   3. else a darkened tint of the dominant hue.
+  const normalizeOptionHex = (value: unknown): string | null => {
+    if (typeof value !== "string" || !/^#?[0-9a-fA-F]{6}$/.test(value.trim())) return null
+    const t = value.trim()
+    return (t.startsWith("#") ? t : `#${t}`).toUpperCase()
+  }
+  const backgroundColor = normalizeOptionHex(options.backgroundColor)
+  const bottomColor = normalizeOptionHex(options.bottomColor)
   const defaultGridSource = primary.luminance > 0.8 ? supportHex : primaryHex
-  const gridSource = bottomColor && relativeLuminanceHex(bottomColor) <= 0.8 ? bottomColor : defaultGridSource
-  const grid_bg = heroGridSurface(gridSource)
-  const gridReason = bottomColor && gridSource === bottomColor ? "darkened hero bottom band" : "darkened dominant hero hue"
+
+  let grid_bg: string
+  let gridReason: string
+  if (backgroundColor && relativeLuminanceHex(backgroundColor) <= 0.92) {
+    grid_bg = heroBackgroundGridSurface(backgroundColor)
+    gridReason = "hero background field (blends with hero)"
+  } else if (bottomColor && relativeLuminanceHex(bottomColor) <= 0.8) {
+    grid_bg = heroGridSurface(bottomColor)
+    gridReason = "darkened hero bottom band"
+  } else {
+    grid_bg = heroGridSurface(defaultGridSource)
+    gridReason = "darkened dominant hero hue"
+  }
 
   // grid_border: the dominant colour kept visible on the light grid; falls back to
   // the secondary support colour, then the accent, if contrast is insufficient.

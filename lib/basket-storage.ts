@@ -4,6 +4,7 @@
 import type { BasketSummary, BasketWithItems } from "./baskets"
 
 const RECENT_BASKETS_KEY = "shelfsnap_recent_basket_v1"
+const BASKET_DRAFT_KEY_PREFIXES = ["flayer:basket-draft:new", "flyer:basket-draft:new"] as const
 export const BASKETS_CHANGED_EVENT = "basket-changed"
 
 // Wipe every shelfsnap-owned localStorage key. Called on logout so that signing
@@ -20,6 +21,7 @@ export function clearShelfsnapLocalState() {
       if (
         key.startsWith("shelfsnap_") ||
         key.startsWith("ai_lab_") ||
+        BASKET_DRAFT_KEY_PREFIXES.some((prefix) => key.startsWith(`${prefix}:`)) ||
         key === "supabase_templates_v1" ||
         key === "template_broken_image_urls_v1"
       ) {

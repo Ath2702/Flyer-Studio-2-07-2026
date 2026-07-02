@@ -126,6 +126,23 @@ describe("TemplateCard", () => {
     expect(src).not.toContain("/templates/hero/weekend-big-deals.png")
   })
 
+  it("prefers a Supabase row image over a generated thumbnail for reused local slugs", () => {
+    const previewUrl = "https://proj.supabase.co/storage/v1/object/public/header-images-en/weekend-big-deals.png"
+    const template = {
+      ...sampleTemplates[0],
+      is_supabase: true as const,
+      hero_image_url: previewUrl,
+      preview_image_url: previewUrl,
+    }
+
+    render(createElement(TemplateCard, { template, priority: true }))
+
+    const image = screen.getByRole("img", { name: sampleTemplates[0].name }) as HTMLImageElement
+    const src = decodeURIComponent(image.getAttribute("src") ?? "")
+    expect(src).toContain(previewUrl)
+    expect(src).not.toContain("/templates/thumbs/weekend-big-deals.webp")
+  })
+
   it("falls back from a broken remote preview to the local hero before Pollinations", () => {
     vi.spyOn(console, "info").mockImplementation(() => {})
     const template = {
@@ -197,12 +214,16 @@ describe("TemplateCard", () => {
   })
 
   it("routes to the slug immediately while creating a real flyer row in parallel", async () => {
+    let resolveAccount: (value: { ok: boolean; json: () => Promise<typeof activeAccount> }) => void = () => undefined
+    const accountPromise = new Promise<{ ok: boolean; json: () => Promise<typeof activeAccount> }>((resolve) => {
+      resolveAccount = resolve
+    })
     let resolveCreate: (value: { ok: boolean; json: () => Promise<{ flyerId: string }> }) => void = () => undefined
     const createPromise = new Promise<{ ok: boolean; json: () => Promise<{ flyerId: string }> }>((resolve) => {
       resolveCreate = resolve
     })
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => activeAccount })
+      .mockReturnValueOnce(accountPromise)
       .mockReturnValueOnce(createPromise)
     vi.stubGlobal("fetch", fetchMock)
     render(createElement(TemplateCard, { template: sampleTemplates[0] }))
@@ -213,13 +234,17 @@ describe("TemplateCard", () => {
 
     fireEvent.click(card)
 
+    expect(push).toHaveBeenCalledWith(`/studio/${sampleTemplates[0].slug}`)
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/flyers/create", expect.anything())
+
+    resolveAccount({ ok: true, json: async () => activeAccount })
+
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith("/api/flyers/create", expect.objectContaining({
         method: "POST",
         body: JSON.stringify({ templateSlug: sampleTemplates[0].slug, title: sampleTemplates[0].name }),
       }))
     )
-    expect(push).toHaveBeenCalledWith(`/studio/${sampleTemplates[0].slug}`)
     expect(replace).not.toHaveBeenCalled()
 
     resolveCreate({ ok: true, json: async () => ({ flyerId: "11111111-1111-4111-8111-111111111111" }) })

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { EditProductModal } from "@/components/editor/product/EditProductModal"
@@ -93,20 +93,6 @@ const productGrid = {
   showDiscount: true,
   productIds: [product.id],
 } satisfies FlyerZones["productGrid"]
-
-function mockAnimationFrame() {
-  const callbacks: FrameRequestCallback[] = []
-  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-    callbacks.push(callback)
-    return callbacks.length
-  })
-  vi.stubGlobal("cancelAnimationFrame", vi.fn())
-
-  return () => {
-    const pending = callbacks.splice(0)
-    pending.forEach((callback) => callback(0))
-  }
-}
 
 describe("EditProductModal image flow", () => {
   beforeEach(() => {

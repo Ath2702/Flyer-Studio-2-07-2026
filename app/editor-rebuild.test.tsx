@@ -292,18 +292,46 @@ describe("strategic flyer editor rebuild", () => {
     const { normalizeZones } = __flyerEditorShellTestUtils
     const templateSlug = sampleTemplates[0].slug
     const editedHeadline = "PREVIOUS SESSION EDIT"
+    const staleBasketProductId = "basket-stale-cross-account-product"
     const edited = freshZones()
     edited.hero.headline = editedHeadline
     localStorage.setItem(`shelfsnap_flyer_zones_v1:${templateSlug}`, JSON.stringify(edited))
+    localStorage.setItem(
+      `shelfsnap_flyer_product_states_v1:${templateSlug}`,
+      JSON.stringify([
+        {
+          productId: staleBasketProductId,
+          positionIndex: 0,
+          override: { name: "Previous account basket product" },
+          visibility: {
+            show_price: true,
+            show_mrp_label: true,
+            show_offer_badge: true,
+          },
+          offer_badge: {
+            type: "percentage",
+            size_pct: 0,
+          },
+          pricing_container: {
+            style_override: "default",
+            size_pct: 0,
+          },
+          name_font_size_pct: 0,
+        } satisfies ProductState,
+      ])
+    )
 
     // Fresh open (ignoreLocalStorage) → template default headline, not the edit.
     const fresh = normalizeZones(templateSlug, true)
     expect(fresh.zones.hero.headline).not.toBe(editedHeadline)
     expect(fresh.zones.hero.headline).toBe(sampleTemplates[0].defaultZones.hero.headline)
+    expect(fresh.productStates.map((state) => state.productId)).not.toContain(staleBasketProductId)
+    expect(fresh.zones.productGrid.productIds).not.toContain(staleBasketProductId)
 
     // Resume path (ignoreLocalStorage = false) still honours a stored draft.
     const resumed = normalizeZones(templateSlug, false)
     expect(resumed.zones.hero.headline).toBe(editedHeadline)
+    expect(resumed.productStates.map((state) => state.productId)).toEqual([staleBasketProductId])
   })
 
   it("does not let local draft detection or template refetch block saved flyer-id hydration", () => {

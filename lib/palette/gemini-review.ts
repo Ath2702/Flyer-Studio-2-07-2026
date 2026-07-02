@@ -34,14 +34,30 @@ function withinBounds(original: string, candidate: string): boolean {
 
 function buildPrompt(palette: TemplateStyle, extracted: string[]): string {
   return [
-    "You are a palette CORRECTION tool for Indian retail flyers, not a generator.",
-    "Given a deterministic palette and the hero's extracted colours, you may only",
-    "slightly adjust the listed roles for better harmony/legibility. Keep each",
-    "adjusted colour close to the original (small change only). Return STRICT JSON",
-    `with only these optional keys: ${CORRECTABLE_ROLES.join(", ")}. Each value must`,
-    "be a #RRGGBB hex string. Omit a key to leave it unchanged. No prose.",
-    `Extracted hero colours: ${extracted.join(", ") || "none"}`,
-    `Current palette: ${JSON.stringify(palette)}`,
+    "You are a palette CORRECTION tool for Indian retail supermarket flyers, not a generator.",
+    "You are given a deterministic palette (already close to correct) and the hero image's",
+    "extracted colours. You may only make SMALL adjustments to the listed roles so the flyer",
+    "reads as one cohesive design with the hero. Follow these hard rules:",
+    "",
+    "GRID (grid_bg, grid_border_color): grid_bg MUST be the hero's flat BACKGROUND field",
+    "colour (the large solid area behind the headline), so the product grid blends seamlessly",
+    "into the hero. NEVER set grid_bg to a product/pack colour (e.g. a green detergent pack on",
+    "a purple hero). If the current grid_bg already matches the hero background hue, keep it.",
+    "grid_border_color stays a slightly stronger shade of the same hero-background hue.",
+    "",
+    "FOOTER (footer_bg, footer_accent_color): footer_bg MUST be the SECONDARY dominant brand",
+    "colour (the strong accent/pop such as the brand red or gold), NOT the same hue as the grid",
+    "background. It must be deep enough that light footer text stays legible. footer_accent_color",
+    "is the brightest brand pop that stays readable on the footer.",
+    "",
+    "primary_color and accent_color: keep aligned to the hero's dominant and secondary brand hues.",
+    "",
+    "Keep every adjusted colour CLOSE to the original value (small nudge only — you are correcting,",
+    "not recolouring). Return STRICT JSON with only these optional keys:",
+    `${CORRECTABLE_ROLES.join(", ")}. Each value must be a #RRGGBB hex string. Omit a key to leave`,
+    "it unchanged. No prose, no markdown.",
+    `Extracted hero colours (most to least prominent): ${extracted.join(", ") || "none"}`,
+    `Current deterministic palette: ${JSON.stringify(palette)}`,
   ].join(" ")
 }
 

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { AppShell } from "@/components/app/AppNav"
 import { PageTransition } from "@/components/app/PageTransition"
 import { TrialBanner } from "@/components/app/TrialBanner"
+import { isStoreOnboardingComplete } from "@/lib/onboarding"
 import { resolveAccountAccess, type AccountAccess } from "@/lib/server/account-gate"
 import { getServerSupabase } from "@/lib/supabase/server"
 
@@ -90,6 +91,21 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           action={{ href: "/billing", label: "View billing" }}
         />
       )
+    }
+
+    const { data: storeSetup, error: storeSetupError } = await supabase
+      .from("stores")
+      .select("name, whatsapp_number, phone, country_code, state, terms_accepted_at, privacy_accepted_at, onboarding_completed_at")
+      .eq("owner_id", session.user.id)
+      .maybeSingle()
+
+    if (storeSetupError) {
+      console.error("[AppLayout] onboarding setup lookup failed", storeSetupError)
+      redirect("/onboarding")
+    }
+
+    if (!isStoreOnboardingComplete(storeSetup)) {
+      redirect("/onboarding")
     }
   }
 

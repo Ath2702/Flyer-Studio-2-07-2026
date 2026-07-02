@@ -61,19 +61,24 @@ describe("resolveAccountAccess", () => {
     vi.useRealTimers()
   })
 
-  it("blocks pending approval accounts", async () => {
-    const { client } = supabaseFor(store({ account_status: "pending_approval" }))
+  it("treats pending approval accounts as normal self-serve trial accounts", async () => {
+    const { client } = supabaseFor(store({
+      account_status: "pending_approval",
+      trial_started_at: "2026-06-28T00:00:00.000Z",
+      trial_expires_at: "2026-07-01T00:00:00.000Z",
+      trial_credits_used: 1,
+    }))
 
     const access = await resolveAccountAccess(client as never, "user-1")
 
     expect(access).toMatchObject({
-      status: "pending_approval",
-      canUseEditor: false,
-      canExport: false,
-      canDownload: false,
-      canPreview: false,
-      trialCreditsRemaining: 0,
-      trialDaysRemaining: 0,
+      status: "trial",
+      canUseEditor: true,
+      canExport: true,
+      canDownload: true,
+      canPreview: true,
+      trialCreditsRemaining: 2,
+      trialDaysRemaining: 3,
       lockoutCountdownDays: 0,
     })
   })

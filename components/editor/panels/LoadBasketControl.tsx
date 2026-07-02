@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
+import { createBasketGridLayout } from "@/lib/basket-grid-layout"
 import { getRecentBasket, rememberRecentBasket } from "@/lib/basket-storage"
 import { buildQueryCacheKey, cachedQuery } from "@/lib/client/query-cache"
 import type { BasketItem, BasketSummary, BasketWithItems } from "@/lib/baskets"
@@ -90,6 +91,8 @@ export function LoadBasketControl() {
       const localeCatalog = getProductLocaleCatalog()
       const products = items.map((item, index) => basketItemToProduct(item, index, localeCatalog))
       const states = items.map((item, index) => basketItemToState(item, index, products[index].id))
+      const productIds = products.map((product) => product.id)
+      const basketGridLayout = createBasketGridLayout(products.length)
 
       setProducts(products)
       setProductStates(states)
@@ -97,8 +100,10 @@ export function LoadBasketControl() {
         ...zones,
         productGrid: {
           ...zones.productGrid,
-          productIds: products.map((product) => product.id),
+          productIds,
           productCount: products.length,
+          gridLayoutType: "uniform_5x3",
+          grid_layout: basketGridLayout,
         },
       }))
 

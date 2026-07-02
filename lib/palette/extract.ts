@@ -142,6 +142,85 @@ export function extractColors(pixels: ArrayLike<number>, options: ExtractOptions
   return extractSwatches(pixels, options).map((s) => s.hex)
 }
 
+// The hero's true FLAT BACKGROUND colour — the large solid area behind the
+// headline that promo heroes use (e.g. the purple/blue field in a detergent or
+// atta flyer). Sampled from the top band + left/right margins ONLY, never the
+// bottom (products sit low in these heroes, so the bottom band is contaminated
+// with pack colours — that is exactly why the old grid came out green instead of
+// purple). Uses the DOMINANT quantised bucket, not a naive average, so mixing a
+// purple field with a stray green pack can never blend into muddy brown.
+//
+// A near-grey/near-white winner (a white-bordered hero) is only kept when no
+// saturated bucket holds a meaningful share, so a coloured field always wins over
+// a thin white frame. Returns null when geometry is unknown or the zone is empty.
+export function extractHeroBackgroundColor(pixels: ArrayLike<number>, options: ExtractOptions = {}): string | null {
+  const bits = Math.min(Math.max(options.bits ?? DEFAULT_BITS, 1), 8)
+  const alphaThreshold = options.alphaThreshold ?? DEFAULT_ALPHA
+  const shift = 8 - bits
+  const pixelCount = Math.floor(pixels.length / 4)
+  const dimensions = inferDimensions(pixelCount, options)
+  if (!dimensions) return null
+
+  const { width, height } = dimensions
+  const topBand = Math.floor(height * 0.22) // headline sits here on a flat field
+  const leftMargin = Math.floor(width * 0.1)
+  const rightMargin = Math.ceil(width * 0.9)
+
+  const buckets = new Map<number, Bucket>()
+  let sampled = 0
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      // Background zone = top band OR the far left/right margins. Bottom rows are
+      // intentionally excluded (product-heavy).
+      const inTop = y <= topBand
+      const inSide = x <= leftMargin || x >= rightMargin
+      if (!inTop && !inSide) continue
+
+      const i = (y * width + x) * 4
+      if (i + 3 >= pixels.length) continue
+      if (pixels[i + 3] <= alphaThreshold) continue
+
+      const r = pixels[i]
+      const g = pixels[i + 1]
+      const b = pixels[i + 2]
+      const key = ((r >> shift) << (bits * 2)) | ((g >> shift) << bits) | (b >> shift)
+      const bucket = buckets.get(key)
+      if (bucket) {
+        bucket.count += 1
+        bucket.rSum += r
+        bucket.gSum += g
+        bucket.bSum += b
+      } else {
+        buckets.set(key, { count: 1, backgroundCount: 0, rSum: r, gSum: g, bSum: b })
+      }
+      sampled += 1
+    }
+  }
+
+  if (sampled === 0) return null
+
+  const ranked = Array.from(buckets.values())
+    .map((bucket) => {
+      const rgb: Rgb = {
+        r: Math.round(bucket.rSum / bucket.count),
+        g: Math.round(bucket.gSum / bucket.count),
+        b: Math.round(bucket.bSum / bucket.count),
+      }
+      return { rgb, count: bucket.count, saturation: saturationOf(rgb) }
+    })
+    .sort((a, b) => (b.count !== a.count ? b.count - a.count : rgbToHex(b.rgb) < rgbToHex(a.rgb) ? 1 : -1))
+
+  const top = ranked[0]
+  // If the most common edge colour is a washed-out grey/white frame, prefer the
+  // strongest saturated field that still covers a meaningful share of the edges.
+  if (top.saturation < 0.12) {
+    const saturated = ranked.find((r) => r.saturation >= 0.2 && r.count >= top.count * 0.35)
+    if (saturated) return rgbToHex(saturated.rgb)
+  }
+  return rgbToHex(top.rgb)
+}
+
 // Average colour of the hero's bottom band (the lowest ~15% of rows). Used so the
 // grid surface can be tinted to blend/dissolve into the bottom of the hero image
 // instead of being an unrelated near-white wash. Needs image geometry; returns

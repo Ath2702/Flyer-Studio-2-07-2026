@@ -378,7 +378,7 @@ export function ProductGridZone({ showWatermark = false, surfacePalette }: Produ
   const gridBackground = resolvedSurfacePalette?.gridBackground ?? productGrid.productAreaBackground
   const gridGutter = resolvedSurfacePalette?.gridGutter ?? gridBackground
   const gridBorder = resolvedSurfacePalette?.gridBorder ?? gridGutter
-  const cardBorder = resolvedSurfacePalette?.cardBorder ?? gridBorder
+  const cardBorder = gridBorder
   const gridAccent = gridBorder
   // Outer padding scales with paper size; inner half-gutter insets quick-layout
   // cards so they never touch and the gutter color shows between them.

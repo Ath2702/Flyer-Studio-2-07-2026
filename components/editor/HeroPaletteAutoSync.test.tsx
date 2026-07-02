@@ -149,6 +149,23 @@ describe("HeroPaletteAutoSync", () => {
     expect(readHeroPixelsMock).not.toHaveBeenCalled()
   })
 
+  it("still runs when a local draft exists but the palette is a raw family default (the SAVED-LOCALLY bug)", async () => {
+    // Reproduces the reported failure: an applied template autosaves a draft
+    // immediately, that draft still carries the flat family palette (red border /
+    // green footer), and the old code bailed on "draft exists" so the hero palette
+    // never ran. It must now run and repaint the grid/footer from the hero.
+    localStorage.setItem(`shelfsnap_flyer_zones_v1:${REMOTE_FLYER_ID}`, JSON.stringify(rawTemplateZones()))
+    useEditorStore.getState().init(REMOTE_FLYER_ID, rawTemplateZones())
+
+    render(<HeroPaletteAutoSync flyerId={REMOTE_FLYER_ID} />)
+
+    await waitFor(() => {
+      expect(useEditorStore.getState().zones?.style_json).toMatchObject({ palette_source: "hero-auto" })
+    })
+    expect(useEditorStore.getState().zones?.productGrid.productAreaBackground).toBe("#6D28D9")
+    expect(useEditorStore.getState().zones?.footer.backgroundColor).toBe("#FACC15")
+  })
+
   it("does not auto-apply over remote flat-style flyers with already customized surfaces", async () => {
     useEditorStore.getState().init(REMOTE_FLYER_ID, customizedFlatTemplateZones())
 

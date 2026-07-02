@@ -1,6 +1,83 @@
 # Progress
 
-Last updated: 2026-06-29
+Last updated: 2026-07-01
+
+## Mandatory onboarding and legal acceptance gate - 2026-07-01
+
+What Was Done:
+- Added a hard first-login onboarding gate for protected app pages. Authenticated users now redirect to `/onboarding` until store name, Indian mobile number, India state/location, Terms acceptance, and Privacy Policy acceptance are saved.
+- Added a branded three-step onboarding wizard with store details, searchable A-Z India state selection, separate Terms/Privacy links, and a completion state.
+- Added authenticated `/api/onboarding/complete` persistence with server-side validation, legal acceptance timestamps, policy versions, and store profile sync fields.
+- Added public `/legal/terms` and `/legal/privacy` pages using the supplied policy structure with Flyer Studiyo and ALPHENTA AI SOLUTIONS LLP details.
+- Added a Supabase migration for onboarding/legal columns on `stores`, and routed login/signup/OAuth success through onboarding.
+
+Files Changed:
+- `lib/onboarding.ts`
+- `lib/onboarding.test.ts`
+- `app/(app)/layout.tsx`
+- `app/(app)/layout.test.tsx`
+- `app/onboarding/page.tsx`
+- `components/onboarding/StoreOnboardingWizard.tsx`
+- `app/api/onboarding/complete/route.ts`
+- `app/api/onboarding/complete/route.test.ts`
+- `app/legal/terms/page.tsx`
+- `app/legal/privacy/page.tsx`
+- `components/auth/LoginForm.tsx`
+- `components/auth/SignupForm.tsx`
+- `components/auth/AuthForms.test.tsx`
+- `app/auth/callback/route.ts`
+- `lib/store-profile.ts`
+- `supabase/migrations/20260701090000_store_onboarding_gate.sql`
+- `docs/PROGRESS.md`
+
+Verified:
+- Red: `npx vitest run 'lib/onboarding.test.ts' 'app/(app)/layout.test.tsx' 'app/api/onboarding/complete/route.test.ts' --reporter=dot` failed before implementation on the missing helper, missing endpoint, and missing protected-route redirect.
+- Green: `npx vitest run 'lib/onboarding.test.ts' 'app/(app)/layout.test.tsx' 'app/api/onboarding/complete/route.test.ts' 'components/auth/AuthForms.test.tsx' --reporter=dot` passed, 4 files / 12 tests.
+- Green: `npx vitest run 'lib/store-profile.test.ts' 'components/auth/AuthForms.test.tsx' 'lib/onboarding.test.ts' 'app/(app)/layout.test.tsx' 'app/api/onboarding/complete/route.test.ts' --reporter=dot` passed, 5 files / 17 tests.
+- `npx tsc --noEmit --pretty false` passed.
+- `npm run dev -- -p 3020` with `NEXT_PUBLIC_DEV_PREVIEW=1` started cleanly.
+- Browser QA passed on `http://localhost:3020/onboarding`, `/legal/terms`, and `/legal/privacy`: step 1 rendered, state search selected Maharashtra, legal links opened separate pages, the checkbox enabled acceptance, and the final `Setup Completed!` state appeared.
+
+## Product badge placement and visible grid outlines - 2026-07-01
+
+What Was Done:
+- Kept Modern Chevron price tags inside the product card instead of nudging them past the top-left edge.
+- Moved default stacked price/MRP blocks up near the top-left card edge to remove the large top gap.
+- Changed Buy 1 Get 1 badges to a single horizontal pill so the words do not stack vertically in narrow cards.
+- Rendered product card outlines with the active grid border color so hero-derived/new palette grids keep a visible colored outline.
+- Aligned the product-grid watermark test with the current `FLYER STUDIYO` spelling used by the component.
+
+Files Changed:
+- `components/editor/canvas/ProductCard.tsx`
+- `components/editor/canvas/ProductCard.test.tsx`
+- `components/editor/canvas/ProductGridZone.tsx`
+- `components/editor/canvas/ProductGridZone.test.tsx`
+- `docs/PROGRESS.md`
+
+Verified:
+- Red: `npx vitest run components/editor/canvas/ProductCard.test.tsx components/editor/canvas/ProductGridZone.test.tsx` failed before the fix on chevron overflow, default price offset, BOGO badge orientation, and card border color.
+- Green: `npx vitest run components/editor/canvas/ProductCard.test.tsx` passed, 1 file / 22 tests.
+- Green: `npx vitest run components/editor/canvas/ProductGridZone.test.tsx` passed, 1 file / 40 tests.
+- `npx tsc --noEmit --pretty false` passed.
+- `npm run dev -- --hostname 127.0.0.1 --port 3120` started cleanly; browser smoke check opened `http://127.0.0.1:3120/` with title `Flyer Studiyo` and no console errors. The editor route was not manually inspected because the fresh browser tab was not signed in.
+
+## Magazine Zigzag 13-product readability - 2026-07-01
+
+What Was Done:
+- Added regression coverage for the 13-product Magazine Zigzag layout so the lower-left strip cannot collapse into too many tiny product cards.
+- Adjusted only the Magazine Zigzag adaptive column selection for high product counts, matching the wider late-count shape before the 15-product hand-tuned layout.
+- Left every other quick layout implementation unchanged.
+
+Files Changed:
+- `lib/grid-layouts.ts`
+- `lib/grid-layouts.test.ts`
+- `docs/PROGRESS.md`
+
+Verified:
+- Red: `npx vitest run lib/grid-layouts.test.ts` failed before the fix because the 13-product Magazine Zigzag lower-left area contained 7 cells.
+- Green: `npx vitest run lib/grid-layouts.test.ts` passed, 1 file / 14 tests.
+- Green: `npx vitest run components/editor/panels/GridEditor.test.tsx` passed, 1 file / 14 tests and 1 skipped.
+- `npx tsc --noEmit --pretty false` passed.
 
 ## Vercel Hobby cron compatibility - 2026-06-29
 

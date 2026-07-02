@@ -9,6 +9,36 @@ const redirectMock = vi.hoisted(() => vi.fn((path: string) => {
 const getServerSupabaseMock = vi.hoisted(() => vi.fn())
 const resolveAccountAccessMock = vi.hoisted(() => vi.fn())
 
+function completedOnboardingStoreClient(sessionUser = { id: "user-1", email: "owner@example.com" }) {
+  const maybeSingle = vi.fn().mockResolvedValue({
+    data: {
+      name: "Fresh City Mart",
+      whatsapp_number: "+91 9876543210",
+      country_code: "IN",
+      state: "Maharashtra",
+      terms_accepted_at: "2026-07-01T00:00:00.000Z",
+      privacy_accepted_at: "2026-07-01T00:00:00.000Z",
+      onboarding_completed_at: "2026-07-01T00:00:00.000Z",
+    },
+    error: null,
+  })
+  const eq = vi.fn(() => ({ maybeSingle }))
+  const select = vi.fn(() => ({ eq }))
+
+  return {
+    auth: {
+      getSession: vi.fn().mockResolvedValue({
+        data: {
+          session: {
+            user: sessionUser,
+          },
+        },
+      }),
+    },
+    from: vi.fn(() => ({ select })),
+  }
+}
+
 vi.mock("next/navigation", () => ({
   redirect: redirectMock,
 }))
@@ -66,6 +96,33 @@ describe("AppLayout auth hardening", () => {
   it("continues with null account access when resolveAccountAccess fails", async () => {
     const error = new Error("account lookup failed")
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    getServerSupabaseMock.mockResolvedValue(completedOnboardingStoreClient())
+    resolveAccountAccessMock.mockRejectedValue(error)
+
+    const ui = await AppLayout({ children: <div data-testid="protected-page" /> })
+    render(ui)
+
+    expect(screen.getByTestId("protected-page")).toBeInTheDocument()
+    expect(screen.getByTestId("trial-banner")).toHaveTextContent("no-account-access")
+    expect(consoleError).toHaveBeenCalledWith("[AppLayout] resolveAccountAccess failed", error)
+  })
+
+  it("redirects authenticated users to onboarding until mandatory setup and legal acceptance are complete", async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        name: "Fresh City Mart",
+        whatsapp_number: "+91 9876543210",
+        country_code: "IN",
+        state: "Maharashtra",
+        terms_accepted_at: "2026-07-01T00:00:00.000Z",
+        privacy_accepted_at: null,
+        onboarding_completed_at: null,
+      },
+      error: null,
+    })
+    const eq = vi.fn(() => ({ maybeSingle }))
+    const select = vi.fn(() => ({ eq }))
+    const from = vi.fn(() => ({ select }))
     getServerSupabaseMock.mockResolvedValue({
       auth: {
         getSession: vi.fn().mockResolvedValue({
@@ -79,14 +136,13 @@ describe("AppLayout auth hardening", () => {
           },
         }),
       },
+      from,
     })
-    resolveAccountAccessMock.mockRejectedValue(error)
+    resolveAccountAccessMock.mockResolvedValue({ status: "trial" })
 
-    const ui = await AppLayout({ children: <div data-testid="protected-page" /> })
-    render(ui)
+    await expect(AppLayout({ children: <div /> })).rejects.toThrow("redirect:/onboarding")
 
-    expect(screen.getByTestId("protected-page")).toBeInTheDocument()
-    expect(screen.getByTestId("trial-banner")).toHaveTextContent("no-account-access")
-    expect(consoleError).toHaveBeenCalledWith("[AppLayout] resolveAccountAccess failed", error)
+    expect(from).toHaveBeenCalledWith("stores")
+    expect(redirectMock).toHaveBeenCalledWith("/onboarding")
   })
 })

@@ -34,6 +34,41 @@ export function supabaseSlugHeroUrl(slug: string): string | null {
   return `${base.replace(/\/$/, "")}/storage/v1/object/public/${HERO_PUBLIC_BUCKET}/${encodeURIComponent(slug)}.png`
 }
 
+// Editor-display size for hero images. The canvas renders the hero at ~600-800px
+// wide; 1600px covers retina + moderate zoom. A 1600px WebP is ~150-300 KB versus a
+// multi-MB 3840x2160 PNG original — this is what makes the editor open fast.
+const EDITOR_HERO_QUERY = "width=1600&quality=82&format=webp"
+
+/**
+ * Rewrites a Supabase Storage hero URL to a smaller, editor-sized render so the
+ * editor loads fast. Full-resolution originals are still used for EXPORT (the hero
+ * <img> carries the original in data-export-src). Non-Supabase URLs (Pollinations,
+ * local /templates/hero, data:) are returned unchanged.
+ */
+export function resolveEditorHeroUrl(url: string | null | undefined): string | null {
+  const raw = url?.trim()
+  if (!raw) return null
+  if (raw.startsWith("data:")) return raw
+
+  let parsed: URL
+  try {
+    parsed = new URL(raw)
+  } catch {
+    return raw // relative/local path (e.g. /templates/hero/...) — leave as-is
+  }
+
+  const marker = "/storage/v1/object/public/"
+  const markerIndex = parsed.pathname.indexOf(marker)
+  if (markerIndex < 0) return raw // not a Supabase public-object URL (e.g. Pollinations)
+
+  const objectPath = parsed.pathname.slice(markerIndex + marker.length)
+  if (!objectPath) return raw
+
+  parsed.pathname = `/storage/v1/render/image/public/${objectPath}`
+  parsed.search = EDITOR_HERO_QUERY
+  return parsed.toString()
+}
+
 export function seedFromPrompt(prompt: string): number {
   const hash = Array.from(prompt).reduce((value, character) => ((value << 5) - value + character.charCodeAt(0)) | 0, 0)
   return Math.abs(hash) % 1_000_000

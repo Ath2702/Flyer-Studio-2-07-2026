@@ -18,12 +18,15 @@ export function UseTemplateButton({ templateSlug, templateName }: UseTemplateBut
 
   async function createFlyer() {
     setCreating(true)
+    router.push(`/studio/${templateSlug}`)
+
     const controller = new AbortController()
     const timeoutId = window.setTimeout(() => controller.abort(), 5000)
     try {
       const accountAccess = await fetchAccountAccess(controller.signal).catch(() => null)
       if (accountAccess && !accountAccess.canUseEditor) {
         toast.error(accountAccess.message || "Please upgrade your plan to edit flyers.")
+        router.replace("/billing")
         return
       }
 
@@ -37,6 +40,7 @@ export function UseTemplateButton({ templateSlug, templateName }: UseTemplateBut
         if (!trialResponse.ok) {
           const payload = await trialResponse.json().catch(() => null) as { error?: string } | null
           toast.error(payload?.error ?? "Trial credits used up. Upgrade to continue.")
+          router.replace("/billing")
           return
         }
       }
@@ -51,14 +55,12 @@ export function UseTemplateButton({ templateSlug, templateName }: UseTemplateBut
       if (response.ok) {
         const payload = (await response.json()) as { flyerId?: string }
         if (payload.flyerId) {
-          router.push(`/studio/${payload.flyerId}`)
+          router.replace(`/studio/${payload.flyerId}`)
           return
         }
       }
-
-      router.push(`/studio/${templateSlug}`)
     } catch {
-      router.push(`/studio/${templateSlug}`)
+      // Offline fallback keeps the already-open slug-based template flow.
     } finally {
       window.clearTimeout(timeoutId)
       setCreating(false)

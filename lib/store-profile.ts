@@ -21,6 +21,8 @@ export interface StoreProfile {
   city?: string
   pincode?: string
   country_code: string
+  state?: string
+  store_category?: string
   primary_color: string
   accent_color: string
   default_paper_size: "A5" | "A4" | "A3"
@@ -74,6 +76,8 @@ function normalizeProfile(profile: Partial<StoreProfile>): StoreProfile {
     address: profile.address?.slice(0, 250) ?? DEFAULT_PROFILE.address,
     address_mr: profile.address_mr?.slice(0, 250),
     country_code: countryCode.slice(0, 2),
+    state: profile.state?.slice(0, 80),
+    store_category: profile.store_category?.slice(0, 80),
     default_language: defaultLanguage,
     price_code: (profile.price_code || DEFAULT_PROFILE.price_code).slice(0, 4),
     currency,
@@ -130,7 +134,7 @@ export async function loadStoreProfileFromSupabase(): Promise<Partial<StoreProfi
     const { data, error } = await supabase
       .from("stores")
       .select(
-        "name, name_mr, tagline, tagline_mr, logo_url, brand_primary_color, brand_accent_color, whatsapp_number, address, address_mr, currency, price_code, default_paper_size, default_language"
+        "name, name_mr, tagline, tagline_mr, logo_url, brand_primary_color, brand_accent_color, whatsapp_number, address, address_mr, country_code, state, store_category, currency, price_code, default_paper_size, default_language"
       )
       .eq("owner_id", user.id)
       .maybeSingle()
@@ -148,6 +152,9 @@ export async function loadStoreProfileFromSupabase(): Promise<Partial<StoreProfi
       whatsapp_number: (data.whatsapp_number as string | null) ?? DEFAULT_PROFILE.whatsapp_number,
       address: (data.address as string | null) ?? DEFAULT_PROFILE.address,
       address_mr: (data.address_mr as string | null) ?? undefined,
+      country_code: (data.country_code as string | null) ?? DEFAULT_PROFILE.country_code,
+      state: (data.state as string | null) ?? undefined,
+      store_category: (data.store_category as string | null) ?? undefined,
       currency: ((data.currency as StoreCurrency | null) ?? DEFAULT_PROFILE.currency),
       price_code: (data.price_code as string | null) ?? DEFAULT_PROFILE.price_code,
       default_paper_size: ((data.default_paper_size as StoreProfile["default_paper_size"] | null) ?? DEFAULT_PROFILE.default_paper_size),
@@ -183,6 +190,9 @@ export async function saveStoreProfileToSupabase(profile: Partial<StoreProfile>)
         whatsapp_number: profile.whatsapp_number,
         address: profile.address,
         address_mr: profile.address_mr ?? null,
+        country_code: profile.country_code,
+        state: profile.state ?? null,
+        store_category: profile.store_category ?? null,
         currency: profile.currency,
         price_code: profile.price_code,
         default_paper_size: profile.default_paper_size,

@@ -415,7 +415,7 @@ export function BasketEditor({
       window.removeEventListener("beforeunload", flush)
       flush()
     }
-  }, [])
+  }, [saving])
 
   useEffect(() => {
     if (mode !== "new" || initialItems.length > 0) return

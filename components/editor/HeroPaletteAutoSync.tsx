@@ -23,18 +23,6 @@ import { useEditorStore } from "@/lib/editor-store"
 // in place. Legacy flat-style flyers whose grid/footer already differ from the
 // template defaults are also treated as customized and left untouched.
 
-function hasStoredLocalDraft(flyerId: string): boolean {
-  if (typeof window === "undefined") return false
-  try {
-    return Boolean(
-      localStorage.getItem(`shelfsnap_flyer_zones_v1:${flyerId}`) ||
-        localStorage.getItem(`shelfsnap_flyer_product_states_v1:${flyerId}`)
-    )
-  } catch {
-    return false
-  }
-}
-
 function scheduleIdleWork(callback: () => void): () => void {
   if (typeof window === "undefined") return () => undefined
   if ("requestIdleCallback" in window) {
@@ -70,21 +58,33 @@ export function HeroPaletteAutoSync({ flyerId }: { flyerId: string }) {
 
   useEffect(() => {
     if (typeof window === "undefined") return
-    // AI Lab flyers own their palette. Remote template flyers may still be raw
-    // flat/family colors, so let the pure decision guard below choose.
+    // AI Lab flyers own their palette.
     if (flyerId.startsWith("ai-")) return
-    if (hasStoredLocalDraft(flyerId)) return
 
+    // NOTE: we intentionally do NOT bail just because a local draft exists. A
+    // freshly-applied template autosaves a draft almost immediately, and that draft
+    // still carries the raw family palette (red border / green footer from
+    // getTemplatePalette, which ignores the hero). Bailing on "draft exists" meant
+    // the hero palette never ran for those templates. `shouldRegenerateHeroPalette`
+    // below reads the (draft-loaded) zones and already refuses to run when the grid/
+    // footer are customized, a manual override flag is set, or a hero/curated palette
+    // is already established — so user edits are still protected. `isDirty` protects
+    // an in-progress edit that hasn't been persisted to style_json yet.
     const store = useEditorStore.getState()
     const zones = store.zones
     if (!zones || store.isDirty) return
     if (!heroSrc) return
     if (!shouldRegenerateHeroPalette(zones)) return
     if (processedHeroRef.current === heroSrc) return
-    processedHeroRef.current = heroSrc
 
     let cancelled = false
     const cancelIdleWork = scheduleIdleWork(() => void (async () => {
+      // Claim the hero only once the work actually starts. Setting this BEFORE
+      // scheduling (the old code) broke under React StrictMode's dev double-invoke:
+      // run 1 marked it processed + scheduled, cleanup cancelled that work, then
+      // run 2 saw "already processed" and skipped — so extraction never ran in dev.
+      if (cancelled) return
+      processedHeroRef.current = heroSrc
       let pixels: number[] | null = null
       let clientFailureReason = "no-pixels"
       const serverFirst = shouldUseServerExtractionFirst()

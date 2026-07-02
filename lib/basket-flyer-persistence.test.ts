@@ -125,6 +125,37 @@ describe("basket → flyer product_states persistence", () => {
     expect(useEditorStore.getState().saveStatus).toBe("saved")
   })
 
+  it.each([
+    { count: 6, columns: 3, rows: 2 },
+    { count: 8, columns: 4, rows: 2 },
+    { count: 12, columns: 6, rows: 2 },
+  ])("reflows a $count-product basket into a balanced $columns x $rows grid", async ({ count, columns, rows }) => {
+    const items = makeBasketItems(count)
+    mockBasketFetch(items)
+
+    const ok = await loadBasketIntoEditor(basketSummary, storeActions())
+    expect(ok).toBe(true)
+
+    const grid = useEditorStore.getState().zones?.productGrid
+    const layout = grid?.grid_layout
+    expect(grid?.productCount).toBe(count)
+    expect(grid?.productIds).toHaveLength(count)
+    expect(layout).toMatchObject({
+      mode: "uniform",
+      layout_id: "uniform-grid",
+      columns,
+      rows,
+    })
+    expect(layout?.cells).toHaveLength(count)
+    expect(layout?.cells.map((cell) => cell.slot_index)).toEqual(Array.from({ length: count }, (_, index) => index))
+    expect(layout?.cells.filter((cell) => cell.y === 0)).toHaveLength(columns)
+    expect(layout?.cells.filter((cell) => cell.y === 1 / rows)).toHaveLength(count - columns)
+    layout?.cells.forEach((cell) => {
+      expect(cell.w).toBeCloseTo(1 / columns)
+      expect(cell.h).toBeCloseTo(1 / rows)
+    })
+  })
+
   it("enriches loaded basket products with Marathi catalog names and units when available", async () => {
     const catalogProduct = sampleProducts[0]
     const items = [{

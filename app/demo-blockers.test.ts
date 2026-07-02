@@ -14,7 +14,7 @@ describe("demo blocker source guardrails", () => {
 
     expect(existsSync(appShellRootPath)).toBe(false)
     expect(publicRoot).toContain("APP_BRAND.name")
-    expect(publicRoot).toContain("Open templates")
+    expect(publicRoot).toContain('href="/templates"')
   })
 
   it("keeps the edit product dialog as a wide portaled modal layout", () => {
